@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Code Clarity Briefing</title>
+    <script>
+      (function () {
+        var key = 'code-clarity.standalone.theme.v1';
+        var root = document.documentElement;
+        var saved = null;
+        try {
+          saved = localStorage.getItem(key);
+        } catch (e) {
+          saved = null;
+        }
+        var hint =
+          (root.dataset && root.dataset.defaultTheme) || root.getAttribute('data-default-theme');
+        var theme;
+        if (saved === 'light' || saved === 'dark') {
+          theme = saved;
+        } else if (hint === 'light' || hint === 'dark') {
+          theme = hint;
+        } else {
+          theme =
+            window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches
+              ? 'light'
+              : 'dark';
+        }
+        root.dataset.theme = theme;
+        root.style.colorScheme = theme;
+        root.classList.toggle('dark', theme === 'dark');
+        root.classList.toggle('light', theme === 'light');
+      })();
+    </script>
+  </head>
+  <body class="bg-[var(--cc-bg-canvas)] text-[var(--cc-text-primary)] antialiased selection:bg-[var(--cc-accent-soft)] selection:text-[var(--cc-text-primary)]">
+    <div id="root"></div>
+    <script id="clarity-bundle" type="application/json">__CLARITY_BUNDLE_JSON__</script>
+    <script type="module" src="/src/standaloneMain.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Code Clarity — Interactive CL Walkthrough &amp; Concept Studio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var mode = localStorage.getItem('code-clarity.theme.v1') === 'light' ? 'light' : 'dark';
+          var root = document.documentElement;
+          root.dataset.theme = mode;
+          root.style.colorScheme = mode;
+          root.classList.toggle('dark', mode === 'dark');
+          root.classList.toggle('light', mode === 'light');
+        } catch (_) {
+          var fallbackRoot = document.documentElement;
+          fallbackRoot.dataset.theme = 'dark';
+          fallbackRoot.style.colorScheme = 'dark';
+          fallbackRoot.classList.add('dark');
+        }
+      })();
+    </script>
+  </head>
+  <body class="bg-[var(--cc-bg-canvas)] text-[var(--cc-text-primary)] antialiased selection:bg-[var(--cc-accent-soft)] selection:text-[var(--cc-text-primary)]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

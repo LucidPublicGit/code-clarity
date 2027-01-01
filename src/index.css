@@ -1,0 +1,792 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+
+@layer base {
+  :root {
+    color-scheme: dark;
+
+    /* Typography */
+    --font-display: 'Space Grotesk', 'Instrument Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-sans: 'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    /* Obsidian Surface Elevation Scale */
+    --cc-bg-canvas: #09090b;
+    --cc-bg-shell: #0d0d10;
+    --cc-bg-code: #0b0b0e;
+    --cc-bg-surface: #121216;
+    --cc-bg-elevated: #18181e;
+    --cc-bg-hover: #21212a;
+    --cc-callout-bg: #18181e;
+
+    /* Hairline Borders */
+    --cc-border-subtle: rgba(255, 255, 255, 0.07);
+    --cc-border-default: rgba(255, 255, 255, 0.11);
+    --cc-border-strong: rgba(255, 255, 255, 0.2);
+
+    /* WCAG AA+ Text Hierarchy */
+    --cc-text-primary: #f4f4f5;
+    --cc-text-secondary: #c4c4d0;
+    --cc-text-muted: #9393a3;
+    --cc-text-faint: #8c8c9e;
+
+    /* Disciplined Semantic Accents */
+    --cc-accent: #60a5fa;
+    --cc-accent-soft: rgba(96, 165, 250, 0.14);
+    --cc-accent-border: rgba(96, 165, 250, 0.35);
+    --cc-signal: #f59e0b;
+    --cc-signal-soft: rgba(245, 158, 11, 0.13);
+    --cc-signal-border: rgba(245, 158, 11, 0.38);
+    --cc-positive: #34d399;
+    --cc-positive-soft: rgba(52, 211, 153, 0.12);
+    --cc-positive-border: rgba(52, 211, 153, 0.34);
+    --cc-danger: #fb7185;
+    --cc-danger-soft: rgba(251, 113, 133, 0.12);
+    --cc-danger-border: rgba(251, 113, 133, 0.36);
+    --cc-violet: #a78bfa;
+    --cc-violet-soft: rgba(167, 139, 250, 0.14);
+    --cc-violet-border: rgba(167, 139, 250, 0.36);
+
+    /* Focus & Overlays */
+    --cc-focus-ring: #60a5fa;
+    --cc-scrim: rgba(4, 4, 6, 0.76);
+
+    /* Needs Follow-Up Triage Status */
+    --cc-followup: #f59e0b;
+    --cc-followup-soft: rgba(245, 158, 11, 0.14);
+    --cc-followup-border: rgba(245, 158, 11, 0.42);
+
+    /* Hunk Change-Heat Minimap */
+    --cc-minimap-add: rgba(52, 211, 153, 0.78);
+    --cc-minimap-add-hover: #34d399;
+    --cc-minimap-del: rgba(251, 113, 133, 0.78);
+    --cc-minimap-del-hover: #fb7185;
+    --cc-minimap-mixed: rgba(245, 158, 11, 0.78);
+    --cc-minimap-mixed-hover: #fbbf24;
+    --cc-minimap-risk-dot: #fecdd3;
+    --cc-minimap-risk-ring: #be123c;
+    --cc-minimap-note-dot: #dbeafe;
+    --cc-minimap-note-ring: #1d4ed8;
+
+    /* Glossary Target Highlight */
+    --cc-glossary-highlight-bg: rgba(96, 165, 250, 0.13);
+    --cc-glossary-highlight-ring: rgba(96, 165, 250, 0.72);
+
+    /* In-File Search Match Highlights */
+    --cc-search-match-bg: rgba(96, 165, 250, 0.32);
+    --cc-search-match-text: #f4f4f5;
+    --cc-search-match-active-bg: #f59e0b;
+    --cc-search-match-active-text: #09090b;
+    --cc-search-match-active-ring: #fbbf24;
+
+    /* Standard Code Diff Tokens (GitHub / VS Code Dark Convention) */
+    --cc-diff-add-bg: rgba(46, 160, 67, 0.15);
+    --cc-diff-add-gutter: rgba(46, 160, 67, 0.28);
+    --cc-diff-add-word: rgba(46, 160, 67, 0.38);
+    --cc-diff-add-sign: #3fb950;
+    --cc-diff-del-bg: rgba(248, 81, 73, 0.15);
+    --cc-diff-del-gutter: rgba(248, 81, 73, 0.28);
+    --cc-diff-del-word: rgba(248, 81, 73, 0.38);
+    --cc-diff-del-sign: #f85149;
+    --cc-diff-hunk-bg: rgba(56, 139, 253, 0.12);
+    --cc-diff-hunk-gutter: rgba(56, 139, 253, 0.22);
+    --cc-diff-hunk-text: #8b949e;
+    --cc-diff-empty-bg: rgba(110, 118, 129, 0.08);
+    --cc-diff-empty-stripe: rgba(255, 255, 255, 0.035);
+    --cc-diff-gutter-bg: #0f1014;
+
+    /* Interactive Control, Overlay & Surface Pattern Tokens */
+    --cc-btn-primary-bg: #f4f4f5;
+    --cc-btn-primary-text: #09090b;
+    --cc-btn-primary-hover-bg: #ffffff;
+    --cc-btn-secondary-bg: #18181e;
+    --cc-btn-secondary-border: rgba(255, 255, 255, 0.11);
+    --cc-btn-secondary-text: #f4f4f5;
+    --cc-btn-secondary-hover-bg: #21212a;
+    --cc-btn-secondary-hover-border: rgba(255, 255, 255, 0.2);
+    --cc-btn-secondary-shadow: none;
+    --cc-skip-link-shadow: rgba(0, 0, 0, 0.35);
+    --cc-dot-grid-dot: rgba(255, 255, 255, 0.075);
+    --cc-stage-vignette-glow: rgba(96, 165, 250, 0.055);
+    --cc-stage-vignette-dot: rgba(255, 255, 255, 0.04);
+
+    /* Studio Scrollbars */
+    --cc-scrollbar-thumb: rgba(255, 255, 255, 0.28);
+    --cc-scrollbar-thumb-hover: rgba(255, 255, 255, 0.48);
+    --cc-scrollbar-thumb-active: rgba(96, 165, 250, 0.72);
+    --cc-scrollbar-track: rgba(255, 255, 255, 0.04);
+    --cc-scrollbar-webkit-track: rgba(255, 255, 255, 0.035);
+
+    /* Syntax Highlighting (Obsidian IDE Palette) */
+    --cc-syntax-keyword: #d2a8ff;
+    --cc-syntax-type: #56d4c4;
+    --cc-syntax-function: #79c0ff;
+    --cc-syntax-string: #a5d6a7;
+    --cc-syntax-number: #ffa657;
+    --cc-syntax-comment: #8b94a5;
+    --cc-syntax-meta: #7ee7f7;
+    --cc-syntax-variable: #e6edf3;
+    --cc-syntax-operator: #a5b4c8;
+    --cc-syntax-property: #a5d6ff;
+    --cc-syntax-tag: #7ee787;
+    --cc-syntax-attribute: #79c0ff;
+    --cc-syntax-addition: #34d399;
+    --cc-syntax-deletion: #fb7185;
+  }
+
+  [data-theme="light"] {
+    color-scheme: light;
+
+    /* High-Contrast Light / Projector Surface Scale */
+    --cc-bg-canvas: #f8fafc;
+    --cc-bg-shell: #ffffff;
+    --cc-bg-code: #f8fafc;
+    --cc-bg-surface: #ffffff;
+    --cc-bg-elevated: #f1f5f9;
+    --cc-bg-hover: #e2e8f0;
+    --cc-callout-bg: #ffffff;
+
+    /* Crisp Slate Borders */
+    --cc-border-subtle: #e2e8f0;
+    --cc-border-default: #cbd5e1;
+    --cc-border-strong: #94a3b8;
+
+    /* WCAG AA+ Light Text Hierarchy */
+    --cc-text-primary: #0f172a;
+    --cc-text-secondary: #334155;
+    --cc-text-muted: #475569;
+    --cc-text-faint: #526075;
+
+    /* High-Contrast Semantic Accents */
+    --cc-accent: #2563eb;
+    --cc-accent-soft: rgba(37, 99, 235, 0.1);
+    --cc-accent-border: rgba(37, 99, 235, 0.34);
+    --cc-signal: #9a3412;
+    --cc-signal-soft: rgba(217, 119, 6, 0.12);
+    --cc-signal-border: rgba(154, 52, 18, 0.36);
+    --cc-positive: #047857;
+    --cc-positive-soft: rgba(5, 150, 105, 0.11);
+    --cc-positive-border: rgba(5, 150, 105, 0.36);
+    --cc-danger: #be123c;
+    --cc-danger-soft: rgba(225, 29, 72, 0.1);
+    --cc-danger-border: rgba(225, 29, 72, 0.36);
+    --cc-violet: #6d28d9;
+    --cc-violet-soft: rgba(109, 40, 217, 0.11);
+    --cc-violet-border: rgba(109, 40, 217, 0.35);
+
+    /* Focus & Overlays */
+    --cc-focus-ring: #2563eb;
+    --cc-scrim: rgba(15, 23, 42, 0.48);
+
+    /* Needs Follow-Up Triage Status */
+    --cc-followup: #9a3412;
+    --cc-followup-soft: rgba(217, 119, 6, 0.12);
+    --cc-followup-border: rgba(154, 52, 18, 0.4);
+
+    /* Hunk Change-Heat Minimap */
+    --cc-minimap-add: #10b981;
+    --cc-minimap-add-hover: #059669;
+    --cc-minimap-del: #f43f5e;
+    --cc-minimap-del-hover: #e11d48;
+    --cc-minimap-mixed: #d97706;
+    --cc-minimap-mixed-hover: #b45309;
+    --cc-minimap-risk-dot: #fff1f2;
+    --cc-minimap-risk-ring: #9f1239;
+    --cc-minimap-note-dot: #eff6ff;
+    --cc-minimap-note-ring: #1e40af;
+
+    /* Glossary Target Highlight */
+    --cc-glossary-highlight-bg: rgba(37, 99, 235, 0.1);
+    --cc-glossary-highlight-ring: rgba(37, 99, 235, 0.7);
+
+    /* In-File Search Match Highlights */
+    --cc-search-match-bg: rgba(37, 99, 235, 0.2);
+    --cc-search-match-text: #0f172a;
+    --cc-search-match-active-bg: #fbbf24;
+    --cc-search-match-active-text: #0f172a;
+    --cc-search-match-active-ring: #b45309;
+
+    /* Standard Code Diff Tokens (GitHub / VS Code Light Convention) */
+    --cc-diff-add-bg: #e6ffec;
+    --cc-diff-add-gutter: #ccffd8;
+    --cc-diff-add-word: #abf2bc;
+    --cc-diff-add-sign: #1a7f37;
+    --cc-diff-del-bg: #ffebe9;
+    --cc-diff-del-gutter: #ffd7d5;
+    --cc-diff-del-word: rgba(255, 129, 130, 0.42);
+    --cc-diff-del-sign: #cf222e;
+    --cc-diff-hunk-bg: #ddf4ff;
+    --cc-diff-hunk-gutter: #b6e3ff;
+    --cc-diff-hunk-text: #57606a;
+    --cc-diff-empty-bg: #f3f5f8;
+    --cc-diff-empty-stripe: rgba(15, 23, 42, 0.045);
+    --cc-diff-gutter-bg: #f1f5f9;
+
+    /* Interactive Control, Overlay & Surface Pattern Tokens */
+    --cc-btn-primary-bg: #0f172a;
+    --cc-btn-primary-text: #ffffff;
+    --cc-btn-primary-hover-bg: #1e293b;
+    --cc-btn-secondary-bg: #ffffff;
+    --cc-btn-secondary-border: #cbd5e1;
+    --cc-btn-secondary-text: #0f172a;
+    --cc-btn-secondary-hover-bg: #f1f5f9;
+    --cc-btn-secondary-hover-border: #94a3b8;
+    --cc-btn-secondary-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    --cc-skip-link-shadow: rgba(15, 23, 42, 0.25);
+    --cc-dot-grid-dot: rgba(15, 23, 42, 0.1);
+    --cc-stage-vignette-glow: rgba(37, 99, 235, 0.06);
+    --cc-stage-vignette-dot: rgba(15, 23, 42, 0.06);
+
+    /* Studio Scrollbars */
+    --cc-scrollbar-thumb: rgba(15, 23, 42, 0.26);
+    --cc-scrollbar-thumb-hover: rgba(15, 23, 42, 0.46);
+    --cc-scrollbar-thumb-active: rgba(37, 99, 235, 0.72);
+    --cc-scrollbar-track: rgba(15, 23, 42, 0.05);
+    --cc-scrollbar-webkit-track: rgba(15, 23, 42, 0.04);
+
+    /* Syntax Highlighting (High-Contrast Light / Projector Palette) */
+    --cc-syntax-keyword: #6d28d9;
+    --cc-syntax-type: #0f766e;
+    --cc-syntax-function: #0369a1;
+    --cc-syntax-string: #166534;
+    --cc-syntax-number: #9a3412;
+    --cc-syntax-comment: #475569;
+    --cc-syntax-meta: #0e7490;
+    --cc-syntax-variable: #0f172a;
+    --cc-syntax-operator: #334155;
+    --cc-syntax-property: #1d4ed8;
+    --cc-syntax-tag: #166534;
+    --cc-syntax-attribute: #1d4ed8;
+    --cc-syntax-addition: #047857;
+    --cc-syntax-deletion: #be123c;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    height: 100dvh;
+    font-family: var(--font-sans);
+    background-color: var(--cc-bg-canvas);
+    color: var(--cc-text-primary);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-text-size-adjust: 100%;
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+
+  /* Universal keyboard focus-visible accessibility ring */
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  summary:focus-visible,
+  [role="button"]:focus-visible,
+  [role="tab"]:focus-visible,
+  [role="menuitem"]:focus-visible,
+  [tabindex]:not([tabindex="-1"]):focus-visible {
+    outline: 2px solid var(--cc-focus-ring);
+    outline-offset: 2px;
+  }
+
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline-offset: 0px;
+    border-color: var(--cc-accent) !important;
+  }
+}
+
+/* Keep Sonner toasts reliably above Presentation Mode (z-50), Drawers (z-60), ConfirmDialog (z-75), and Tooltips (z-90) */
+[data-sonner-toaster] {
+  z-index: 95 !important;
+}
+
+/* Skip-to-main-content accessibility link */
+.cc-skip-link {
+  position: fixed;
+  top: -9999px;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+  z-index: 100;
+}
+
+.cc-skip-link:focus-visible {
+  top: max(0.75rem, env(safe-area-inset-top, 0px));
+  left: max(0.75rem, env(safe-area-inset-left, 0px));
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.5rem 0.875rem;
+  border-radius: 9999px;
+  background-color: var(--cc-text-primary);
+  color: var(--cc-bg-canvas);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-decoration: none;
+  box-shadow: 0 10px 25px var(--cc-skip-link-shadow), 0 0 0 2px var(--cc-accent);
+  outline: 2px solid var(--cc-accent);
+  outline-offset: 2px;
+}
+
+/* Typography & Utility Primitives */
+.font-display {
+  font-family: var(--font-display);
+}
+
+.cc-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cc-text-muted);
+}
+
+/* Subtle static metadata tag — visually distinct from interactive .cc-btn-secondary controls */
+.cc-meta-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.25;
+  padding: 0.125rem 0.45rem;
+  border-radius: 0.375rem;
+  background-color: var(--cc-bg-surface);
+  border: 1px solid var(--cc-border-subtle);
+  color: var(--cc-text-muted);
+  white-space: nowrap;
+}
+
+.cc-inline-code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  padding: 0.06rem 0.35rem;
+  border-radius: 0.3rem;
+  background-color: var(--cc-bg-elevated);
+  border: 1px solid var(--cc-border-subtle);
+  color: var(--cc-text-primary);
+}
+
+.cc-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.1;
+  padding: 0.175rem 0.375rem;
+  border-radius: 0.3rem;
+  background-color: var(--cc-bg-elevated);
+  border: 1px solid var(--cc-border-default);
+  color: var(--cc-text-secondary);
+}
+
+/* Shared Control Primitives */
+.cc-input {
+  background-color: var(--cc-bg-code);
+  border: 1px solid var(--cc-border-default);
+  border-radius: 0.5rem;
+  color: var(--cc-text-primary);
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.cc-input::placeholder {
+  color: var(--cc-text-muted);
+}
+.cc-input:hover {
+  border-color: var(--cc-border-strong);
+}
+.cc-search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.cc-btn-primary {
+  background-color: var(--cc-btn-primary-bg);
+  color: var(--cc-btn-primary-text);
+  font-weight: 600;
+  border-radius: 0.5rem;
+  transition: background-color 140ms ease, transform 120ms ease, opacity 140ms ease;
+}
+.cc-btn-primary:hover:not(:disabled) {
+  background-color: var(--cc-btn-primary-hover-bg);
+}
+.cc-btn-primary:active:not(:disabled) {
+  transform: translateY(0.5px);
+}
+
+.cc-btn-secondary {
+  background-color: var(--cc-btn-secondary-bg);
+  border: 1px solid var(--cc-btn-secondary-border);
+  color: var(--cc-btn-secondary-text);
+  box-shadow: var(--cc-btn-secondary-shadow);
+  font-weight: 500;
+  border-radius: 0.5rem;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.cc-btn-secondary:hover:not(:disabled) {
+  background-color: var(--cc-btn-secondary-hover-bg);
+  border-color: var(--cc-btn-secondary-hover-border);
+}
+
+.cc-btn-ghost {
+  background-color: transparent;
+  border: 1px solid transparent;
+  color: var(--cc-text-secondary);
+  border-radius: 0.5rem;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.cc-btn-ghost:hover:not(:disabled) {
+  background-color: var(--cc-bg-elevated);
+  color: var(--cc-text-primary);
+}
+
+/* Subtle Architectural Surface Patterns */
+.cc-dot-grid {
+  background-color: var(--cc-bg-code);
+  background-image: radial-gradient(var(--cc-dot-grid-dot) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.cc-stage-vignette {
+  background-color: var(--cc-bg-canvas);
+  background-image:
+    radial-gradient(ellipse 70% 50% at 50% 0%, var(--cc-stage-vignette-glow), transparent 70%),
+    radial-gradient(var(--cc-stage-vignette-dot) 1px, transparent 1px);
+  background-size: 100% 100%, 28px 28px;
+}
+
+/* Light / Projector Theme Component Overrides */
+[data-theme="light"] .cc-meta-tag {
+  background-color: var(--cc-bg-elevated);
+  border-color: var(--cc-border-subtle);
+  color: var(--cc-text-muted);
+}
+
+[data-theme="light"] .cc-inline-code {
+  background-color: var(--cc-bg-elevated);
+  border-color: var(--cc-border-default);
+  color: var(--cc-text-primary);
+}
+
+[data-theme="light"] .cc-kbd {
+  background-color: var(--cc-bg-surface);
+  border-color: var(--cc-border-default);
+  color: var(--cc-text-secondary);
+  box-shadow: 0 1px 0 var(--cc-border-default);
+}
+
+/* Micro-Transitions & Overlay Choreography */
+@keyframes ccFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ccScaleIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ccSlideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.cc-animate-fade {
+  animation: ccFadeIn 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cc-animate-modal {
+  animation: ccScaleIn 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cc-animate-drawer {
+  animation: ccSlideInRight 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html,
+  body,
+  * {
+    scroll-behavior: auto !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .cc-animate-fade,
+  .cc-animate-modal,
+  .cc-animate-drawer,
+  .animate-pulse,
+  .animate-spin,
+  .animate-bounce,
+  .animate-ping {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Dynamic viewport height & additive iOS/Android safe-area utilities
+   (Always preserve baseline spacing via calc() so Tailwind padding is never clobbered to 0px) */
+.cc-app-shell {
+  height: 100vh;
+  height: 100dvh;
+}
+
+.cc-safe-pt-header {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.cc-safe-pt-3 {
+  padding-top: calc(0.75rem + env(safe-area-inset-top, 0px));
+}
+
+.cc-safe-pb-1 {
+  padding-bottom: calc(0.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+.cc-safe-pb-2 {
+  padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+.cc-safe-pb-3 {
+  padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+}
+
+.cc-safe-pb-4 {
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+}
+
+.cc-safe-px-3 {
+  padding-left: calc(0.75rem + env(safe-area-inset-left, 0px));
+  padding-right: calc(0.75rem + env(safe-area-inset-right, 0px));
+}
+
+/* Phone landscape viewport preservation: hide non-essential chrome when height <= 500px */
+@media (max-height: 500px) and (orientation: landscape) {
+  .cc-landscape-hide {
+    display: none !important;
+  }
+}
+
+/* Touch & coarse-pointer ergonomics: prevent iOS auto-zoom on text inputs, ensure 44px primary targets and 36px dense pills, hide desktop-only kbd hints */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea {
+    font-size: 16px;
+  }
+  select:not(.cc-select-compact) {
+    font-size: 16px;
+  }
+  .cc-touch-target {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .cc-touch-btn {
+    min-height: 44px;
+  }
+  .cc-touch-pill {
+    min-height: 36px;
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .cc-desktop-kbd {
+    display: none !important;
+  }
+}
+
+/* Refined, Clearly Visible Studio Scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--cc-scrollbar-thumb) var(--cc-scrollbar-track);
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-track {
+  background: var(--cc-scrollbar-webkit-track);
+}
+*::-webkit-scrollbar-thumb {
+  background-color: var(--cc-scrollbar-thumb);
+  border-radius: 9999px;
+  border: 1.5px solid transparent;
+  background-clip: padding-box;
+  min-height: 40px;
+  min-width: 40px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--cc-scrollbar-thumb-hover);
+}
+*::-webkit-scrollbar-thumb:active {
+  background-color: var(--cc-scrollbar-thumb-active);
+}
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.cc-scroll-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+/* Smooth touch scrolling: allow natural vertical scroll chaining on stacked mobile/tablet views,
+   prevent accidental horizontal swipe-back on horizontal scrollers, and opt-in contain for modals/desktop panes */
+.overflow-y-auto,
+.overflow-auto,
+.overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+}
+
+.overflow-x-auto,
+.overflow-auto {
+  overscroll-behavior-x: contain;
+}
+
+.cc-overscroll-contain {
+  overscroll-behavior: contain;
+}
+
+@media (min-width: 1024px) {
+  .lg\:cc-overscroll-contain {
+    overscroll-behavior: contain;
+  }
+}
+
+/* Standard Code Diff Helpers (Word-Level Highlights & Split Empty-Side Hatch) */
+.cc-diff-word-add {
+  background-color: var(--cc-diff-add-word);
+  border-radius: 2px;
+}
+
+.cc-diff-word-del {
+  background-color: var(--cc-diff-del-word);
+  border-radius: 2px;
+}
+
+.cc-diff-empty-hatch {
+  background-color: var(--cc-diff-empty-bg);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 5px,
+    var(--cc-diff-empty-stripe) 5px,
+    var(--cc-diff-empty-stripe) 6px
+  );
+}
+
+/* Semantic In-File Search Match Highlights (WCAG AA+ across Dark & Light/Projector) */
+.cc-search-hit {
+  background-color: var(--cc-search-match-bg);
+  color: var(--cc-search-match-text);
+  border-radius: 2px;
+  padding-inline: 1px;
+  box-shadow: inset 0 0 0 1px var(--cc-accent-border);
+}
+
+.cc-search-hit-active {
+  background-color: var(--cc-search-match-active-bg);
+  color: var(--cc-search-match-active-text);
+  font-weight: 600;
+  box-shadow: 0 0 0 1px var(--cc-search-match-active-ring);
+}
+
+/* Syntax Highlighting Palette (Token-Driven Across Dark & Light / Projector Themes) */
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal,
+.hljs-section,
+.hljs-link {
+  color: var(--cc-syntax-keyword);
+}
+.hljs-type,
+.hljs-title.class_,
+.hljs-built_in {
+  color: var(--cc-syntax-type);
+}
+.hljs-title.function_,
+.hljs-function .hljs-title {
+  color: var(--cc-syntax-function);
+}
+.hljs-string,
+.hljs-attr,
+.hljs-symbol {
+  color: var(--cc-syntax-string);
+}
+.hljs-number,
+.hljs-meta .hljs-keyword {
+  color: var(--cc-syntax-number);
+}
+.hljs-comment,
+.hljs-quote {
+  color: var(--cc-syntax-comment);
+  font-style: italic;
+}
+.hljs-meta,
+.hljs-meta-keyword {
+  color: var(--cc-syntax-meta);
+}
+.hljs-params,
+.hljs-variable {
+  color: var(--cc-syntax-variable);
+}
+.hljs-operator,
+.hljs-punctuation {
+  color: var(--cc-syntax-operator);
+}
+.hljs-property {
+  color: var(--cc-syntax-property);
+}
+.hljs-tag,
+.hljs-name {
+  color: var(--cc-syntax-tag);
+}
+.hljs-attribute {
+  color: var(--cc-syntax-attribute);
+}
+.hljs-addition {
+  color: var(--cc-syntax-addition);
+}
+.hljs-deletion {
+  color: var(--cc-syntax-deletion);
+}

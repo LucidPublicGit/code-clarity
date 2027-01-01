@@ -1,0 +1,53 @@
+{
+  "name": "code-clarity",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "code-clarity": "./cli/bin.mjs"
+  },
+  "scripts": {
+    "dev": "concurrently -n web,bridge -c cyan,magenta \"vite\" \"tsx watch server/index.ts\"",
+    "dev:web": "vite",
+    "dev:bridge": "tsx watch server/index.ts",
+    "build": "npm run build:standalone && tsc -b && vite build",
+    "build:standalone": "vite build --config vite.standalone.config.ts && node -e \"import('node:fs').then(fs => { fs.mkdirSync('public', { recursive: true }); fs.copyFileSync('dist-standalone/standalone.html', 'public/standalone-template.html'); })\"",
+    "preview": "vite preview",
+    "start": "tsx server/index.ts",
+    "clarity": "tsx cli/code-clarity.ts",
+    "doctor": "tsx scripts/doctor.ts",
+    "typecheck": "tsc -b --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.9.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "cmdk": "^1.1.1",
+    "highlight.js": "^11.11.1",
+    "lucide-react": "^0.475.0",
+    "mermaid": "^11.4.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "sonner": "^2.0.8"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.9",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^22.13.4",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "@vitejs/plugin-react": "^4.3.4",
+    "@vitest/coverage-v8": "^5.1.2",
+    "concurrently": "^9.1.2",
+    "happy-dom": "^21.0.4",
+    "tailwindcss": "^4.0.9",
+    "tsx": "^4.19.3",
+    "typescript": "^5.7.3",
+    "vite": "^6.2.0",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
+  }
+}
