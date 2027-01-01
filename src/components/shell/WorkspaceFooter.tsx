@@ -8,6 +8,7 @@ export interface WorkspaceFooterProps {
   onStatusClick?: () => void;
   aiProviderLabel?: string;
   persistenceLabel: string;
+  dirtySinceExport?: boolean;
   persistenceError?: string;
   onRetrySave?: () => void;
   onExportBackup?: () => void;
@@ -31,6 +32,7 @@ export function WorkspaceFooter({
   onStatusClick,
   aiProviderLabel,
   persistenceLabel,
+  dirtySinceExport = false,
   persistenceError,
   onRetrySave,
   onExportBackup,
@@ -43,6 +45,11 @@ export function WorkspaceFooter({
     statusActive ? 'bg-[var(--cc-positive)]' : 'bg-[var(--cc-text-muted)]'
   }`;
   const showAiProvider = isLiveAiProviderLabel(aiProviderLabel);
+  const showUnexportedEdits =
+    dirtySinceExport &&
+    !persistenceError &&
+    persistenceLabel !== 'Restoring…' &&
+    persistenceLabel !== 'Saving…';
 
   if (persistenceError) {
     return (
@@ -84,8 +91,19 @@ export function WorkspaceFooter({
           </>
         )}
         <span className="hidden sm:inline text-[var(--cc-border-strong)]">·</span>
-        <span role="status" className="text-[var(--cc-text-muted)] shrink-0">
-          {persistenceLabel}
+        <span
+          role="status"
+          className="inline-flex items-center gap-1.5 text-[var(--cc-text-muted)] shrink-0"
+        >
+          <span>{persistenceLabel}</span>
+          {showUnexportedEdits && (
+            <>
+              <span aria-hidden="true" className="text-[var(--cc-border-strong)]">
+                {' · '}
+              </span>
+              <span className="text-[var(--cc-signal)]">Unexported edits</span>
+            </>
+          )}
         </span>
         {extraActions && (
           <>

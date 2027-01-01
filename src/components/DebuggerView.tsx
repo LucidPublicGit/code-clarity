@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FileCode2, Info, Upload, X } from 'lucide-react';
 import type { AssumptionItem, CodeAnchor, QAItem, StackFrame, TraceBranch } from '@shared/schema';
 import { shortName } from '@shared/pathUtils';
+import { countFileCriticalRisks, fileHasFlaggedTodo } from '@shared/reviewGuidance';
 import {
   buildTraceStepRecallKey,
   loadDocRecallMap,
@@ -384,6 +385,7 @@ export function DebuggerView({
         onClearExternalPinpoint?.();
         return;
       }
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -394,11 +396,29 @@ export function DebuggerView({
       ) {
         return;
       }
-      if (e.key === 'ArrowRight' || e.key === 'F10') {
+      if (
+        (e.key === 'ArrowRight' || e.key === 'F10') &&
+        !e.altKey &&
+        !e.metaKey &&
+        !e.ctrlKey
+      ) {
+        if (
+          e.key === 'ArrowRight' &&
+          typeof target?.closest === 'function' &&
+          target.closest('[role="tab"], [role="tablist"]')
+        ) {
+          return;
+        }
         e.preventDefault();
         setIsPlaying(false);
         onSelectStep(Math.min(steps.length - 1, safeStepIdx + 1));
-      } else if (e.key === 'ArrowLeft') {
+      } else if (e.key === 'ArrowLeft' && !e.altKey && !e.metaKey && !e.ctrlKey) {
+        if (
+          typeof target?.closest === 'function' &&
+          target.closest('[role="tab"], [role="tablist"]')
+        ) {
+          return;
+        }
         e.preventDefault();
         setIsPlaying(false);
         onSelectStep(Math.max(0, safeStepIdx - 1));
@@ -465,6 +485,35 @@ export function DebuggerView({
     () => buildFileLocalityData(doc, activeFile, currentStep),
     [doc, activeFile, currentStep]
   );
+
+  // Per-file risk/note badges for the Debugger left rail (matching DiffFileTreePane)
+  const fileMetaById = useMemo(() => {
+    const map = new Map<
+      string,
+      { criticalCount: number; notesCount: number; hasTodo?: boolean; todoCount?: number }
+    >();
+    for (const file of doc.files) {
+      const notesCount = doc.qa.filter((q) => fileMatchesAnchor(file, q.anchor)).length;
+      const todoCount = (doc.assumptions ?? []).filter(
+        (a) => a.status === 'flagged' && fileMatchesAnchor(file, a.anchor)
+      ).length;
+      map.set(file.id, {
+        criticalCount: countFileCriticalRisks(doc, file),
+        notesCount,
+        hasTodo: todoCount > 0 || fileHasFlaggedTodo(doc, file),
+        todoCount,
+      });
+    }
+    return map;
+  }, [doc]);
+
+  const preferredDiffLine = useMemo(() => {
+    if (!activeFile) return undefined;
+    if (selectedLineNumber !== null) return selectedLineNumber;
+    if (focusedLine && focusedLine.fileId === activeFile.id) return focusedLine.line;
+    if (currentStep && currentStep.fileId === activeFile.id) return currentStep.startLine;
+    return undefined;
+  }, [activeFile, selectedLineNumber, focusedLine, currentStep]);
 
   const isPinpointPicking = Boolean(
     pinpointChallenge?.active &&
@@ -1043,13 +1092,21 @@ export function DebuggerView({
         canGenerateTraces={Boolean(onGenerateTraces)}
         canEditStep={Boolean(activeTrace && currentStep && onUpdateTrace)}
         predictMode={predictMode}
+        preferredDiffLine={preferredDiffLine}
         viewportToolbar={{
+          activeFileReviewed,
+          canToggleFileReviewed: Boolean(onToggleFileReviewed),
+          onToggleFileReviewed,
           diffMode: viewportNavigation.effectiveDiffMode,
           wrapLines,
           spotlightEnabled,
           isPinpointPicking,
           isOffActiveStep,
           hunkCount: viewportNavigation.activeHunkIndices.length,
+          currentHunkIndex: viewportNavigation.currentHunkIndex,
+          hunks: viewportNavigation.fileHunks,
+          activeHunkHeaderIndex: viewportNavigation.activeHunkHeaderIndex,
+          onJumpToHunkHeader: viewportNavigation.jumpToHunkHeader,
           searchOpen,
           searchInputRef,
           onJumpToActiveStep: handleJumpToActiveStep,
@@ -1083,7 +1140,7 @@ export function DebuggerView({
           onOpenInDiff
             ? (fileId, line) => {
                 setIsPlaying(false);
-                onOpenInDiff(fileId, line);
+                onOpenInDiff(fileId, line ?? preferredDiffLine);
               }
             : undefined
         }
@@ -1142,6 +1199,7 @@ export function DebuggerView({
           activeFile={activeFile}
           currentStep={currentStep}
           checkedFileIds={checkedFileIds}
+          fileMetaById={fileMetaById}
           focusedLine={focusedLine}
           showLeftRail={showLeftRail}
           mobilePane={mobilePane}
@@ -1246,6 +1304,7 @@ export function DebuggerView({
           onAskAboutCode={onAskAboutCode}
           onJumpToBranch={handleJumpToBranch}
           onOpenAuditRisks={onOpenAuditRisks}
+          onUpdateRiskStatus={onUpdateRiskStatus}
           onFocusLineAndPeekRisk={handleFocusLineAndPeekRisk}
           onFocusLineAndPeekQa={handleFocusLineAndPeekQa}
           onPeekConcept={setPeekConceptId}

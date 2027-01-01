@@ -22,6 +22,7 @@ export interface AppHeaderToolbarProps {
   aiOpen: boolean;
   aiProviderLabel: string;
   bridgeOnline: boolean;
+  dirtySinceExport?: boolean;
   exportMenuOpen: boolean;
   onExportMenuOpenChange: (open: boolean) => void;
   displayMenuOpen?: boolean;
@@ -50,6 +51,7 @@ export function AppHeaderToolbar({
   aiOpen,
   aiProviderLabel,
   bridgeOnline,
+  dirtySinceExport = false,
   exportMenuOpen,
   onExportMenuOpenChange,
   displayMenuOpen,
@@ -177,6 +179,7 @@ export function AppHeaderToolbar({
           onOpenChange={onExportMenuOpenChange}
           bridgeOnline={bridgeOnline}
           isAuthorMode={isAuthorMode}
+          dirtySinceExport={dirtySinceExport}
           onExportJson={onExportJson}
           onExportStandaloneHtml={onExportStandaloneHtml}
           onSaveToLocalBundles={onSaveToLocalBundles}

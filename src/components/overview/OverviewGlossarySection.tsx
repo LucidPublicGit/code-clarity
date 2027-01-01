@@ -17,6 +17,8 @@ import { shortName } from '@shared/pathUtils';
 import { cn } from '@/lib/cn';
 import { getScrollBehavior } from '@/lib/motion';
 import type { ReadingDepth } from '@/lib/readingDepth';
+import { ConfirmDialog } from '@/components/readiness/ConfirmDialog';
+import type { ShowToastFn } from '@/components/shell/ToastBanner';
 
 export interface OverviewGlossarySectionProps {
   doc: ClarityDocument;
@@ -28,6 +30,7 @@ export interface OverviewGlossarySectionProps {
   onOpenFile?: (fileId: string, line?: number) => void;
   onJumpToAnchor?: (anchor: CodeAnchor) => void;
   onUpdateDoc?: (updater: (prev: ClarityDocument) => ClarityDocument) => void;
+  onShowToast?: ShowToastFn;
 }
 
 interface GlossaryDraftState {
@@ -87,12 +90,17 @@ export function OverviewGlossarySection({
   onOpenFile,
   onJumpToAnchor,
   onUpdateDoc,
+  onShowToast,
 }: OverviewGlossarySectionProps) {
   const glossaryPanelId = useId();
   const [glossaryExpanded, setGlossaryExpanded] = useState(() => Boolean(glossaryTarget));
   const [showAllPreviewChips, setShowAllPreviewChips] = useState(false);
   const [glossaryDraft, setGlossaryDraft] = useState<GlossaryDraftState | null>(null);
   const [glossaryError, setGlossaryError] = useState<string | null>(null);
+  const [pendingDeleteGlossary, setPendingDeleteGlossary] = useState<{
+    entry: GlossaryTerm;
+    index: number;
+  } | null>(null);
   const [highlightedTermKey, setHighlightedTermKey] = useState<string | null>(() =>
     glossaryTarget ? glossaryTarget.termKey : null
   );
@@ -117,6 +125,7 @@ export function OverviewGlossarySection({
     setShowAllPreviewChips(false);
     setGlossaryDraft(null);
     setGlossaryError(null);
+    setPendingDeleteGlossary(null);
     setHighlightedTermKey(null);
     setActiveJump(null);
     lastScrolledKeyRef.current = null;
@@ -363,7 +372,7 @@ export function OverviewGlossarySection({
     setGlossaryError(null);
   };
 
-  const handleDeleteGlossaryTerm = (index: number) => {
+  const handleDeleteGlossaryTerm = (index: number, deletedEntry: GlossaryTerm) => {
     if (!onUpdateDoc) return;
     onUpdateDoc((prev) => {
       const next = (prev.glossary ?? []).filter((_, i) => i !== index);
@@ -373,6 +382,22 @@ export function OverviewGlossarySection({
       setGlossaryDraft(null);
       setGlossaryError(null);
     }
+    onShowToast?.(`Deleted glossary term "${deletedEntry.term}"`, 'info', {
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          onUpdateDoc((prev) => {
+            const existing = prev.glossary ?? [];
+            if (deletedEntry.id && existing.some((g) => g.id === deletedEntry.id)) {
+              return prev;
+            }
+            const next = [...existing];
+            next.splice(Math.min(Math.max(0, index), next.length), 0, deletedEntry);
+            return { ...prev, glossary: next };
+          });
+        },
+      },
+    });
   };
 
   return (
@@ -707,7 +732,7 @@ export function OverviewGlossarySection({
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleDeleteGlossaryTerm(gIdx)}
+                            onClick={() => setPendingDeleteGlossary({ entry, index: gIdx })}
                             aria-label={`Delete glossary term ${entry.term}`}
                             className="cc-touch-target min-w-6 min-h-6 inline-flex items-center justify-center rounded border border-[var(--cc-border-subtle)] text-[var(--cc-text-muted)] hover:text-[var(--cc-danger)] hover:border-[var(--cc-danger-border)] transition-colors"
                           >
@@ -733,6 +758,26 @@ export function OverviewGlossarySection({
           </>
         )}
       </div>
+
+      <ConfirmDialog
+        open={pendingDeleteGlossary !== null}
+        title="Delete Glossary Term"
+        description={
+          pendingDeleteGlossary
+            ? `Remove "${pendingDeleteGlossary.entry.term}" from the domain glossary? Inline glossary popovers for this term will also be removed.`
+            : ''
+        }
+        confirmLabel="Delete Term"
+        cancelLabel="Cancel"
+        tone="danger"
+        onConfirm={() => {
+          if (pendingDeleteGlossary) {
+            handleDeleteGlossaryTerm(pendingDeleteGlossary.index, pendingDeleteGlossary.entry);
+          }
+          setPendingDeleteGlossary(null);
+        }}
+        onCancel={() => setPendingDeleteGlossary(null)}
+      />
     </div>
   );
 }

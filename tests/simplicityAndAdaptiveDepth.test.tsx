@@ -138,7 +138,7 @@ describe('Simplicity, Screen-Space & Adaptive Depth Guarantees', () => {
     expect(screen.queryByRole('group', { name: /Scroll controls/i })).toBeNull();
   });
 
-  it('JumpBackBar renders a non-layout-shifting h-0 floating wrapper with Back and Dismiss controls', () => {
+  it('JumpBackBar renders an in-flow non-occluding shrink-0 strip with Back and Clear back history controls', () => {
     const onGoBack = vi.fn();
     const onDismiss = vi.fn();
 
@@ -152,13 +152,14 @@ describe('Simplicity, Screen-Space & Adaptive Depth Guarantees', () => {
 
     const wrapper = container.firstElementChild as HTMLElement;
     expect(wrapper).toBeTruthy();
-    expect(wrapper.className).toContain('h-0');
-    expect(wrapper.className).toContain('pointer-events-none');
+    expect(wrapper.className).toContain('shrink-0');
+    expect(wrapper.className).not.toContain('h-0');
+    expect(wrapper.className).not.toContain('absolute');
 
     fireEvent.click(screen.getByRole('button', { name: /Back to Overview/i }));
     expect(onGoBack).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear back history' }));
     expect(onDismiss).toHaveBeenCalledTimes(1);
 
     rerender(<JumpBackBar lastNav={null} onGoBack={onGoBack} onDismiss={onDismiss} />);

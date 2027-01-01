@@ -1,13 +1,24 @@
-import { useEffect, useId, useState } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from 'react';
 import {
   AlertTriangle,
   ArrowUpRight,
   BookOpen,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Eye,
   FileCode2,
+  FileDiff,
   Link2,
   Pencil,
   RotateCcw,
@@ -58,6 +69,35 @@ export interface ConceptReviewQuizCue {
   blockIndex?: number;
 }
 
+interface ConceptMetadataDraft {
+  title: string;
+  difficulty: ConceptBreakdown['difficulty'];
+  category: string;
+  estimatedMinutes: string;
+  tldr: string;
+  whyItMattersHere: string;
+  prerequisites: string[];
+  relatedFiles: string[];
+  relatedTraceStepIds: string[];
+}
+
+function createMetadataDraft(concept: ConceptBreakdown): ConceptMetadataDraft {
+  return {
+    title: concept.title,
+    difficulty: concept.difficulty,
+    category: concept.category,
+    estimatedMinutes:
+      typeof concept.estimatedMinutes === 'number' && concept.estimatedMinutes > 0
+        ? String(concept.estimatedMinutes)
+        : '',
+    tldr: concept.tldr,
+    whyItMattersHere: concept.whyItMattersHere,
+    prerequisites: [...(concept.prerequisites ?? [])],
+    relatedFiles: [...concept.relatedFiles],
+    relatedTraceStepIds: [...(concept.relatedTraceStepIds ?? [])],
+  };
+}
+
 export interface ConceptDetailPanelProps {
   doc: ClarityDocument;
   concept: ConceptBreakdown;
@@ -92,6 +132,12 @@ export interface ConceptDetailPanelProps {
   onOpenFileInDebugger?: (fileId: string, line?: number) => void;
   onAskAboutConcept: (prompt: string, contextLabel: string) => void;
   onStartPinpoint?: (req: ExternalPinpointRequest) => void;
+  previousConcept?: ConceptBreakdown | null;
+  nextConcept?: ConceptBreakdown | null;
+  endOfConceptLabel?: string;
+  onEndOfConceptAction?: () => void;
+  onOpenDiffBrowser?: () => void;
+  children?: ReactNode;
 }
 
 function resolvePrerequisiteConcept(
@@ -169,10 +215,22 @@ export function ConceptDetailPanel({
   onOpenFileInDiff,
   onOpenFileInDebugger,
   onAskAboutConcept,
+  previousConcept,
+  nextConcept,
+  endOfConceptLabel,
+  onEndOfConceptAction,
+  onOpenDiffBrowser,
+  children,
 }: ConceptDetailPanelProps) {
   const [readingDepth] = useReadingDepth();
   const [contextOpen, setContextOpen] = useState(false);
   const [whyExpanded, setWhyExpanded] = useState(false);
+  const [draft, setDraft] = useState<ConceptMetadataDraft>(() => createMetadataDraft(concept));
+  const [validationError, setValidationError] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState(false);
+  const editToggleBtnRef = useRef<HTMLButtonElement | null>(null);
+  const titleInputRef = useRef<HTMLInputElement | null>(null);
+  const tldrInputRef = useRef<HTMLTextAreaElement | null>(null);
   const disclosureIdBase = useId();
   const whyPanelId = `${disclosureIdBase}-why`;
   const connectedContextPanelId = `${disclosureIdBase}-context`;
@@ -180,6 +238,16 @@ export function ConceptDetailPanel({
   const canEdit = isAuthorMode && canUpdate;
   const isEditing = canEdit && editing;
   const isSkimming = readingDepth === 'skim';
+
+  useEffect(() => {
+    if (isEditing) {
+      setDraft(createMetadataDraft(concept));
+      setValidationError(null);
+      setSavedNotice(false);
+    }
+    // Re-initialize buffered metadata draft only when opening edit mode or switching concepts
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isEditing, concept.id]);
 
   const handleToggleContext = () => {
     const nextOpen = !contextOpen;
@@ -242,10 +310,77 @@ export function ConceptDetailPanel({
     shortNameCounts.set(key, (shortNameCounts.get(key) ?? 0) + 1);
   }
 
+  const updateDraft = (patch: Partial<ConceptMetadataDraft>) => {
+    setDraft((prev) => ({ ...prev, ...patch }));
+    if (validationError) setValidationError(null);
+    if (savedNotice) setSavedNotice(false);
+  };
+
+  const handleCancelMetadata = () => {
+    setDraft(createMetadataDraft(concept));
+    setValidationError(null);
+    setSavedNotice(false);
+    onToggleEditing();
+    editToggleBtnRef.current?.focus();
+  };
+
+  const handleSaveMetadata = (e: FormEvent) => {
+    e.preventDefault();
+    const trimmedTitle = draft.title.trim();
+    if (!trimmedTitle) {
+      setValidationError('Concept title is required.');
+      setSavedNotice(false);
+      titleInputRef.current?.focus();
+      return;
+    }
+    const trimmedTldr = draft.tldr.trim();
+    if (!trimmedTldr) {
+      setValidationError('Takeaway (TL;DR) is required.');
+      setSavedNotice(false);
+      tldrInputRef.current?.focus();
+      return;
+    }
+    const rawMinutes = draft.estimatedMinutes.trim();
+    const parsedMinutes = rawMinutes ? Number.parseInt(rawMinutes, 10) : Number.NaN;
+    const estimatedMinutes =
+      Number.isFinite(parsedMinutes) && parsedMinutes > 0 ? parsedMinutes : undefined;
+
+    setValidationError(null);
+    setSavedNotice(true);
+    setDraft((prev) => ({
+      ...prev,
+      title: trimmedTitle,
+      category: prev.category.trim(),
+      estimatedMinutes: estimatedMinutes ? String(estimatedMinutes) : '',
+      tldr: trimmedTldr,
+      whyItMattersHere: prev.whyItMattersHere.trim(),
+    }));
+    onPatchConcept({
+      title: trimmedTitle,
+      difficulty: draft.difficulty,
+      category: draft.category.trim(),
+      estimatedMinutes,
+      tldr: trimmedTldr,
+      whyItMattersHere: draft.whyItMattersHere.trim(),
+      prerequisites: draft.prerequisites.length > 0 ? draft.prerequisites : undefined,
+      relatedFiles: draft.relatedFiles,
+      relatedTraceStepIds:
+        draft.relatedTraceStepIds.length > 0 ? draft.relatedTraceStepIds : undefined,
+    });
+  };
+
+  const handleMetadataFormKeyDown = (e: ReactKeyboardEvent<HTMLFormElement>) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      handleCancelMetadata();
+    }
+  };
+
   const isFileSelected = (file: CodeFile): boolean => {
     const filePathLower = file.path.toLowerCase();
     const shortLower = shortName(file.path).toLowerCase();
-    return concept.relatedFiles.some((ref) => {
+    return draft.relatedFiles.some((ref) => {
       const refLower = ref.trim().toLowerCase();
       return (
         refLower === filePathLower ||
@@ -262,7 +397,7 @@ export function ConceptDetailPanel({
     const shortLower = short.toLowerCase();
     const selected = isFileSelected(file);
     if (selected) {
-      const next = concept.relatedFiles.filter((ref) => {
+      const next = draft.relatedFiles.filter((ref) => {
         const refLower = ref.trim().toLowerCase();
         return !(
           refLower === filePathLower ||
@@ -271,18 +406,18 @@ export function ConceptDetailPanel({
           filePathLower.endsWith(`\\${refLower}`)
         );
       });
-      onPatchConcept({ relatedFiles: next });
+      updateDraft({ relatedFiles: next });
     } else {
       const preferredLabel =
         (shortNameCounts.get(shortLower) ?? 0) > 1 ? file.path : short || file.path;
-      onPatchConcept({ relatedFiles: [...concept.relatedFiles, preferredLabel] });
+      updateDraft({ relatedFiles: [...draft.relatedFiles, preferredLabel] });
     }
   };
 
   const isPrerequisiteSelected = (candidate: ConceptBreakdown): boolean => {
     const idLower = candidate.id.toLowerCase();
     const titleLower = candidate.title.trim().toLowerCase();
-    return prerequisites.some((ref) => {
+    return draft.prerequisites.some((ref) => {
       const lower = ref.trim().toLowerCase();
       return lower === idLower || lower === titleLower;
     });
@@ -293,25 +428,25 @@ export function ConceptDetailPanel({
     if (selected) {
       const idLower = candidate.id.toLowerCase();
       const titleLower = candidate.title.trim().toLowerCase();
-      const next = prerequisites.filter((ref) => {
+      const next = draft.prerequisites.filter((ref) => {
         const lower = ref.trim().toLowerCase();
         return lower !== idLower && lower !== titleLower;
       });
-      onPatchConcept({ prerequisites: next.length > 0 ? next : undefined });
+      updateDraft({ prerequisites: next });
       return;
     }
     if (wouldCreatePrerequisiteCycle(concept.id, candidate.id, conceptCatalog)) {
       return;
     }
-    onPatchConcept({ prerequisites: [...prerequisites, candidate.id] });
+    updateDraft({ prerequisites: [...draft.prerequisites, candidate.id] });
   };
 
   const toggleRelatedTraceStep = (stepId: string) => {
-    const current = concept.relatedTraceStepIds ?? [];
+    const current = draft.relatedTraceStepIds;
     const next = current.includes(stepId)
       ? current.filter((id) => id !== stepId)
       : [...current, stepId];
-    onPatchConcept({ relatedTraceStepIds: next.length > 0 ? next : undefined });
+    updateDraft({ relatedTraceStepIds: next });
   };
 
   const selectedPrerequisiteCount = otherConcepts.filter((other) =>
@@ -319,7 +454,7 @@ export function ConceptDetailPanel({
   ).length;
   const selectedRelatedFileCount = fileCatalog.filter((file) => isFileSelected(file)).length;
   const selectedTraceStepCount = allTraceSteps.filter(({ step }) =>
-    Boolean(concept.relatedTraceStepIds?.includes(step.id))
+    draft.relatedTraceStepIds.includes(step.id)
   ).length;
   const linkedContextCount =
     selectedPrerequisiteCount + selectedRelatedFileCount + selectedTraceStepCount;
@@ -327,7 +462,66 @@ export function ConceptDetailPanel({
     (item) => typeof item.blockIndex === 'number'
   );
 
+  const unreviewedPrerequisites = validPrerequisites
+    .map((trimmed) => {
+      const matched = resolvePrerequisiteConcept(trimmed, conceptCatalog);
+      if (matched) {
+        if (checkedConceptIds?.has(matched.id)) return null;
+        return { key: matched.id, label: matched.title, conceptId: matched.id };
+      }
+      if (checkedConceptIds?.has(trimmed)) return null;
+      return { key: trimmed, label: trimmed, conceptId: null };
+    })
+    .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
+
+  const activeConceptIndex = conceptCatalog.findIndex((c) => c.id === concept.id);
+  const resolvedPrevConcept =
+    previousConcept !== undefined
+      ? previousConcept
+      : activeConceptIndex > 0
+        ? conceptCatalog[activeConceptIndex - 1]
+        : null;
+  const resolvedNextConcept =
+    nextConcept !== undefined
+      ? nextConcept
+      : activeConceptIndex >= 0 && activeConceptIndex < conceptCatalog.length - 1
+        ? conceptCatalog[activeConceptIndex + 1]
+        : null;
+
+  let resolvedNextLabel = endOfConceptLabel;
+  let resolvedNextAction = onEndOfConceptAction;
+  const isDiffCta = !resolvedNextConcept && Boolean(onOpenDiffBrowser || onEndOfConceptAction);
+
+  if (!resolvedNextAction) {
+    if (resolvedNextConcept && onSelectConcept) {
+      const shouldMark = !isUnderstood && Boolean(onToggleConceptChecked);
+      resolvedNextLabel =
+        resolvedNextLabel ??
+        (shouldMark
+          ? `Mark Understood & Next: ${resolvedNextConcept.title}`
+          : `Next: ${resolvedNextConcept.title}`);
+      resolvedNextAction = () => {
+        if (shouldMark) onToggleConceptChecked?.(concept.id);
+        onSelectConcept(resolvedNextConcept.id);
+      };
+    } else if (!resolvedNextConcept && onOpenDiffBrowser) {
+      const shouldMark = !isUnderstood && Boolean(onToggleConceptChecked);
+      resolvedNextLabel =
+        resolvedNextLabel ??
+        (shouldMark ? 'Mark Understood & Open Diff Browser' : 'Continue to Diff Browser');
+      resolvedNextAction = () => {
+        if (shouldMark) onToggleConceptChecked?.(concept.id);
+        onOpenDiffBrowser();
+      };
+    }
+  }
+
+  const showProgressionFooter =
+    !isEditing &&
+    Boolean((resolvedPrevConcept && onSelectConcept) || (resolvedNextAction && resolvedNextLabel));
+
   return (
+    <div className="min-w-0 space-y-4">
     <header className="min-w-0 space-y-3 border-b border-[var(--cc-border-subtle)] pb-4 [overflow-wrap:anywhere]">
       <div className={isSkimming ? 'space-y-2.5' : 'space-y-3'}>
         <div className="space-y-1.5">
@@ -491,6 +685,7 @@ export function ConceptDetailPanel({
           </button>
           {canEdit && (
             <button
+              ref={editToggleBtnRef}
               type="button"
               aria-pressed={isEditing}
               aria-expanded={isEditing}
@@ -507,23 +702,29 @@ export function ConceptDetailPanel({
       {canEdit && (
         <div id={authoringPanelId} role="group" aria-label="Concept authoring" hidden={!isEditing}>
             {isEditing && (
-              <div className="space-y-4 rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] p-3 sm:p-4">
+              <form
+                onSubmit={handleSaveMetadata}
+                onKeyDown={handleMetadataFormKeyDown}
+                noValidate
+                className="space-y-4 rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] p-3 sm:p-4"
+              >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <label className={editorLabel}>
               Concept title
             <input
+              ref={titleInputRef}
               type="text"
-              value={concept.title}
-              onChange={(e) => onPatchConcept({ title: e.target.value })}
+              value={draft.title}
+              onChange={(e) => updateDraft({ title: e.target.value })}
               className={`${editorField} font-semibold`}
             />
             </label>
             <label className={editorLabel}>
               Concept difficulty
             <select
-              value={concept.difficulty}
+              value={draft.difficulty}
               onChange={(e) =>
-                onPatchConcept({
+                updateDraft({
                   difficulty: e.target.value as ConceptBreakdown['difficulty'],
                 })
               }
@@ -538,8 +739,8 @@ export function ConceptDetailPanel({
               Concept category
             <input
               type="text"
-              value={concept.category}
-              onChange={(e) => onPatchConcept({ category: e.target.value })}
+              value={draft.category}
+              onChange={(e) => updateDraft({ category: e.target.value })}
               className={editorField}
             />
             </label>
@@ -549,22 +750,8 @@ export function ConceptDetailPanel({
               type="number"
               min={1}
               step={1}
-              value={
-                typeof concept.estimatedMinutes === 'number' && concept.estimatedMinutes > 0
-                  ? concept.estimatedMinutes
-                  : ''
-              }
-              onChange={(e) => {
-                const raw = e.target.value.trim();
-                if (!raw) {
-                  onPatchConcept({ estimatedMinutes: undefined });
-                  return;
-                }
-                const parsed = Number.parseInt(raw, 10);
-                onPatchConcept({
-                  estimatedMinutes: Number.isFinite(parsed) && parsed > 0 ? parsed : undefined,
-                });
-              }}
+              value={draft.estimatedMinutes}
+              onChange={(e) => updateDraft({ estimatedMinutes: e.target.value })}
               className={`${editorField} tabular-nums`}
             />
             </label>
@@ -572,9 +759,10 @@ export function ConceptDetailPanel({
           <label className={editorLabel}>
             Takeaway (TL;DR)
           <textarea
+            ref={tldrInputRef}
             rows={2}
-            value={concept.tldr}
-            onChange={(e) => onPatchConcept({ tldr: e.target.value })}
+            value={draft.tldr}
+            onChange={(e) => updateDraft({ tldr: e.target.value })}
             className={editorField}
           />
           </label>
@@ -582,8 +770,8 @@ export function ConceptDetailPanel({
             Why This Matters in This Change
           <textarea
             rows={2}
-            value={concept.whyItMattersHere}
-            onChange={(e) => onPatchConcept({ whyItMattersHere: e.target.value })}
+            value={draft.whyItMattersHere}
+            onChange={(e) => updateDraft({ whyItMattersHere: e.target.value })}
             className={editorField}
           />
           </label>
@@ -680,7 +868,7 @@ export function ConceptDetailPanel({
                     <span className="cc-eyebrow block">Related Trace Steps</span>
                     <div className="flex flex-wrap gap-1.5" role="group" aria-label="Related trace steps">
                       {allTraceSteps.map(({ traceTitle, step }) => {
-                        const selected = Boolean(concept.relatedTraceStepIds?.includes(step.id));
+                        const selected = draft.relatedTraceStepIds.includes(step.id);
                         return (
                           <ClarityTooltip
                             key={step.id}
@@ -708,19 +896,55 @@ export function ConceptDetailPanel({
               </div>
             </details>
           )}
-          {canDelete && (
-            <div className="flex justify-end">
+
+          {validationError && (
+            <p
+              role="alert"
+              className="rounded-lg border border-[var(--cc-danger-border)] bg-[var(--cc-danger-soft)] px-3 py-2 text-xs font-medium text-[var(--cc-danger)]"
+            >
+              {validationError}
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--cc-border-subtle)] pt-3">
+            <div>
+              {canDelete && (
+                <button
+                  type="button"
+                  onClick={onRequestDeleteConcept}
+                  className={`${detailAction} rounded-lg border border-[var(--cc-danger-border)] text-[var(--cc-danger)] hover:bg-[var(--cc-danger-soft)]`}
+                >
+                  <Trash2 aria-hidden="true" className="size-4 shrink-0" />
+                  Delete Concept
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 ml-auto">
+              {savedNotice && (
+                <span
+                  role="status"
+                  aria-live="polite"
+                  className="text-xs font-medium text-[var(--cc-positive)]"
+                >
+                  Saved
+                </span>
+              )}
               <button
                 type="button"
-                onClick={onRequestDeleteConcept}
-                className={`${detailAction} rounded-lg border border-[var(--cc-danger-border)] text-[var(--cc-danger)] hover:bg-[var(--cc-danger-soft)]`}
+                onClick={handleCancelMetadata}
+                className="cc-btn-secondary cc-touch-pill inline-flex min-h-9 items-center px-3 py-1.5 text-xs font-medium"
               >
-                <Trash2 aria-hidden="true" className="size-4 shrink-0" />
-                Delete Concept
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="cc-btn-primary cc-touch-pill inline-flex min-h-9 items-center px-3.5 py-1.5 text-xs font-semibold"
+              >
+                Save Changes
               </button>
             </div>
-          )}
-              </div>
+          </div>
+              </form>
             )}
         </div>
       )}
@@ -1016,5 +1240,89 @@ export function ConceptDetailPanel({
         </div>
       )}
     </header>
+
+    {!isEditing && unreviewedPrerequisites.length > 0 && (
+      <div
+        role="region"
+        aria-label="Unreviewed prerequisites"
+        className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)]/70 px-3 py-2 text-xs"
+      >
+        <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--cc-accent)] shrink-0">
+          <BookOpen aria-hidden="true" className="size-3.5 shrink-0" />
+          <span>
+            {unreviewedPrerequisites.length === 1
+              ? 'Review prerequisite first:'
+              : 'Review prerequisites first:'}
+          </span>
+        </span>
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+          {unreviewedPrerequisites.map((item, idx) =>
+            item.conceptId && onSelectConcept ? (
+              <button
+                key={`${item.key}-${idx}`}
+                type="button"
+                onClick={() => onSelectConcept(item.conceptId!)}
+                className="cc-touch-pill inline-flex items-center gap-1 rounded-md border border-[var(--cc-accent-border)] bg-[var(--cc-bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--cc-text-primary)] hover:border-[var(--cc-accent)] hover:text-[var(--cc-accent)] transition-colors"
+              >
+                <span className="truncate max-w-[18rem]">{item.label}</span>
+                <ArrowUpRight aria-hidden="true" className="size-3 shrink-0 text-[var(--cc-accent)]" />
+              </button>
+            ) : (
+              <span
+                key={`${item.key}-${idx}`}
+                className="inline-flex items-center rounded-md border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] px-2.5 py-1 text-xs text-[var(--cc-text-secondary)]"
+              >
+                {renderInlineMarkdown(item.label, { glossary: false })}
+              </span>
+            )
+          )}
+        </div>
+      </div>
+    )}
+
+    {children}
+
+    {showProgressionFooter && (
+      <footer
+        aria-label="Concept progression"
+        className="mt-6 flex flex-wrap items-center justify-between gap-2.5 border-t border-[var(--cc-border-subtle)] pt-4"
+      >
+        {resolvedPrevConcept && onSelectConcept ? (
+          <button
+            type="button"
+            title={`Previous: ${resolvedPrevConcept.title}`}
+            onClick={() => onSelectConcept(resolvedPrevConcept.id)}
+            className="cc-btn-secondary cc-touch-pill inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium"
+          >
+            <ChevronLeft aria-hidden="true" className="size-3.5 shrink-0" />
+            <span>Previous</span>
+          </button>
+        ) : (
+          <span className="text-xs font-mono text-[var(--cc-text-muted)] tabular-nums">
+            {activeConceptIndex >= 0 && conceptCatalog.length > 0
+              ? `Concept ${activeConceptIndex + 1} of ${conceptCatalog.length}`
+              : ''}
+          </span>
+        )}
+
+        {resolvedNextAction && resolvedNextLabel && (
+          <button
+            type="button"
+            title={resolvedNextLabel}
+            onClick={resolvedNextAction}
+            className="cc-btn-primary cc-touch-pill inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium max-w-full sm:ml-auto"
+          >
+            {!isUnderstood && onToggleConceptChecked ? (
+              <CheckCircle2 aria-hidden="true" className="size-3.5 shrink-0" />
+            ) : isDiffCta ? (
+              <FileDiff aria-hidden="true" className="size-3.5 shrink-0" />
+            ) : null}
+            <span className="truncate">{resolvedNextLabel}</span>
+            <ChevronRight aria-hidden="true" className="size-3.5 shrink-0" />
+          </button>
+        )}
+      </footer>
+    )}
+    </div>
   );
 }

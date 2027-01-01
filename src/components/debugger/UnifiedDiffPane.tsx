@@ -181,31 +181,34 @@ export function UnifiedDiffPane({
     setSelectedRemovedRowIdx((prev) => (prev === rowIdx ? null : rowIdx));
   };
 
-  const handleRemovedLineKeyDown = (e: ReactKeyboardEvent<HTMLElement>, rowIdx: number) => {
+  const handleRemovedLineKeyDown = (
+    e: ReactKeyboardEvent<HTMLElement>,
+    rowIdx: number,
+    oldLineNumber: number
+  ) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       e.stopPropagation();
+      if (isPinpointHidingSpoilers) return;
       if (selectedLineNumber !== null) {
         onCodeRowKeyDown(e, rowIdx, selectedLineNumber);
       }
       setSelectedRemovedRowIdx((prev) => (prev === rowIdx ? null : rowIdx));
-    } else if (e.key === 'Escape' && selectedRemovedRowIdx !== null) {
-      e.preventDefault();
-      e.stopPropagation();
-      setSelectedRemovedRowIdx(null);
-    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      e.stopPropagation();
-      const scrollRoot = e.currentTarget.closest<HTMLElement>('[data-scroll-primary="true"]');
-      if (!scrollRoot) return;
-      const rows = Array.from(
-        scrollRoot.querySelectorAll<HTMLElement>('[data-code-row-idx], [data-removed-row-idx]')
-      );
-      const pos = rows.indexOf(e.currentTarget);
-      const nextPos = e.key === 'ArrowDown' ? pos + 1 : pos - 1;
-      if (nextPos >= 0 && nextPos < rows.length) {
-        rows[nextPos].focus({ preventScroll: false });
+    } else if (e.key === 'Escape') {
+      if (selectedRemovedRowIdx !== null) {
+        e.preventDefault();
+        e.stopPropagation();
+        setSelectedRemovedRowIdx(null);
+      } else if (selectedLineNumber !== null) {
+        onCodeRowKeyDown(e, rowIdx, oldLineNumber);
       }
+    } else if (
+      e.key === 'ArrowDown' ||
+      e.key === 'ArrowUp' ||
+      e.key === 'Home' ||
+      e.key === 'End'
+    ) {
+      onCodeRowKeyDown(e, rowIdx, oldLineNumber);
     }
   };
 
@@ -279,9 +282,9 @@ export function UnifiedDiffPane({
         const isActiveSearchMatch = idx === activeSearchRowIdx;
         const isHovered = hoveredRowIdx === idx;
         const isHoveredOrFocused = isHovered || focusedRowIdx === idx;
-        const isTabbable = isRemoved
-          ? isSelectedRemoved || (activeTabbableRowIdx === -1 && idx === firstRemovedRowIdx)
-          : idx === activeTabbableRowIdx;
+        const isTabbable =
+          idx === activeTabbableRowIdx ||
+          (isRemoved && activeTabbableRowIdx === -1 && idx === firstRemovedRowIdx);
 
         const annotation = !isRemoved ? inlineAnnotationMap.get(line.lineNumber) : undefined;
         const lineRisks = !isRemoved ? risksByLine.get(line.lineNumber) : undefined;
@@ -568,7 +571,7 @@ export function UnifiedDiffPane({
                   }
                   onFocus={() => {
                     setFocusedRowIdx(idx);
-                    if (!isRemoved) onSetRovingRowIdx(idx);
+                    onSetRovingRowIdx(idx);
                   }}
                   onPointerDown={(e) => {
                     if (isRemoved) {
@@ -594,7 +597,7 @@ export function UnifiedDiffPane({
                   }}
                   onKeyDown={(e) => {
                     if (isRemoved) {
-                      handleRemovedLineKeyDown(e, idx);
+                      handleRemovedLineKeyDown(e, idx, oldLn);
                     } else {
                       onCodeRowKeyDown(e, idx, line.lineNumber);
                     }

@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ArrowDown,
   BookmarkPlus,
   ChevronDown,
   Clock,
@@ -23,6 +24,11 @@ import {
 
 const MERMAID_FENCE_SPLIT_RE = /(```mermaid[ \t]*\r?\n[\s\S]*?```)/gi;
 const MERMAID_FENCE_MATCH_RE = /^```mermaid[ \t]*\r?\n([\s\S]*?)```$/i;
+const NEAR_BOTTOM_THRESHOLD_PX = 64;
+
+function isElementNearBottom(el: HTMLElement): boolean {
+  return el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM_THRESHOLD_PX;
+}
 
 function RichChatBody({ text }: { text: string }) {
   const segments = text.split(MERMAID_FENCE_SPLIT_RE);
@@ -51,6 +57,9 @@ interface AssistantReplyActionsProps {
   msg: ChatMessage;
   question: string;
   isAuthorMode: boolean;
+  menuOpen: boolean;
+  onSetMenuOpen: (open: boolean) => void;
+  onRegisterTrigger?: (el: HTMLButtonElement | null) => void;
   onSaveReplyToQa: (question: string, answer: string, contextLabel?: string) => void;
   onProposeConceptFromText: (title: string, relevance: string) => void;
   onPromoteRisk?: (
@@ -66,6 +75,9 @@ function AssistantReplyActions({
   msg,
   question,
   isAuthorMode,
+  menuOpen,
+  onSetMenuOpen,
+  onRegisterTrigger,
   onSaveReplyToQa,
   onProposeConceptFromText,
   onPromoteRisk,
@@ -74,7 +86,6 @@ function AssistantReplyActions({
   const [flaggedTodo, setFlaggedTodo] = useState(false);
   const [loggedCheck, setLoggedCheck] = useState(false);
   const [queuedConcept, setQueuedConcept] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const containerRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -86,12 +97,12 @@ function AssistantReplyActions({
     if (!menuOpen) return;
     const handlePointerDown = (e: PointerEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setMenuOpen(false);
+        onSetMenuOpen(false);
       }
     };
     document.addEventListener('pointerdown', handlePointerDown);
     return () => document.removeEventListener('pointerdown', handlePointerDown);
-  }, [menuOpen]);
+  }, [menuOpen, onSetMenuOpen]);
 
   const promoteRisk = (
     status: AssumptionItem['status'],
@@ -115,6 +126,14 @@ function AssistantReplyActions({
   return (
     <div
       ref={containerRef}
+      onKeyDown={(e) => {
+        if (menuOpen && e.key === 'Escape' && !e.nativeEvent.isComposing) {
+          e.preventDefault();
+          e.stopPropagation();
+          onSetMenuOpen(false);
+          triggerRef.current?.focus();
+        }
+      }}
       className="mt-3 pt-2.5 border-t border-[var(--cc-border-subtle)] space-y-2"
     >
       <div className="flex flex-wrap items-center gap-1.5">
@@ -146,11 +165,14 @@ function AssistantReplyActions({
 
         {hasSecondaryActions && (
           <button
-            ref={triggerRef}
+            ref={(el) => {
+              triggerRef.current = el;
+              onRegisterTrigger?.(el);
+            }}
             type="button"
             aria-expanded={menuOpen}
             aria-controls={menuId}
-            onClick={() => setMenuOpen((prev) => !prev)}
+            onClick={() => onSetMenuOpen(!menuOpen)}
             className={cn(
               'inline-flex items-center gap-1 px-2.5 py-1 min-h-[28px] rounded-lg border text-xs font-medium transition-colors',
               menuOpen
@@ -175,13 +197,7 @@ function AssistantReplyActions({
           id={menuId}
           role="group"
           aria-label="Promote reply actions"
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.stopPropagation();
-              setMenuOpen(false);
-              triggerRef.current?.focus();
-            }
-          }}
+          data-cc-ai-promote-open="true"
           className="rounded-lg border border-[var(--cc-border-default)] bg-[var(--cc-bg-elevated)] p-1.5 flex flex-wrap gap-1.5"
         >
           {onPromoteRisk && (
@@ -286,6 +302,7 @@ interface AIChatMessagesProps {
   streamingMsgId: string | null;
   settings: AISettings;
   isAuthorMode: boolean;
+  dismissPromoteRef?: { current: (() => boolean) | null };
   onSaveReplyToQa: (question: string, answer: string, contextLabel?: string) => void;
   onProposeConceptFromText: (title: string, relevance: string) => void;
   onPromoteRisk?: (
@@ -306,6 +323,7 @@ export function AIChatMessages({
   streamingMsgId,
   settings,
   isAuthorMode,
+  dismissPromoteRef,
   onSaveReplyToQa,
   onProposeConceptFromText,
   onPromoteRisk,
@@ -313,11 +331,127 @@ export function AIChatMessages({
   onRestorePrompt,
   onOpenSettings,
 }: AIChatMessagesProps) {
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const listEndRef = useRef<HTMLDivElement | null>(null);
+  const isNearBottomRef = useRef(true);
+  const jumpingToLatestRef = useRef(false);
+  const lastScrollTopRef = useRef(0);
+  const lastUserMsgIdRef = useRef<string | null>(null);
+  const prevBusyRef = useRef(busy);
+  const [isNearBottom, setIsNearBottom] = useState(true);
+  const [streamStatusAnnouncement, setStreamStatusAnnouncement] = useState('');
+  const [openPromoteMsgId, setOpenPromoteMsgId] = useState<string | null>(null);
+  const openPromoteMsgIdRef = useRef<string | null>(null);
+  openPromoteMsgIdRef.current = openPromoteMsgId;
+  const promoteTriggerRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+
+  const dismissOpenPromote = useCallback((): boolean => {
+    const activeId = openPromoteMsgIdRef.current;
+    if (!activeId) return false;
+    openPromoteMsgIdRef.current = null;
+    setOpenPromoteMsgId(null);
+    promoteTriggerRefs.current.get(activeId)?.focus();
+    return true;
+  }, []);
 
   useEffect(() => {
-    listEndRef.current?.scrollIntoView({ behavior: getScrollBehavior('smooth') });
-  }, [messages, busy]);
+    if (!dismissPromoteRef) return;
+    dismissPromoteRef.current = dismissOpenPromote;
+    return () => {
+      if (dismissPromoteRef.current === dismissOpenPromote) {
+        dismissPromoteRef.current = null;
+      }
+    };
+  }, [dismissPromoteRef, dismissOpenPromote]);
+
+  useEffect(() => {
+    if (openPromoteMsgId && !messages.some((m) => m.id === openPromoteMsgId)) {
+      openPromoteMsgIdRef.current = null;
+      setOpenPromoteMsgId(null);
+    }
+  }, [messages, openPromoteMsgId]);
+
+  const isStreamingDelta = Boolean(busy && streamingMsgId);
+
+  const scrollToBottom = useCallback((behavior: ScrollBehavior) => {
+    const container = scrollContainerRef.current;
+    if (container && typeof container.scrollTo === 'function') {
+      container.scrollTo({ top: container.scrollHeight, behavior });
+      return;
+    }
+    if (container) {
+      container.scrollTop = container.scrollHeight;
+      return;
+    }
+    listEndRef.current?.scrollIntoView({ behavior });
+  }, []);
+
+  const handleScroll = useCallback(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const nearBottom = isElementNearBottom(el);
+    if (nearBottom) {
+      jumpingToLatestRef.current = false;
+      isNearBottomRef.current = true;
+      setIsNearBottom(true);
+    } else if (jumpingToLatestRef.current) {
+      if (el.scrollTop < lastScrollTopRef.current) {
+        jumpingToLatestRef.current = false;
+        isNearBottomRef.current = false;
+        setIsNearBottom(false);
+      }
+    } else {
+      isNearBottomRef.current = false;
+      setIsNearBottom(false);
+    }
+    lastScrollTopRef.current = el.scrollTop;
+  }, []);
+
+  const handleJumpToLatest = useCallback(() => {
+    jumpingToLatestRef.current = true;
+    isNearBottomRef.current = true;
+    setIsNearBottom(true);
+    scrollToBottom(getScrollBehavior('smooth'));
+  }, [scrollToBottom]);
+
+  useEffect(() => {
+    const lastMsg = messages[messages.length - 1];
+    const justSentUserMsg =
+      lastMsg?.role === 'user' && lastMsg.id !== lastUserMsgIdRef.current;
+    if (justSentUserMsg) {
+      lastUserMsgIdRef.current = lastMsg.id;
+      jumpingToLatestRef.current = false;
+      isNearBottomRef.current = true;
+      setIsNearBottom(true);
+    }
+
+    if (!justSentUserMsg && !isNearBottomRef.current) {
+      return;
+    }
+
+    const behavior: ScrollBehavior = isStreamingDelta
+      ? 'auto'
+      : getScrollBehavior('smooth');
+    scrollToBottom(behavior);
+  }, [messages, busy, isStreamingDelta, scrollToBottom]);
+
+  // Announce response lifecycle transitions calmly without spamming on every streamed token delta
+  useEffect(() => {
+    const wasBusy = prevBusyRef.current;
+    prevBusyRef.current = busy;
+    if (!wasBusy && busy) {
+      setStreamStatusAnnouncement('AI is generating a response.');
+    } else if (wasBusy && !busy) {
+      const lastMsg = messages[messages.length - 1];
+      if (lastMsg?.role === 'assistant') {
+        setStreamStatusAnnouncement('AI response complete.');
+      } else if (lastMsg?.role === 'error') {
+        setStreamStatusAnnouncement('AI request failed.');
+      } else {
+        setStreamStatusAnnouncement('AI response stopped.');
+      }
+    }
+  }, [busy, messages]);
 
   const findPrecedingUserPrompt = (idx: number): { text: string; contextLabel?: string } | null => {
     for (let i = idx - 1; i >= 0; i--) {
@@ -330,10 +464,13 @@ export function AIChatMessages({
 
   return (
     <div
+      ref={scrollContainerRef}
       role="log"
-      aria-live="polite"
+      aria-live={isStreamingDelta ? 'off' : 'polite'}
+      aria-busy={busy}
       aria-label="AI chat messages"
-      className="flex-1 min-h-0 overflow-y-auto cc-overscroll-contain p-4 space-y-3 bg-[var(--cc-bg-canvas)]"
+      onScroll={handleScroll}
+      className="relative flex-1 min-h-0 overflow-y-auto cc-overscroll-contain p-4 space-y-3 bg-[var(--cc-bg-canvas)]"
     >
       {messages.map((msg, idx) => {
         const precedingUser = msg.role !== 'user' ? findPrecedingUserPrompt(idx) : null;
@@ -399,6 +536,16 @@ export function AIChatMessages({
                 msg={msg}
                 question={precedingUser?.text ?? 'AI Agent Exploration'}
                 isAuthorMode={isAuthorMode}
+                menuOpen={openPromoteMsgId === msg.id}
+                onSetMenuOpen={(nextOpen) => {
+                  const nextId = nextOpen ? msg.id : openPromoteMsgIdRef.current === msg.id ? null : openPromoteMsgIdRef.current;
+                  openPromoteMsgIdRef.current = nextId;
+                  setOpenPromoteMsgId(nextId);
+                }}
+                onRegisterTrigger={(el) => {
+                  if (el) promoteTriggerRefs.current.set(msg.id, el);
+                  else promoteTriggerRefs.current.delete(msg.id);
+                }}
                 onSaveReplyToQa={onSaveReplyToQa}
                 onProposeConceptFromText={onProposeConceptFromText}
                 onPromoteRisk={onPromoteRisk}
@@ -418,6 +565,21 @@ export function AIChatMessages({
         </div>
       )}
       <div ref={listEndRef} />
+      {!isNearBottom && messages.length > 0 && (
+        <div className="sticky bottom-2 z-10 flex justify-center pointer-events-none">
+          <button
+            type="button"
+            onClick={handleJumpToLatest}
+            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-[var(--cc-border-strong)] bg-[var(--cc-bg-elevated)]/95 backdrop-blur-sm px-3 py-1.5 text-xs font-medium text-[var(--cc-text-primary)] shadow-md hover:border-[var(--cc-accent-border)] hover:text-[var(--cc-accent)] transition-colors"
+          >
+            <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Jump to latest</span>
+          </button>
+        </div>
+      )}
+      <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {streamStatusAnnouncement}
+      </span>
     </div>
   );
 }

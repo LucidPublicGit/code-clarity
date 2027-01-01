@@ -68,17 +68,37 @@ export function EnvironmentModal({
     tone: 'success' | 'error';
     message: string;
   } | null>(null);
+  const [bridgeRetryFeedback, setBridgeRetryFeedback] = useState<{
+    tone: 'connected' | 'offline';
+    message: string;
+  } | null>(null);
   const copyTimerRef = useRef<number | null>(null);
   const providersAbortRef = useRef<AbortController | null>(null);
+  const isMountedRef = useRef(true);
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
       }
       providersAbortRef.current?.abort();
     };
   }, []);
+
+  useEffect(() => {
+    if (!open) {
+      setBridgeRetryFeedback(null);
+      setCopyStatus(null);
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (bridgeOnline) {
+      setBridgeRetryFeedback((prev) => (prev?.tone === 'offline' ? null : prev));
+    }
+  }, [bridgeOnline]);
 
   const loadProviders = useCallback(async () => {
     providersAbortRef.current?.abort();
@@ -126,11 +146,25 @@ export function EnvironmentModal({
   const handleRefreshStatus = async () => {
     if (!bridgeOnline || loading || probingBridge) return;
     setLoading(true);
+    setBridgeRetryFeedback(null);
     try {
-      const bridgeProbe = (async () => {
-        await onRefreshBridge?.();
-      })();
-      await Promise.allSettled([bridgeProbe, loadProviders()]);
+      const [bridgeOutcome] = await Promise.allSettled([
+        Promise.resolve(onRefreshBridge?.()),
+        loadProviders(),
+      ]);
+      if (isMountedRef.current && bridgeOutcome.status === 'fulfilled') {
+        if (bridgeOutcome.value === true) {
+          setBridgeRetryFeedback({
+            tone: 'connected',
+            message: 'Connected to local tools server.',
+          });
+        } else if (bridgeOutcome.value === false) {
+          setBridgeRetryFeedback({
+            tone: 'offline',
+            message: 'Still offline — start the local tools server with npm run dev.',
+          });
+        }
+      }
     } finally {
       if (!providersAbortRef.current?.signal.aborted) {
         setLoading(false);
@@ -140,10 +174,27 @@ export function EnvironmentModal({
 
   const handleRetryBridge = async () => {
     if (!onRefreshBridge || probingBridge) return;
+    setBridgeRetryFeedback(null);
     try {
-      await onRefreshBridge();
+      const connected = await onRefreshBridge();
+      if (!isMountedRef.current) return;
+      if (connected === true) {
+        setBridgeRetryFeedback({
+          tone: 'connected',
+          message: 'Connected to local tools server.',
+        });
+      } else if (connected === false) {
+        setBridgeRetryFeedback({
+          tone: 'offline',
+          message: 'Still offline — start the local tools server with npm run dev.',
+        });
+      }
     } catch {
-      // Caller owns bridge connection state and error feedback
+      if (!isMountedRef.current) return;
+      setBridgeRetryFeedback({
+        tone: 'offline',
+        message: 'Still offline — start the local tools server with npm run dev.',
+      });
     }
   };
 
@@ -260,35 +311,37 @@ export function EnvironmentModal({
 
         <div className="flex-1 min-h-0 overflow-y-auto cc-overscroll-contain px-4 pt-4 sm:px-5 sm:pt-5 cc-safe-pb-4 space-y-4 text-xs">
           {/* Polite live region for clipboard copy status / inline error */}
-          <div
-            role="status"
-            aria-live="polite"
-            aria-atomic="true"
-            className={
-              copyStatus?.tone === 'error'
-                ? 'rounded-lg border border-[var(--cc-danger-border)] bg-[var(--cc-danger-soft)] px-3 py-2 text-xs text-[var(--cc-text-primary)] flex items-center justify-between gap-2'
-                : 'sr-only'
-            }
-          >
-            {copyStatus?.tone === 'error' ? (
-              <>
-                <span className="flex items-center gap-2">
-                  <AlertTriangle className="w-3.5 h-3.5 text-[var(--cc-danger)] shrink-0" />
-                  {copyStatus.message}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setCopyStatus(null)}
-                  aria-label="Dismiss clipboard error"
-                  className="text-[11px] text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)] px-1"
-                >
-                  ×
-                </button>
-              </>
-            ) : (
-              copyStatus?.message ?? ''
-            )}
-          </div>
+          {copyStatus && (
+            <div
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+              className={
+                copyStatus.tone === 'error'
+                  ? 'rounded-lg border border-[var(--cc-danger-border)] bg-[var(--cc-danger-soft)] px-3 py-2 text-xs text-[var(--cc-text-primary)] flex items-center justify-between gap-2'
+                  : 'sr-only'
+              }
+            >
+              {copyStatus.tone === 'error' ? (
+                <>
+                  <span className="flex items-center gap-2">
+                    <AlertTriangle className="w-3.5 h-3.5 text-[var(--cc-danger)] shrink-0" />
+                    {copyStatus.message}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setCopyStatus(null)}
+                    aria-label="Dismiss clipboard error"
+                    className="text-[11px] text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)] px-1"
+                  >
+                    ×
+                  </button>
+                </>
+              ) : (
+                copyStatus.message
+              )}
+            </div>
+          )}
 
           {!bridgeOnline ? (
             <>
@@ -364,6 +417,27 @@ export function EnvironmentModal({
                     </button>
                   )}
                 </div>
+
+                {bridgeRetryFeedback && (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    aria-atomic="true"
+                    className={cn(
+                      'rounded-lg border px-3 py-2 text-xs flex items-center gap-2',
+                      bridgeRetryFeedback.tone === 'connected'
+                        ? 'border-[var(--cc-positive-border)] bg-[var(--cc-positive-soft)] text-[var(--cc-positive)]'
+                        : 'border-[var(--cc-signal-border)] bg-[var(--cc-signal-soft)] text-[var(--cc-signal)]'
+                    )}
+                  >
+                    {bridgeRetryFeedback.tone === 'connected' ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>{bridgeRetryFeedback.message}</span>
+                  </div>
+                )}
               </section>
 
               {/* Collapsible Local Tools Disclosure */}
@@ -465,6 +539,27 @@ export function EnvironmentModal({
             </>
           ) : (
             <>
+              {bridgeRetryFeedback && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  aria-atomic="true"
+                  className={cn(
+                    'rounded-lg border px-3 py-2 text-xs flex items-center gap-2',
+                    bridgeRetryFeedback.tone === 'connected'
+                      ? 'border-[var(--cc-positive-border)] bg-[var(--cc-positive-soft)] text-[var(--cc-positive)]'
+                      : 'border-[var(--cc-signal-border)] bg-[var(--cc-signal-soft)] text-[var(--cc-signal)]'
+                  )}
+                >
+                  {bridgeRetryFeedback.tone === 'connected' ? (
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{bridgeRetryFeedback.message}</span>
+                </div>
+              )}
+
               {/* Bridge & VCS Status (Online) */}
               <section className="rounded-xl border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-code)] p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between">

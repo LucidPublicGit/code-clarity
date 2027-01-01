@@ -1,6 +1,6 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Upload } from 'lucide-react';
-import type { AISettings, ClarityDocument } from '@shared/schema';
+import type { AISettings, AssumptionItem, ClarityDocument } from '@shared/schema';
 import { SAMPLE_UNREAL_CL } from '@/data/sampleUnrealCl';
 import { getProviderDisplayLabel, loadAISettings, saveAISettings } from '@/lib/aiClient';
 import { lazyWithReload } from '@/lib/chunkReload';
@@ -53,6 +53,7 @@ import {
   WorkspaceFooter,
   WorkspaceNavTabs,
 } from '@/components/shell';
+import { useShellOverlayToggles } from '@/components/shell/useShellOverlayToggles';
 
 const ConceptsView = lazyWithReload(() =>
   import('@/components/ConceptsView').then((m) => ({ default: m.ConceptsView }))
@@ -106,6 +107,14 @@ export function App() {
   );
   const hasUserMutatedDocRef = useRef(false);
   const lastSyncedDocRef = useRef<ClarityDocument>(doc);
+  const baselineAssumptionsByDocRef = useRef<Map<string, AssumptionItem[]>>(new Map());
+  if (!baselineAssumptionsByDocRef.current.has(doc.id)) {
+    baselineAssumptionsByDocRef.current.set(
+      doc.id,
+      (doc.assumptions ?? []).map((a) => ({ ...a }))
+    );
+  }
+  const studioBaseAssumptions = baselineAssumptionsByDocRef.current.get(doc.id);
 
   const setDoc = useCallback(
     (next: ClarityDocument | ((prev: ClarityDocument) => ClarityDocument)) => {
@@ -118,6 +127,10 @@ export function App() {
 
   const replaceDoc = useCallback(
     (next: ClarityDocument, fromUser = true) => {
+      baselineAssumptionsByDocRef.current.set(
+        next.id,
+        (next.assumptions ?? []).map((a) => ({ ...a }))
+      );
       if (fromUser) {
         hasUserMutatedDocRef.current = true;
         setHydrating(false);
@@ -165,6 +178,8 @@ export function App() {
     setActiveAuditSubtab,
     auditSubtabReq,
     setAuditSubtabReq,
+    highlightedAssumptionId,
+    navHistory,
     lastNav,
     handleGoBack,
     clearNavHistory,
@@ -190,6 +205,7 @@ export function App() {
   const [mode, setMode] = useState<'author' | 'reviewer'>('author');
   const [theme, setTheme] = useState<ThemeMode>(() => loadTheme());
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteEverOpened, setPaletteEverOpened] = useState(false);
   const [dirtySinceExport, setDirtySinceExport] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [pendingLoad, setPendingLoad] = useState<{ next: ClarityDocument; message: string; warning: boolean } | null>(null);
@@ -198,6 +214,7 @@ export function App() {
   const [aiSettingsNonce, setAiSettingsNonce] = useState(0);
   const pendingAiSettingsRef = useRef(false);
   const [envOpen, setEnvOpen] = useState(false);
+  const [envEverOpened, setEnvEverOpened] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [presentOpen, setPresentOpen] = useState(false);
   const [debuggerOverlayOpen, setDebuggerOverlayOpen] = useState(false);
@@ -205,6 +222,7 @@ export function App() {
     open: false,
     mode: 'load',
   });
+  const [importEverOpened, setImportEverOpened] = useState(false);
   const [displayMenuOpen, setDisplayMenuOpen] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [dragActive, setDragActive] = useState(false);
@@ -249,6 +267,18 @@ export function App() {
   useEffect(() => {
     if (aiOpen) setAiEverOpened(true);
   }, [aiOpen]);
+
+  useEffect(() => {
+    if (paletteOpen) setPaletteEverOpened(true);
+  }, [paletteOpen]);
+
+  useEffect(() => {
+    if (envOpen) setEnvEverOpened(true);
+  }, [envOpen]);
+
+  useEffect(() => {
+    if (importState.open) setImportEverOpened(true);
+  }, [importState.open]);
 
   const handleAiDrawerMounted = useCallback(() => {
     if (pendingAiSettingsRef.current) {
@@ -362,6 +392,8 @@ export function App() {
     if (redo()) showToast('Redid last change', 'info');
   }, [redo, showToast]);
 
+  const blockingConfirmOpen = resetConfirmOpen || pendingLoad !== null;
+
   const shellModalOpen = useMemo(
     () =>
       presentOpen ||
@@ -371,7 +403,7 @@ export function App() {
       paletteOpen ||
       displayMenuOpen ||
       exportMenuOpen ||
-      resetConfirmOpen || pendingLoad !== null,
+      blockingConfirmOpen,
     [
       presentOpen,
       importState.open,
@@ -380,18 +412,41 @@ export function App() {
       paletteOpen,
       displayMenuOpen,
       exportMenuOpen,
-      resetConfirmOpen,
-      pendingLoad,
+      blockingConfirmOpen,
     ]
   );
   const externalOverlayOpen = shellModalOpen || aiOpen;
   const anyOverlayOpen = externalOverlayOpen || debuggerOverlayOpen;
 
+  const dismissOtherOverlays = useCallback(() => {
+    setHelpOpen(false);
+    setEnvOpen(false);
+    setImportState((s) => (s.open ? { ...s, open: false } : s));
+    setPresentOpen(false);
+    setDisplayMenuOpen(false);
+    setExportMenuOpen(false);
+  }, []);
+
+  const { handleTogglePalette, handleToggleAi, handleOpenPalette, handleOpenAi } =
+    useShellOverlayToggles({
+      blockingConfirmOpen,
+      paletteOpen,
+      aiOpen,
+      setPaletteOpen,
+      setAiOpen,
+      dismissOtherOverlays,
+    });
+
   useWorkspaceShortcuts({
     anyOverlayOpen,
+    blockingOverlayOpen: blockingConfirmOpen,
+    paletteOpen,
+    aiOpen,
+    canGoBack: Boolean(lastNav),
     isAuthorMode,
-    onTogglePalette: useCallback(() => setPaletteOpen((v) => !v), []),
-    onToggleAi: useCallback(() => setAiOpen((v) => !v), []),
+    onTogglePalette: handleTogglePalette,
+    onToggleAi: handleToggleAi,
+    onGoBack: handleGoBack,
     onOpenPresent: useCallback(() => setPresentOpen(true), []),
     onOpenHelp: useCallback(() => setHelpOpen(true), []),
     onUndo: handleUndoWithToast,
@@ -409,6 +464,7 @@ export function App() {
     setSelectedConceptId,
     handleSelectTrace,
     setDirtySinceExport: markExported,
+    onUndo: undo,
     showToast,
   });
 
@@ -421,6 +477,7 @@ export function App() {
     setReviewSession,
     updateDoc: setDoc,
     setHighlightedQaId,
+    onUndo: undo,
     showToast,
     touchUpdatedAt: true,
   });
@@ -442,36 +499,47 @@ export function App() {
     saveAISettings(next);
   };
 
-  const loadBriefing = (next: ClarityDocument, message: string, warning = false, confirmed = false) => {
+  const loadBriefing = (
+    next: ClarityDocument,
+    message: string,
+    warning = false,
+    confirmed = false
+  ): boolean => {
     if (protectDraft.current && !confirmed) {
       setPendingLoad({ next, message, warning });
-      return;
+      return false;
     }
     setPendingLoad(null);
+    setImportState((prev) => (prev.open ? { open: false, mode: 'load' } : prev));
     replaceDoc(next);
     persistence.saveDraft(next);
     resetForDocument(next, { preserveRoute: false, resetTab: true });
     setDirtySinceExport(false);
     showToast(message, warning ? 'info' : 'success');
+    return true;
   };
 
-  const handleLoadDocument = (nextDoc: ClarityDocument) => {
+  const handleLoadDocument = (nextDoc: ClarityDocument): boolean => {
     if (importState.mode !== 'revision') {
-      loadBriefing(nextDoc, `Loaded ${nextDoc.vcs.changelistId} (${nextDoc.files.length} files)`);
-    } else {
-      setDoc(nextDoc);
-      setActiveAuditSubtab('sign-off');
-      setAuditSubtabReq({ subtab: 'sign-off', nonce: Date.now() });
-      setActiveTab('audit');
-      showToast(
-        `Applied revision round (${nextDoc.revisions?.length ?? 1} total rounds)`,
-        'success'
+      return loadBriefing(
+        nextDoc,
+        `Loaded ${nextDoc.vcs.changelistId} (${nextDoc.files.length} files)`
       );
     }
+    setDoc(nextDoc);
+    setActiveAuditSubtab('sign-off');
+    setAuditSubtabReq({ subtab: 'sign-off', nonce: Date.now() });
+    setActiveTab('audit');
+    showToast(
+      `Applied revision round (${nextDoc.revisions?.length ?? 1} total rounds)`,
+      'success'
+    );
+    return true;
   };
 
   const openAiWithPrompt = (prompt?: string, contextLabel?: string) => {
-    setAiOpen(true);
+    if (blockingConfirmOpen) return;
+    handleOpenAi();
     if (prompt) setQueuedPrompt({ prompt, contextLabel, nonce: Date.now() });
   };
 
@@ -481,13 +549,16 @@ export function App() {
     setDragActive(false);
     const file = e.dataTransfer.files?.[0];
     if (!file || pendingLoad) return;
+    if (importState.open && importState.mode === 'revision') {
+      showToast(
+        'Revision mode is open — upload or paste your updated diff inside the Revision dialog instead.',
+        'info'
+      );
+      return;
+    }
     try {
       const rawText = await file.text();
       const outcome = parseDroppedWorkspaceFile(file.name, rawText);
-      if (outcome.kind === 'error') {
-        showToast(outcome.message, 'error');
-        return;
-      }
       if (outcome.kind === 'review-patch') {
         const patch = outcome.patch;
         const previewResult = applyReviewFeedbackPatchToDocument(doc, patch);
@@ -499,6 +570,10 @@ export function App() {
         setDoc((prev) => applyReviewFeedbackPatchToDocument(prev, patch).document);
         setReviewSession((prev) => mergeReviewSessionFeedbackPatch(prev, patch));
         showToast(formatReviewFeedbackMergeSummary(combinedResult, patch), 'success');
+        return;
+      }
+      if (outcome.kind === 'error') {
+        showToast(outcome.message, 'error');
         return;
       }
 
@@ -531,7 +606,7 @@ export function App() {
           className="cc-app-shell flex flex-col bg-[var(--cc-bg-canvas)] text-[var(--cc-text-primary)] overflow-hidden"
           onDragEnter={(e) => {
             e.preventDefault();
-            if (pendingLoad) return;
+            if (pendingLoad || (importState.open && importState.mode === 'revision')) return;
             dragDepthRef.current += 1;
             setDragActive(true);
           }}
@@ -599,13 +674,14 @@ export function App() {
           aiOpen={aiOpen}
           aiProviderLabel={aiProviderLabel}
           bridgeOnline={bridgeOnline}
+          dirtySinceExport={dirtySinceExport}
           exportMenuOpen={exportMenuOpen}
           onExportMenuOpenChange={setExportMenuOpen}
           displayMenuOpen={displayMenuOpen}
           onDisplayMenuOpenChange={setDisplayMenuOpen}
           readingDepth={readingDepth}
           onChangeReadingDepth={handleChangeReadingDepth}
-          onOpenPalette={() => setPaletteOpen(true)}
+          onOpenPalette={handleOpenPalette}
           onUndo={handleUndoWithToast}
           onRedo={handleRedoWithToast}
           onAutoDraft={author.handleAutoDraft}
@@ -629,7 +705,7 @@ export function App() {
           onSaveToLocalBundles={() => void author.handleSaveToLocalBundles()}
           onRequestResetToSample={() => setResetConfirmOpen(true)}
           onOpenPresent={() => setPresentOpen(true)}
-          onToggleAi={() => setAiOpen((v) => !v)}
+          onToggleAi={handleToggleAi}
         />
       </header>
 
@@ -641,7 +717,12 @@ export function App() {
         onSelectTab={setActiveTab}
       />
 
-      <JumpBackBar lastNav={lastNav} onGoBack={handleGoBack} onDismiss={clearNavHistory} />
+      <JumpBackBar
+        lastNav={lastNav}
+        historyCount={navHistory.length}
+        onGoBack={handleGoBack}
+        onDismiss={clearNavHistory}
+      />
 
       <main
         id="main-content"
@@ -687,6 +768,7 @@ export function App() {
                   onUpdateDocMeta={(patch) =>
                     setDoc((prev) => ({ ...prev, ...patch, updatedAt: new Date().toISOString() }))
                   }
+                  onShowToast={showToast}
                 />
               )}
 
@@ -804,11 +886,13 @@ export function App() {
                 <Suspense fallback={<LazyViewFallback />}>
                   <ReviewReadinessView
                     doc={doc}
+                    baseAssumptions={studioBaseAssumptions}
                     isAuthorMode={isAuthorMode}
                     auditingRisks={author.auditingRisks}
                     aiProviderLabel={aiProviderLabel}
                     reviewSession={reviewSession}
                     subtabRequest={auditSubtabReq}
+                    highlightedAssumptionId={highlightedAssumptionId}
                     onActiveSubtabChange={setActiveAuditSubtab}
                     onUpdateReviewSession={setReviewSession}
                     onUpdateDoc={(updater) =>
@@ -820,6 +904,8 @@ export function App() {
                     onJumpToQa={handleOpenQa}
                     onJumpToTab={(tab) => setActiveTab(tab === 'readiness' ? 'audit' : tab)}
                     onRequestRevisionUpload={() => setImportState({ open: true, mode: 'revision' })}
+                    onShowToast={showToast}
+                    onUndo={handleUndoWithToast}
                   />
                 </Suspense>
               )}
@@ -863,6 +949,7 @@ export function App() {
         onStatusClick={() => setEnvOpen(true)}
         aiProviderLabel={aiProviderLabel}
         persistenceLabel={persistence.persistenceLabel}
+        dirtySinceExport={dirtySinceExport}
         persistenceError={persistence.persistenceError}
         onRetrySave={async () => {
           if (await persistence.retrySave() === false) showToast('Still unable to save. Download a backup before leaving.', 'error');
@@ -876,7 +963,7 @@ export function App() {
         onOpenHelp={() => setHelpOpen(true)}
       />
 
-      {paletteOpen && (
+      {(paletteOpen || paletteEverOpened) && (
         <Suspense fallback={null}>
           <CommandPalette
             open={paletteOpen}
@@ -895,7 +982,7 @@ export function App() {
             onOpenTab={setActiveTab}
             onOpenAuditSubtab={handleOpenAudit}
             onOpenPresentation={() => setPresentOpen(true)}
-            onOpenAi={() => setAiOpen(true)}
+            onOpenAi={handleOpenAi}
             onOpenImport={() => setImportState({ open: true, mode: 'load' })}
             onToggleTheme={toggleTheme}
             onToggleReadingDepth={toggleReadingDepth}
@@ -968,7 +1055,7 @@ export function App() {
         </Suspense>
       )}
 
-      {envOpen && (
+      {(envOpen || envEverOpened) && (
         <Suspense fallback={null}>
           <EnvironmentModal
             open={envOpen}
@@ -990,7 +1077,7 @@ export function App() {
         </Suspense>
       )}
 
-      {importState.open && (
+      {(importState.open || importEverOpened) && (
         <Suspense fallback={null}>
           <ImportModal
             open={importState.open}
@@ -1016,10 +1103,14 @@ export function App() {
       <ConfirmDialog
         open={pendingLoad !== null}
         title="Replace current briefing?"
-        description={`Loading ${pendingLoad?.next.vcs.changelistId} will replace the current draft and clear undo history. You have unexported or unsaved changes. Cancel to save a copy first.`}
+        description={`Loading ${pendingLoad?.next.vcs.changelistId} will replace the current draft and clear undo history. You have unexported or unsaved changes. Download a copy first or cancel to keep your draft.`}
         confirmLabel="Replace briefing"
         cancelLabel="Cancel"
         tone="danger"
+        secondaryAction={{
+          label: 'Download .clarity.json first',
+          onClick: downloadDraft,
+        }}
         onConfirm={() => pendingLoad && loadBriefing(pendingLoad.next, pendingLoad.message, pendingLoad.warning, true)}
         onCancel={() => setPendingLoad(null)}
       />

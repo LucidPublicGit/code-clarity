@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -90,6 +90,7 @@ export function QAView({
   const [search, setSearch] = useState('');
   const [showComposer, setShowComposer] = useState(Boolean(pendingAnchor));
   const [question, setQuestion] = useState('');
+  const [composerQuestionError, setComposerQuestionError] = useState<string | null>(null);
   const [askedBy, setAskedBy] = useState(isAuthorMode ? doc.author : 'Reviewer');
   const [askedByTouched, setAskedByTouched] = useState(false);
   const [answer, setAnswer] = useState('');
@@ -144,6 +145,7 @@ export function QAView({
   // Manual inline answer/edit state
   const [editingAnswerId, setEditingAnswerId] = useState<string | null>(null);
   const [draftQuestion, setDraftQuestion] = useState('');
+  const [draftQuestionError, setDraftQuestionError] = useState<string | null>(null);
   const [draftAskedBy, setDraftAskedBy] = useState('');
   const [draftAnchor, setDraftAnchor] = useState<CodeAnchor | undefined>(undefined);
   const [draftTagsRaw, setDraftTagsRaw] = useState('');
@@ -152,6 +154,19 @@ export function QAView({
   const [draftAnswerBlocks, setDraftAnswerBlocks] = useState<LearningBlock[]>([]);
 
   const cardRefs = useRef<Map<string, HTMLElement>>(new Map());
+  const composerTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const composerInvokingTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const composerQuestionInputRef = useRef<HTMLInputElement | null>(null);
+  const returnComposerFocusRef = useRef<boolean>(false);
+  const prevComposerOpenRef = useRef<boolean>(false);
+
+  const inlineReplyTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const inlineQuestionInputRef = useRef<HTMLInputElement | null>(null);
+  const cardEditTriggerRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const cardWriteReplyTriggerRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const inlineInvokingTriggerRef = useRef<{ qaId: string; kind: 'header' | 'banner' } | null>(null);
+  const returnInlineFocusQaRef = useRef<{ qaId: string; kind: 'header' | 'banner' } | null>(null);
+
   const prevDocIdRef = useRef<string>(doc.id);
   const pendingAnchorRef = useRef<CodeAnchor | null>(pendingAnchor);
   pendingAnchorRef.current = pendingAnchor;
@@ -164,6 +179,7 @@ export function QAView({
     setSearch('');
     setEditingAnswerId(null);
     setDraftQuestion('');
+    setDraftQuestionError(null);
     setDraftAskedBy('');
     setDraftAnchor(undefined);
     setDraftTagsRaw('');
@@ -172,6 +188,7 @@ export function QAView({
     setDraftAnswerBlocks([]);
     setShowComposer(Boolean(pendingAnchorRef.current));
     setQuestion('');
+    setComposerQuestionError(null);
     setAnswer('');
     setTagsRaw('');
     setComposerBlocks([]);
@@ -238,8 +255,49 @@ export function QAView({
     };
   }, [doc.qa]);
 
+  const composerOpen = showComposer || Boolean(pendingAnchor);
+
+  // Auto-focus composer question input on open and restore trigger focus on cancel
+  useLayoutEffect(() => {
+    const wasOpen = prevComposerOpenRef.current;
+    prevComposerOpenRef.current = composerOpen;
+    if (composerOpen && !wasOpen) {
+      composerQuestionInputRef.current?.focus();
+    } else if (!composerOpen && wasOpen && returnComposerFocusRef.current) {
+      returnComposerFocusRef.current = false;
+      const target = composerInvokingTriggerRef.current?.isConnected
+        ? composerInvokingTriggerRef.current
+        : composerTriggerRef.current;
+      target?.focus();
+    }
+  }, [composerOpen]);
+
+  // Auto-focus inline Reply/Edit textarea on open and restore invoking trigger focus on cancel
+  useLayoutEffect(() => {
+    if (editingAnswerId !== null) {
+      inlineReplyTextareaRef.current?.focus();
+      return;
+    }
+    if (returnInlineFocusQaRef.current) {
+      const { qaId, kind } = returnInlineFocusQaRef.current;
+      returnInlineFocusQaRef.current = null;
+      const target =
+        kind === 'banner'
+          ? cardWriteReplyTriggerRefs.current.get(qaId) ?? cardEditTriggerRefs.current.get(qaId)
+          : cardEditTriggerRefs.current.get(qaId) ?? cardWriteReplyTriggerRefs.current.get(qaId);
+      target?.focus();
+    }
+  }, [editingAnswerId]);
+
   const effectiveFilter: FilterKind =
     filter !== 'all' && filterCounts[filter] === 0 ? 'all' : filter;
+
+  // Sync filter state cleanly back to 'all' whenever the active filter becomes empty
+  useEffect(() => {
+    if (filter !== 'all' && filterCounts[filter] === 0) {
+      setFilter('all');
+    }
+  }, [filter, filterCounts]);
 
   const filterPills = useMemo(() => {
     const pills: Array<[FilterKind, string]> = [['all', `All (${filterCounts.all})`]];
@@ -306,14 +364,36 @@ export function QAView({
     return visible;
   }, [doc.qa.length, filtered, highlightedQaId]);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!question.trim()) return;
+  const isComposerQuestionEmpty = question.trim().length === 0;
+
+  const openComposer = (triggerEl?: HTMLButtonElement | null) => {
+    composerInvokingTriggerRef.current = triggerEl ?? composerTriggerRef.current;
+    setComposerQuestionError(null);
+    setShowComposer(true);
+  };
+
+  const closeComposer = (returnFocus = false) => {
+    returnComposerFocusRef.current = returnFocus;
+    setShowComposer(false);
+    setComposerQuestionError(null);
+    setComposerBlocks([]);
+    setComposerAnchor(undefined);
+    setShowComposerAnchor(false);
+    onClearPendingAnchor();
+  };
+
+  const submitComposer = () => {
+    const trimmedQuestion = question.trim();
+    if (!trimmedQuestion) {
+      setComposerQuestionError('Please enter a question before saving.');
+      composerQuestionInputRef.current?.focus();
+      return;
+    }
     const activeAnchor = pendingAnchor ?? composerAnchor ?? undefined;
 
     if (!isAuthorMode) {
       onAddQa({
-        question: question.trim(),
+        question: trimmedQuestion,
         askedBy: askedBy.trim() || 'Reviewer',
         role: 'local',
         status: 'unanswered',
@@ -325,7 +405,7 @@ export function QAView({
       const cleanedBlocks = sanitizeAnswerBlocks(composerBlocks);
       const hasContent = Boolean(trimmedAnswer || cleanedBlocks);
       onAddQa({
-        question: question.trim(),
+        question: trimmedQuestion,
         askedBy: askedBy.trim() || doc.author,
         role: 'author',
         status: hasContent ? 'answered' : 'unanswered',
@@ -340,13 +420,31 @@ export function QAView({
     }
 
     setQuestion('');
+    setComposerQuestionError(null);
     setAnswer('');
     setComposerBlocks([]);
     setComposerAnchor(undefined);
     setShowComposerAnchor(false);
     setTagsRaw('');
     onClearPendingAnchor();
+    returnComposerFocusRef.current = false;
     setShowComposer(false);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    submitComposer();
+  };
+
+  const handleComposerKeyDown = (e: KeyboardEvent<HTMLFormElement>) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      closeComposer(true);
+    } else if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault();
+      submitComposer();
+    }
   };
 
   const copyQaSnippet = async (item: QAItem) => {
@@ -382,9 +480,18 @@ export function QAView({
     }
   };
 
-  const cancelInlineEditor = () => {
+  const cancelInlineEditor = (returnFocus = false) => {
+    if (returnFocus && editingAnswerId) {
+      returnInlineFocusQaRef.current =
+        inlineInvokingTriggerRef.current?.qaId === editingAnswerId
+          ? inlineInvokingTriggerRef.current
+          : { qaId: editingAnswerId, kind: 'header' };
+    } else {
+      returnInlineFocusQaRef.current = null;
+    }
     setEditingAnswerId(null);
     setDraftQuestion('');
+    setDraftQuestionError(null);
     setDraftAskedBy('');
     setDraftAnchor(undefined);
     setDraftTagsRaw('');
@@ -409,32 +516,33 @@ export function QAView({
         answer: nextAnswer,
         status: 'answered',
       });
-      cancelInlineEditor();
+      cancelInlineEditor(false);
+      return;
+    }
+
+    const trimmedQuestion = draftQuestion.trim();
+    if (!trimmedQuestion) {
+      setDraftQuestionError('Question cannot be empty.');
+      inlineQuestionInputRef.current?.focus();
       return;
     }
 
     // Reviewer editing a local/reviewer question: clean edit without author-only tags or 8-type block builder
     if (!isAuthorMode) {
-      const trimmedQuestion = draftQuestion.trim();
       const trimmedAnswer = draftAnswer.trim();
       const hasBlocks = Boolean(existing?.answerBlocks && existing.answerBlocks.length > 0);
       const hasContent = Boolean(trimmedAnswer || hasBlocks);
       onUpdateQa(qaId, {
-        ...(trimmedQuestion
-          ? { question: trimmedQuestion }
-          : existing
-            ? { question: existing.question }
-            : {}),
+        question: trimmedQuestion,
         anchor: draftAnchor,
         answer: trimmedAnswer || undefined,
         status: hasContent ? 'answered' : 'unanswered',
       });
-      cancelInlineEditor();
+      cancelInlineEditor(false);
       return;
     }
 
     // Author mode: full editing parity
-    const trimmedQuestion = draftQuestion.trim();
     const trimmedAskedBy = draftAskedBy.trim();
     const nextTags = draftTagsRaw
       .split(',')
@@ -444,7 +552,7 @@ export function QAView({
     const cleanedBlocks = sanitizeAnswerBlocks(draftAnswerBlocks);
     const hasContent = Boolean(trimmed || cleanedBlocks);
     onUpdateQa(qaId, {
-      ...(trimmedQuestion ? { question: trimmedQuestion } : existing ? { question: existing.question } : {}),
+      question: trimmedQuestion,
       askedBy: trimmedAskedBy || existing?.askedBy || doc.author,
       anchor: draftAnchor,
       tags: nextTags,
@@ -452,10 +560,13 @@ export function QAView({
       answerBlocks: cleanedBlocks,
       status: hasContent ? 'answered' : 'unanswered',
     });
-    cancelInlineEditor();
+    cancelInlineEditor(false);
   };
 
-  const openInlineEditor = (item: QAItem) => {
+  const openInlineEditor = (item: QAItem, triggerKind: 'header' | 'banner' = 'header') => {
+    inlineInvokingTriggerRef.current = { qaId: item.id, kind: triggerKind };
+    returnInlineFocusQaRef.current = null;
+    setDraftQuestionError(null);
     setThreadFoldOverrides((prev) => ({ ...prev, [item.id]: false }));
     setEditingAnswerId(item.id);
     if (!isAuthorMode && item.role === 'author') {
@@ -468,6 +579,17 @@ export function QAView({
     setDraftTagsRaw(item.tags.join(', '));
     setDraftAnswer(item.answer ?? '');
     setDraftAnswerBlocks(item.answerBlocks ? cloneLearningBlocks(item.answerBlocks) : []);
+  };
+
+  const handleInlineEditorKeyDown = (e: KeyboardEvent<HTMLDivElement>, qaId: string) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      cancelInlineEditor(true);
+    } else if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault();
+      saveManualAnswer(qaId);
+    }
   };
 
   return (
@@ -491,8 +613,15 @@ export function QAView({
             </p>
           </div>
           <button
+            ref={composerTriggerRef}
             type="button"
-            onClick={() => setShowComposer((v) => !v)}
+            onClick={(e) => {
+              if (composerOpen) {
+                closeComposer(false);
+              } else {
+                openComposer(e.currentTarget);
+              }
+            }}
             className="cc-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -501,9 +630,10 @@ export function QAView({
         </div>
 
         {/* Composer */}
-        {(showComposer || pendingAnchor) && (
+        {composerOpen && (
           <form
             onSubmit={handleSubmit}
+            onKeyDown={handleComposerKeyDown}
             className="rounded-xl border border-[var(--cc-border-strong)] bg-[var(--cc-bg-surface)] p-4 space-y-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -524,19 +654,41 @@ export function QAView({
                 </div>
               )}
             </div>
-            <input
-              type="text"
-              aria-label="Question"
-              required
-              placeholder={
-                isAuthorMode
-                  ? 'What question might a reviewer ask here?'
-                  : 'What would you like to ask about this changelist?'
-              }
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              className="cc-input w-full px-3 py-2 text-sm"
-            />
+            <div className="space-y-1">
+              <input
+                ref={composerQuestionInputRef}
+                type="text"
+                aria-label="Question"
+                aria-invalid={Boolean(composerQuestionError)}
+                aria-describedby={composerQuestionError ? 'qa-composer-question-error' : undefined}
+                required
+                placeholder={
+                  isAuthorMode
+                    ? 'What question might a reviewer ask here?'
+                    : 'What would you like to ask about this changelist?'
+                }
+                value={question}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setQuestion(next);
+                  if (next.trim().length > 0) {
+                    setComposerQuestionError(null);
+                  } else if (next.length > 0) {
+                    setComposerQuestionError('Please enter a question before saving.');
+                  }
+                }}
+                className="cc-input w-full px-3 py-2 text-sm"
+              />
+              {composerQuestionError && (
+                <p
+                  id="qa-composer-question-error"
+                  role="alert"
+                  className="text-[11px] font-medium text-[var(--cc-danger)]"
+                >
+                  {composerQuestionError}
+                </p>
+              )}
+            </div>
             {isAuthorMode ? (
               <>
                 <textarea
@@ -621,18 +773,16 @@ export function QAView({
             <div className="flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  setShowComposer(false);
-                  setComposerBlocks([]);
-                  setComposerAnchor(undefined);
-                  setShowComposerAnchor(false);
-                  onClearPendingAnchor();
-                }}
+                onClick={() => closeComposer(true)}
                 className="cc-btn-ghost px-3 py-1.5 text-xs"
               >
                 Cancel
               </button>
-              <button type="submit" className="cc-btn-primary px-3.5 py-1.5 text-xs">
+              <button
+                type="submit"
+                disabled={isComposerQuestionEmpty}
+                className="cc-btn-primary px-3.5 py-1.5 text-xs disabled:opacity-50 disabled:cursor-not-allowed"
+              >
                 Save Question
               </button>
             </div>
@@ -916,8 +1066,12 @@ export function QAView({
                     )}
                     {isReviewerReplyingToAuthor ? (
                       <button
+                        ref={(el) => {
+                          if (el) cardEditTriggerRefs.current.set(item.id, el);
+                          else cardEditTriggerRefs.current.delete(item.id);
+                        }}
                         type="button"
-                        onClick={() => openInlineEditor(item)}
+                        onClick={() => openInlineEditor(item, 'header')}
                         title="Add a follow-up reply without modifying the author note"
                         aria-label="Reply to author note"
                         className="cc-btn-secondary cc-touch-pill inline-flex items-center gap-1 px-2.5 py-1 text-xs"
@@ -927,8 +1081,12 @@ export function QAView({
                       </button>
                     ) : (
                       <button
+                        ref={(el) => {
+                          if (el) cardEditTriggerRefs.current.set(item.id, el);
+                          else cardEditTriggerRefs.current.delete(item.id);
+                        }}
                         type="button"
-                        onClick={() => openInlineEditor(item)}
+                        onClick={() => openInlineEditor(item, 'header')}
                         title={hasAnswerContent ? 'Edit answer' : 'Write manual answer'}
                         aria-label={hasAnswerContent ? 'Edit answer' : 'Write manual answer'}
                         className="cc-btn-secondary cc-touch-pill inline-flex items-center gap-1 px-2.5 py-1 text-xs"
@@ -1063,7 +1221,10 @@ export function QAView({
                             onStartPinpoint={onStartPinpoint}
                           />
                         )}
-                        <div className="space-y-2.5 rounded-lg border border-[var(--cc-border-default)] bg-[var(--cc-bg-code)] p-3">
+                        <div
+                          onKeyDown={(e) => handleInlineEditorKeyDown(e, item.id)}
+                          className="space-y-2.5 rounded-lg border border-[var(--cc-border-default)] bg-[var(--cc-bg-code)] p-3"
+                        >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="cc-eyebrow text-[var(--cc-accent)]">
                               Add Reply / Follow-Up
@@ -1075,6 +1236,7 @@ export function QAView({
                             )}
                           </div>
                           <textarea
+                            ref={inlineReplyTextareaRef}
                             rows={3}
                             aria-label="Add reply or follow-up"
                             value={draftReply}
@@ -1085,7 +1247,7 @@ export function QAView({
                           <div className="flex justify-end gap-2">
                             <button
                               type="button"
-                              onClick={cancelInlineEditor}
+                              onClick={() => cancelInlineEditor(true)}
                               className="cc-btn-ghost px-2.5 py-1 text-xs"
                             >
                               Cancel
@@ -1102,16 +1264,42 @@ export function QAView({
                         </div>
                       </>
                     ) : isEditingThis && !isAuthorMode ? (
-                      <div className="space-y-2.5 rounded-lg border border-[var(--cc-border-default)] bg-[var(--cc-bg-code)] p-3">
-                        <input
-                          type="text"
-                          aria-label="Edit question"
-                          value={draftQuestion}
-                          onChange={(e) => setDraftQuestion(e.target.value)}
-                          placeholder="Question"
-                          className="cc-input w-full px-3 py-1.5 text-xs font-medium"
-                        />
+                      <div
+                        onKeyDown={(e) => handleInlineEditorKeyDown(e, item.id)}
+                        className="space-y-2.5 rounded-lg border border-[var(--cc-border-default)] bg-[var(--cc-bg-code)] p-3"
+                      >
+                        <div className="space-y-1">
+                          <input
+                            ref={inlineQuestionInputRef}
+                            type="text"
+                            aria-label="Edit question"
+                            aria-invalid={Boolean(draftQuestionError)}
+                            aria-describedby={
+                              draftQuestionError ? `qa-edit-question-error-${safeDomId}` : undefined
+                            }
+                            value={draftQuestion}
+                            onChange={(e) => {
+                              const next = e.target.value;
+                              setDraftQuestion(next);
+                              setDraftQuestionError(
+                                next.trim().length === 0 ? 'Question cannot be empty.' : null
+                              );
+                            }}
+                            placeholder="Question"
+                            className="cc-input w-full px-3 py-1.5 text-xs font-medium"
+                          />
+                          {draftQuestionError && (
+                            <p
+                              id={`qa-edit-question-error-${safeDomId}`}
+                              role="alert"
+                              className="text-[11px] font-medium text-[var(--cc-danger)]"
+                            >
+                              {draftQuestionError}
+                            </p>
+                          )}
+                        </div>
                         <textarea
+                          ref={inlineReplyTextareaRef}
                           rows={3}
                           aria-label="Edit answer"
                           value={draftAnswer}
@@ -1130,7 +1318,7 @@ export function QAView({
                         <div className="flex justify-end gap-2">
                           <button
                             type="button"
-                            onClick={cancelInlineEditor}
+                            onClick={() => cancelInlineEditor(true)}
                             className="cc-btn-ghost px-2.5 py-1 text-xs"
                           >
                             Cancel
@@ -1145,16 +1333,42 @@ export function QAView({
                         </div>
                       </div>
                     ) : isEditingThis ? (
-                      <div className="space-y-2.5 rounded-lg border border-[var(--cc-border-default)] bg-[var(--cc-bg-code)] p-3">
-                        <input
-                          type="text"
-                          aria-label="Edit question"
-                          value={draftQuestion}
-                          onChange={(e) => setDraftQuestion(e.target.value)}
-                          placeholder="Question"
-                          className="cc-input w-full px-3 py-1.5 text-xs font-medium"
-                        />
+                      <div
+                        onKeyDown={(e) => handleInlineEditorKeyDown(e, item.id)}
+                        className="space-y-2.5 rounded-lg border border-[var(--cc-border-default)] bg-[var(--cc-bg-code)] p-3"
+                      >
+                        <div className="space-y-1">
+                          <input
+                            ref={inlineQuestionInputRef}
+                            type="text"
+                            aria-label="Edit question"
+                            aria-invalid={Boolean(draftQuestionError)}
+                            aria-describedby={
+                              draftQuestionError ? `qa-edit-question-error-${safeDomId}` : undefined
+                            }
+                            value={draftQuestion}
+                            onChange={(e) => {
+                              const next = e.target.value;
+                              setDraftQuestion(next);
+                              setDraftQuestionError(
+                                next.trim().length === 0 ? 'Question cannot be empty.' : null
+                              );
+                            }}
+                            placeholder="Question"
+                            className="cc-input w-full px-3 py-1.5 text-xs font-medium"
+                          />
+                          {draftQuestionError && (
+                            <p
+                              id={`qa-edit-question-error-${safeDomId}`}
+                              role="alert"
+                              className="text-[11px] font-medium text-[var(--cc-danger)]"
+                            >
+                              {draftQuestionError}
+                            </p>
+                          )}
+                        </div>
                         <textarea
+                          ref={inlineReplyTextareaRef}
                           rows={3}
                           aria-label="Edit answer"
                           value={draftAnswer}
@@ -1200,7 +1414,7 @@ export function QAView({
                         <div className="flex justify-end gap-2">
                           <button
                             type="button"
-                            onClick={cancelInlineEditor}
+                            onClick={() => cancelInlineEditor(true)}
                             className="cc-btn-ghost px-2.5 py-1 text-xs"
                           >
                             Cancel
@@ -1241,8 +1455,12 @@ export function QAView({
                         </span>
                         <div className="flex items-center gap-2">
                           <button
+                            ref={(el) => {
+                              if (el) cardWriteReplyTriggerRefs.current.set(item.id, el);
+                              else cardWriteReplyTriggerRefs.current.delete(item.id);
+                            }}
                             type="button"
-                            onClick={() => openInlineEditor(item)}
+                            onClick={() => openInlineEditor(item, 'banner')}
                             className="cc-btn-secondary inline-flex items-center gap-1 px-2.5 py-1.5 text-xs"
                           >
                             <Pencil className="w-3 h-3" />
@@ -1306,7 +1524,7 @@ export function QAView({
                   <div className="pt-1">
                     <button
                       type="button"
-                      onClick={() => setShowComposer(true)}
+                      onClick={(e) => openComposer(e.currentTarget)}
                       className="cc-btn-primary cc-touch-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs"
                     >
                       <Plus className="w-3.5 h-3.5" />
@@ -1349,11 +1567,11 @@ export function QAView({
         title="Delete Q&A Thread"
         description={
           pendingDeleteQa
-            ? `Permanently delete the Q&A thread "${
+            ? `Remove the Q&A thread "${
                 pendingDeleteQa.question.length > 120
                   ? `${pendingDeleteQa.question.slice(0, 117)}…`
                   : pendingDeleteQa.question
-              }"? This action cannot be undone.`
+              }" from this briefing? You can restore it with Undo from the notification.`
             : ''
         }
         confirmLabel="Delete Thread"

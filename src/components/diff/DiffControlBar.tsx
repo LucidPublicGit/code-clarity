@@ -282,6 +282,7 @@ export function DiffControlBar({
                 onToggleFileReviewed={viewportToolbar.onToggleFileReviewed}
                 onToggleNeedsFollowUp={viewportToolbar.onToggleNeedsFollowUp}
                 compactLabels={true}
+                showShortcuts={true}
               />
             </div>
           )}

@@ -103,7 +103,7 @@ export function StandaloneEmptyState({
                 setDragOver(false);
                 void handleFile(e.dataTransfer.files?.[0]);
               }}
-              className={`flex flex-col items-center justify-center gap-2.5 rounded-xl border-2 border-dashed p-8 cursor-pointer transition-colors text-center ${
+              className={`flex flex-col items-center justify-center gap-2.5 rounded-xl border-2 border-dashed p-8 cursor-pointer transition-colors text-center focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--cc-focus-ring)] focus-within:border-[var(--cc-accent)] ${
                 dragOver
                   ? 'border-[var(--cc-accent)] bg-[var(--cc-accent-soft)]'
                   : 'border-[var(--cc-border-default)] hover:border-[var(--cc-accent)] bg-[var(--cc-bg-code)]'
@@ -119,8 +119,12 @@ export function StandaloneEmptyState({
               <input
                 type="file"
                 accept=".json,application/json"
-                onChange={(e) => void handleFile(e.target.files?.[0])}
-                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.currentTarget.value = '';
+                  void handleFile(file);
+                }}
+                className="sr-only"
               />
             </label>
           </div>

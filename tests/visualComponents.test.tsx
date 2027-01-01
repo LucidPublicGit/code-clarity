@@ -887,7 +887,7 @@ describe('OverviewView & ReviewReadinessView Visuals', () => {
     fireEvent.click(subsystemCrossingsBtn);
     expect(subsystemCrossingsBtn.getAttribute('aria-pressed')).toBe('true');
 
-    const boundarySvg = screen.getByRole('img', {
+    const boundarySvg = screen.getByRole('group', {
       name: /Subsystem boundary crossings diagram with 1 crossing/i,
     });
     expect(boundarySvg.tagName.toLowerCase()).toBe('svg');

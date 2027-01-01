@@ -1,4 +1,4 @@
-import type { ClarityDocument, CodeAnchor, CodeFile } from '@shared/schema';
+import type { AssumptionItem, ClarityDocument, CodeAnchor, CodeFile } from '@shared/schema';
 import type { ReviewExportFormat, ReviewVerdict } from '@/lib/reviewExporter';
 
 export interface ReviewSessionState {
@@ -11,6 +11,12 @@ export interface ReviewSessionState {
 }
 
 export type ReadinessTab = 'change-map' | 'assumptions' | 'decisions' | 'verification' | 'sign-off';
+
+export type ReadinessShowToastFn = (
+  message: string,
+  tone?: 'info' | 'success' | 'error',
+  options?: { action?: { label: string; onClick: () => void }; duration?: number }
+) => void;
 
 export interface ReviewReadinessViewProps {
   doc: ClarityDocument;
@@ -27,6 +33,10 @@ export interface ReviewReadinessViewProps {
   onJumpToFile: (fileId: string) => void;
   onJumpToQa?: (qaId: string) => void;
   onRequestRevisionUpload?: () => void;
+  onShowToast?: ReadinessShowToastFn;
+  onUndo?: () => void;
+  baseAssumptions?: AssumptionItem[];
+  onFeedbackExported?: () => void;
 }
 
 export interface FileIndex {

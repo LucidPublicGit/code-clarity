@@ -81,6 +81,11 @@ export function useCodeViewportNavigation({
   const [liveStatus, setLiveStatus] = useState('');
   const hunkNonceRef = useRef(1);
 
+  // Reset "Matching only" filter whenever switching files so users aren't trapped in an empty state
+  useEffect(() => {
+    setInternalSearchMatchingOnly(false);
+  }, [activeFile?.id]);
+
   const effectiveDiffMode: DiffDisplayMode =
     isPinpointPicking && diffMode === 'diff' ? 'full' : diffMode;
 
@@ -122,6 +127,7 @@ export function useCodeViewportNavigation({
         ? computeFoldedSplitRows(allSplitRows, {
             currentStep,
             activeFileId: activeFile.id,
+            file: activeFile,
             focusedLine,
             risksByLine,
             qasByLine,
@@ -143,6 +149,37 @@ export function useCodeViewportNavigation({
     [normalizedSearch, effectiveDiffMode, splitRows, visibleLines]
   );
   const searchMatchSet = useMemo(() => new Set(searchMatches), [searchMatches]);
+
+  // Compute hidden-context / folded-lines matches when in-file search yields 0 visible hits
+  const { hiddenSearchMatchCount, hiddenSearchRecoveryKind } = useMemo<{
+    hiddenSearchMatchCount: number;
+    hiddenSearchRecoveryKind: 'diff' | 'split-fold' | null;
+  }>(() => {
+    if (!searchOpen || !normalizedSearch || searchMatches.length > 0 || !activeFile) {
+      return { hiddenSearchMatchCount: 0, hiddenSearchRecoveryKind: null };
+    }
+    if (effectiveDiffMode === 'diff') {
+      const fullCount = computeSearchMatches(normalizedSearch, 'full', [], activeFile.lines).length;
+      return fullCount > 0
+        ? { hiddenSearchMatchCount: fullCount, hiddenSearchRecoveryKind: 'diff' }
+        : { hiddenSearchMatchCount: 0, hiddenSearchRecoveryKind: null };
+    }
+    if (effectiveDiffMode === 'split' && isSplitFolded) {
+      const fullSplitCount = computeSearchMatches(normalizedSearch, 'split', allSplitRows, []).length;
+      return fullSplitCount > 0
+        ? { hiddenSearchMatchCount: fullSplitCount, hiddenSearchRecoveryKind: 'split-fold' }
+        : { hiddenSearchMatchCount: 0, hiddenSearchRecoveryKind: null };
+    }
+    return { hiddenSearchMatchCount: 0, hiddenSearchRecoveryKind: null };
+  }, [
+    searchOpen,
+    normalizedSearch,
+    searchMatches.length,
+    activeFile,
+    effectiveDiffMode,
+    isSplitFolded,
+    allSplitRows,
+  ]);
   const isMatchingOnlyActive = Boolean(
     searchOpen && isSearchMatchingOnly && normalizedSearch.length > 0
   );
@@ -388,6 +425,8 @@ export function useCodeViewportNavigation({
     normalizedSearch,
     searchMatches,
     searchMatchSet,
+    hiddenSearchMatchCount,
+    hiddenSearchRecoveryKind,
     isMatchingOnlyActive,
     displayUnifiedLines,
     displaySplitRows,
@@ -554,6 +593,8 @@ function CodeViewportInner({
     normalizedSearch,
     searchMatches,
     searchMatchSet,
+    hiddenSearchMatchCount,
+    hiddenSearchRecoveryKind,
     isMatchingOnlyActive,
     displayUnifiedLines,
     displaySplitRows,
@@ -584,6 +625,14 @@ function CodeViewportInner({
     },
     [isPinpointPicking, onSetDiffMode]
   );
+
+  const handleRecoverHiddenSearchMatches = useCallback(() => {
+    if (hiddenSearchRecoveryKind === 'diff') {
+      handleSetDiffMode('full');
+    } else if (hiddenSearchRecoveryKind === 'split-fold') {
+      expandSplitAll();
+    }
+  }, [hiddenSearchRecoveryKind, handleSetDiffMode, expandSplitAll]);
 
   const codeEdges = useScrollEdges(
     codeScrollRef,
@@ -986,6 +1035,11 @@ function CodeViewportInner({
         searchMatchCount={searchMatches.length}
         safeSearchMatchIdx={safeSearchMatchIdx}
         searchMatchingOnly={isSearchMatchingOnly}
+        hiddenSearchMatchCount={hiddenSearchMatchCount}
+        hiddenSearchRecoveryKind={hiddenSearchRecoveryKind}
+        onRecoverHiddenSearchMatches={
+          hiddenSearchRecoveryKind ? handleRecoverHiddenSearchMatches : undefined
+        }
         searchInputRef={searchInputRef}
         pinpointChallenge={pinpointChallenge}
         onRevealPinpoint={onRevealPinpoint}
@@ -1157,6 +1211,7 @@ function CodeViewportInner({
               activeLineRef={activeLineRef}
               activeSearchLineRef={activeSearchLineRef}
               onSetRovingRowIdx={setRovingRowIdx}
+              onClearSelectedLine={() => onSelectLineNumber(null)}
               onLinePointerDown={handleLinePointerDown}
               onLineClick={handleLineClick}
               onCodeRowKeyDown={handleCodeRowKeyDown}

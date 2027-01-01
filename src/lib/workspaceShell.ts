@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { ClarityDocument, CodeAnchor, CodeFile, ReviewFeedbackPatch, TraceStep } from '@shared/schema';
+import { shortName } from '@shared/pathUtils';
 import type { AuditSubtabId } from '@/components/OverviewView';
 import type { DiffBrowserTarget } from '@/components/DiffBrowserView';
 import type { DebuggerTarget, ExternalPinpointRequest } from '@/components/DebuggerView';
@@ -127,6 +128,7 @@ export function formatShortcut(macCombo: string): string {
 export interface NavSnapshot {
   tab: TabId;
   label: string;
+  context?: string;
   selectedConceptId: string | null;
   activeDiffFileId: string | null;
   activeTraceId: string;
@@ -134,6 +136,14 @@ export interface NavSnapshot {
   activeAuditSubtab: ReadinessTab;
   highlightedQaId: string | null;
 }
+
+const AUDIT_SUBTAB_SHORT_LABELS: Record<ReadinessTab, string> = {
+  'change-map': 'Change Map',
+  assumptions: 'Risks',
+  decisions: 'Decisions',
+  verification: 'Verification',
+  'sign-off': 'Sign-Off',
+};
 
 const REVIEW_SESSION_PREFIX = 'code-clarity.review-session.v1:';
 
@@ -190,16 +200,26 @@ export function loadReviewSession(doc: ClarityDocument): ReviewSessionState {
   }
 }
 
+const VALID_REVIEW_VERDICTS = new Set<ReviewFeedbackPatch['verdict']>([
+  'approve',
+  'comment',
+  'needs-changes',
+]);
+
 /**
- * Merges per-file triage state (`checkedFileIds`, `needsFollowUpFileIds`) and
- * `checkedConceptIds` from an imported `.review.json` feedback patch into a
- * `ReviewSessionState`, keeping `checkedFileIds` and `needsFollowUpFileIds`
- * mutually exclusive and staying backward-compatible when `needsFollowUpFileIds`
- * is omitted in legacy `.review.json` files.
+ * Merges per-file triage state (`checkedFileIds`, `needsFollowUpFileIds`),
+ * `checkedConceptIds`, `verdict`, and non-duplicate `reviewerNotes` from an
+ * imported `.review.json` feedback patch into a `ReviewSessionState`, keeping
+ * `checkedFileIds` and `needsFollowUpFileIds` mutually exclusive and staying
+ * backward-compatible when optional fields are omitted in legacy `.review.json` files.
  */
 export function mergeReviewSessionFeedbackPatch(
   prev: ReviewSessionState,
-  patch: Pick<ReviewFeedbackPatch, 'checkedFileIds' | 'needsFollowUpFileIds' | 'checkedConceptIds'>
+  patch: Pick<
+    ReviewFeedbackPatch,
+    'checkedFileIds' | 'needsFollowUpFileIds' | 'checkedConceptIds'
+  > &
+    Partial<Pick<ReviewFeedbackPatch, 'verdict' | 'reviewerNotes'>>
 ): ReviewSessionState {
   const checkedSet = new Set(prev.checkedFileIds);
   const followUpSet = new Set(prev.needsFollowUpFileIds ?? []);
@@ -234,11 +254,29 @@ export function mergeReviewSessionFeedbackPatch(
     }
   }
 
+  const nextVerdict =
+    typeof patch.verdict === 'string' && VALID_REVIEW_VERDICTS.has(patch.verdict)
+      ? patch.verdict
+      : prev.verdict;
+
+  const incomingNotes =
+    typeof patch.reviewerNotes === 'string' ? patch.reviewerNotes.trim() : '';
+  const prevNotesTrimmed = prev.reviewerNotes.trim();
+  const nextNotes = incomingNotes
+    ? prevNotesTrimmed
+      ? prev.reviewerNotes.includes(incomingNotes)
+        ? prev.reviewerNotes
+        : `${prevNotesTrimmed}\n\n${incomingNotes}`
+      : incomingNotes
+    : prev.reviewerNotes;
+
   return {
     ...prev,
     checkedFileIds: Array.from(checkedSet),
     needsFollowUpFileIds: Array.from(followUpSet),
     checkedConceptIds: Array.from(conceptSet),
+    verdict: nextVerdict,
+    reviewerNotes: nextNotes,
   };
 }
 
@@ -315,7 +353,9 @@ export function useWorkspaceNavigation(
     return parseHashRoute(window.location.hash);
   }, []);
 
-  const [activeTab, setActiveTab] = useState<TabId>(() => initialHashRoute?.tab ?? 'overview');
+  const [activeTab, setActiveTabState] = useState<TabId>(() => initialHashRoute?.tab ?? 'overview');
+  const activeTabRef = useRef<TabId>(activeTab);
+  activeTabRef.current = activeTab;
   const [activeDiffFileId, setActiveDiffFileId] = useState<string | null>(
     () =>
       (initialHashRoute?.tab === 'diff' && initialHashRoute.fileId) ||
@@ -369,16 +409,67 @@ export function useWorkspaceNavigation(
         }
       : null
   );
+  const [highlightedAssumptionId, setHighlightedAssumptionId] = useState<string | null>(null);
 
   // Keep navHistory in both React state and a ref so handleGoBack never calls
   // navigation state setters inside a React state updater (StrictMode pure).
   const [navHistory, setNavHistory] = useState<NavSnapshot[]>([]);
   const navHistoryRef = useRef<NavSnapshot[]>([]);
 
+  const setActiveTab = useCallback((next: TabId | ((prev: TabId) => TabId)) => {
+    const resolvedTab = typeof next === 'function' ? next(activeTabRef.current) : next;
+    const currentHistory = navHistoryRef.current;
+    if (currentHistory.length > 0 && currentHistory[currentHistory.length - 1].tab === resolvedTab) {
+      let endIdx = currentHistory.length;
+      while (endIdx > 0 && currentHistory[endIdx - 1].tab === resolvedTab) {
+        endIdx -= 1;
+      }
+      const trimmed = currentHistory.slice(0, endIdx);
+      navHistoryRef.current = trimmed;
+      setNavHistory(trimmed);
+    }
+    setActiveTabState(resolvedTab);
+  }, []);
+
   const pushNavSnapshot = useCallback(() => {
+    let label = TAB_LABELS[activeTab];
+    let context: string | undefined;
+
+    if (activeTab === 'diff') {
+      const file = doc.files.find((f) => f.id === activeDiffFileId);
+      if (file) {
+        label = 'Diff';
+        context = shortName(file.path) || file.path;
+      }
+    } else if (activeTab === 'concepts') {
+      const concept = doc.concepts.find((c) => c.id === selectedConceptId);
+      if (concept) {
+        label = 'Concepts';
+        context = concept.title;
+      }
+    } else if (activeTab === 'debugger') {
+      const trace = doc.traces.find((t) => t.id === activeTraceId) ?? doc.traces[0];
+      if (trace && trace.steps.length > 0) {
+        const clamped = Math.max(0, Math.min(activeStepIndex, trace.steps.length - 1));
+        label = 'Debugger';
+        context = `Step ${clamped + 1}`;
+      }
+    } else if (activeTab === 'audit') {
+      label = 'Audit';
+      context = AUDIT_SUBTAB_SHORT_LABELS[activeAuditSubtab];
+    } else if (activeTab === 'qa' && highlightedQaId) {
+      const qaItem = doc.qa.find((q) => q.id === highlightedQaId);
+      if (qaItem) {
+        label = 'Q&A';
+        context =
+          qaItem.question.length > 36 ? `${qaItem.question.slice(0, 35).trimEnd()}…` : qaItem.question;
+      }
+    }
+
     const snapshot: NavSnapshot = {
       tab: activeTab,
-      label: TAB_LABELS[activeTab],
+      label,
+      ...(context ? { context } : {}),
       selectedConceptId,
       activeDiffFileId,
       activeTraceId,
@@ -391,6 +482,10 @@ export function useWorkspaceNavigation(
     setNavHistory(next);
   }, [
     activeTab,
+    doc.files,
+    doc.concepts,
+    doc.traces,
+    doc.qa,
     selectedConceptId,
     activeDiffFileId,
     activeTraceId,
@@ -406,13 +501,23 @@ export function useWorkspaceNavigation(
     const next = current.slice(0, -1);
     navHistoryRef.current = next;
     setNavHistory(next);
-    setActiveTab(last.tab);
+    setActiveTabState(last.tab);
     setSelectedConceptId(last.selectedConceptId);
     setActiveDiffFileId(last.activeDiffFileId);
     setActiveTraceId(last.activeTraceId);
     setActiveStepIndex(last.activeStepIndex);
     setActiveAuditSubtab(last.activeAuditSubtab);
+    if (last.tab === 'audit') {
+      setAuditSubtabReq((prev) => {
+        const now = Date.now();
+        return {
+          subtab: last.activeAuditSubtab,
+          nonce: prev && prev.nonce >= now ? prev.nonce + 1 : now,
+        };
+      });
+    }
     setHighlightedQaId(last.highlightedQaId);
+    setHighlightedAssumptionId(null);
     setDiffTarget(null);
     setDebuggerTarget(null);
     setPendingPinpoint(null);
@@ -493,7 +598,7 @@ export function useWorkspaceNavigation(
       setDebuggerTarget(null);
       setPendingPinpoint(null);
       // Always switch to debugger even when traceId is '' (empty-trace Debugger navigation)
-      setActiveTab('debugger');
+      setActiveTabState('debugger');
     },
     [pushNavSnapshot]
   );
@@ -505,7 +610,7 @@ export function useWorkspaceNavigation(
       setActiveStepIndex(stepIndex);
       setDebuggerTarget(null);
       setPendingPinpoint(null);
-      setActiveTab('debugger');
+      setActiveTabState('debugger');
     },
     [pushNavSnapshot]
   );
@@ -520,7 +625,7 @@ export function useWorkspaceNavigation(
           setActiveStepIndex(idx);
           setDebuggerTarget(null);
           setPendingPinpoint(null);
-          setActiveTab('debugger');
+          setActiveTabState('debugger');
           return true;
         }
       }
@@ -544,7 +649,7 @@ export function useWorkspaceNavigation(
       setPendingPinpoint(null);
       setActiveDiffFileId(resolvedFile.id);
       setDiffTarget({ fileId: resolvedFile.id, line, nonce: Date.now() });
-      setActiveTab('diff');
+      setActiveTabState('diff');
     },
     [doc.files, pushNavSnapshot]
   );
@@ -571,7 +676,7 @@ export function useWorkspaceNavigation(
             setActiveTraceId(trace.id);
             setActiveStepIndex(exactIdx);
             setDebuggerTarget({ fileId: resolvedId, line, nonce: Date.now() });
-            setActiveTab('debugger');
+            setActiveTabState('debugger');
             return;
           }
         }
@@ -582,14 +687,14 @@ export function useWorkspaceNavigation(
             setActiveTraceId(trace.id);
             setActiveStepIndex(idx);
             setDebuggerTarget({ fileId: resolvedId, nonce: Date.now() });
-            setActiveTab('debugger');
+            setActiveTabState('debugger');
             return;
           }
         }
       }
       // Works seamlessly even for untraced files (e.g., header/config files)
       setDebuggerTarget({ fileId: resolvedId, line, nonce: Date.now() });
-      setActiveTab('debugger');
+      setActiveTabState('debugger');
     },
     [doc.files, doc.traces, pushNavSnapshot]
   );
@@ -599,7 +704,7 @@ export function useWorkspaceNavigation(
       pushNavSnapshot();
       setDebuggerTarget({ fileId: req.fileId, nonce: Date.now() });
       setPendingPinpoint(req);
-      setActiveTab('debugger');
+      setActiveTabState('debugger');
     },
     [pushNavSnapshot]
   );
@@ -618,7 +723,7 @@ export function useWorkspaceNavigation(
       }
       setDebuggerTarget(null);
       setPendingPinpoint(null);
-      setActiveTab('debugger');
+      setActiveTabState('debugger');
     },
     [doc.traces, pushNavSnapshot]
   );
@@ -628,14 +733,14 @@ export function useWorkspaceNavigation(
       pushNavSnapshot();
       if (conceptId) setSelectedConceptId(conceptId);
       setConceptProposalsReq(options?.openProposals ? Date.now() : 0);
-      setActiveTab('concepts');
+      setActiveTabState('concepts');
     },
     [pushNavSnapshot]
   );
 
   const handleOpenFlowGraph = useCallback(() => {
     pushNavSnapshot();
-    setActiveTab('flow');
+    setActiveTabState('flow');
   }, [pushNavSnapshot]);
 
   const handleOpenDiff = useCallback(
@@ -647,20 +752,21 @@ export function useWorkspaceNavigation(
       } else {
         setDiffTarget(null);
       }
-      setActiveTab('diff');
+      setActiveTabState('diff');
     },
     [pushNavSnapshot]
   );
 
   const handleOpenAudit = useCallback(
-    (subtab?: AuditSubtabId) => {
+    (subtab?: AuditSubtabId, targetRiskId?: string) => {
       if (activeTab !== 'audit') pushNavSnapshot();
       if (subtab) {
         const mapped = mapAuditSubtab(subtab);
         setActiveAuditSubtab(mapped);
         setAuditSubtabReq({ subtab: mapped, nonce: Date.now() });
       }
-      setActiveTab('audit');
+      setHighlightedAssumptionId(targetRiskId ?? null);
+      setActiveTabState('audit');
     },
     [activeTab, pushNavSnapshot]
   );
@@ -669,7 +775,7 @@ export function useWorkspaceNavigation(
     (qaId?: string) => {
       pushNavSnapshot();
       if (qaId) setHighlightedQaId(qaId);
-      setActiveTab('qa');
+      setActiveTabState('qa');
     },
     [pushNavSnapshot]
   );
@@ -677,7 +783,7 @@ export function useWorkspaceNavigation(
   const handleJumpToGlossaryTerm = useCallback(
     (termKey: string) => {
       if (activeTab !== 'overview') pushNavSnapshot();
-      setActiveTab('overview');
+      setActiveTabState('overview');
       setGlossaryTarget((prev) => ({
         termKey,
         nonce: prev ? prev.nonce + 1 : 1,
@@ -704,7 +810,7 @@ export function useWorkspaceNavigation(
             } else {
               setDebuggerTarget(null);
             }
-            setActiveTab('debugger');
+            setActiveTabState('debugger');
             return;
           }
         }
@@ -746,7 +852,7 @@ export function useWorkspaceNavigation(
         stepId: step?.id,
         label: `${file.path.split('/').pop()}:${lineNumber}`,
       });
-      setActiveTab('qa');
+      setActiveTabState('qa');
     },
     [activeTraceId, pushNavSnapshot]
   );
@@ -800,12 +906,13 @@ export function useWorkspaceNavigation(
       setPendingPinpoint(null);
       setGlossaryTarget(null);
       setConceptProposalsReq(0);
+      setHighlightedAssumptionId(null);
       if (!preserveRoute) {
         setHighlightedQaId(null);
         setPendingQaAnchor(null);
       }
       if (resetTab) {
-        setActiveTab('overview');
+        setActiveTabState('overview');
       }
       navHistoryRef.current = [];
       setNavHistory([]);
@@ -841,6 +948,8 @@ export function useWorkspaceNavigation(
     setActiveAuditSubtab,
     auditSubtabReq,
     setAuditSubtabReq,
+    highlightedAssumptionId,
+    setHighlightedAssumptionId,
     navHistory,
     lastNav: navHistory[navHistory.length - 1] ?? null,
     pushNavSnapshot,

@@ -133,6 +133,10 @@ export function getOrderedImportSources({
     fileSources.push({ id: 'local-bundles', group: 'files', ready: true });
   }
 
+  if (!bridgeOnline) {
+    return [...fileSources, gitSource, githubPrSource, perforceSource];
+  }
+
   return [gitSource, githubPrSource, perforceSource, ...fileSources];
 }
 
@@ -145,7 +149,7 @@ export interface ImportModalProps {
   probingBridge?: boolean;
   onRefreshBridge?: () => void | Promise<boolean | void>;
   onClose: () => void;
-  onLoadedDocument: (doc: ClarityDocument) => void;
+  onLoadedDocument: (doc: ClarityDocument) => boolean | void;
 }
 
 export const LAST_GIT_REPO_KEY = 'code-clarity.last-git-repo.v1';

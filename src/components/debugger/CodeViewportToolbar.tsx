@@ -48,6 +48,7 @@ export interface FileTriageControlsProps {
   onToggleFileReviewed?: (fileId: string) => void;
   onToggleNeedsFollowUp?: (fileId: string) => void;
   compactLabels?: boolean;
+  showShortcuts?: boolean;
 }
 
 export function FileTriageControls({
@@ -59,6 +60,7 @@ export function FileTriageControls({
   onToggleFileReviewed,
   onToggleNeedsFollowUp,
   compactLabels = false,
+  showShortcuts = false,
 }: FileTriageControlsProps) {
   if (!((canToggleFileReviewed && onToggleFileReviewed) || onToggleNeedsFollowUp)) {
     return null;
@@ -79,6 +81,7 @@ export function FileTriageControls({
               ? `Mark ${activeFileName} as unreviewed`
               : `Mark ${activeFileName} as reviewed`
           }
+          shortcut={showShortcuts ? 'V' : undefined}
         >
           <button
             type="button"
@@ -124,6 +127,7 @@ export function FileTriageControls({
                   needsFollowUpCount ? ` (${needsFollowUpCount} across all files)` : ''
                 }`
           }
+          shortcut={showShortcuts ? 'F' : undefined}
         >
           <button
             type="button"
@@ -306,7 +310,7 @@ export function ViewportToolsCluster({
         </button>
       </ClarityTooltip>
 
-      {hideDebuggerControls && hunkCount > 0 && (
+      {hunkCount > 0 && (
         <div
           ref={hunkMenuContainerRef}
           className="relative inline-flex items-center rounded-md border border-[var(--cc-border-default)] bg-[var(--cc-bg-code)]"
@@ -430,7 +434,7 @@ export function ViewportToolsCluster({
                     : (idx - 1 + buttons.length) % buttons.length;
                 buttons[nextIdx]?.focus();
               }}
-              className="cc-animate-fade absolute right-0 top-full mt-1 z-40 w-[min(22rem,calc(100vw-1.5rem))] max-h-[min(60vh,22rem)] overflow-y-auto rounded-lg border border-[var(--cc-border-strong)] bg-[var(--cc-bg-elevated)] shadow-xl p-1.5"
+              className="cc-animate-fade absolute right-0 top-full mt-1 z-40 w-[min(22rem,calc(100vw-1.5rem))] max-h-[min(60dvh,22rem)] overflow-y-auto rounded-lg border border-[var(--cc-border-strong)] bg-[var(--cc-bg-elevated)] shadow-xl p-1.5"
             >
               <div className="flex items-center justify-between gap-2 px-2 py-1 mb-1 border-b border-[var(--cc-border-subtle)]">
                 <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--cc-text-muted)]">
@@ -720,6 +724,9 @@ export interface CodeViewportToolbarProps {
   searchMatchCount: number;
   safeSearchMatchIdx: number;
   searchMatchingOnly?: boolean;
+  hiddenSearchMatchCount?: number;
+  hiddenSearchRecoveryKind?: 'diff' | 'split-fold' | null;
+  onRecoverHiddenSearchMatches?: () => void;
   searchInputRef: RefObject<HTMLInputElement | null>;
   pinpointChallenge?: PinpointChallengeState | null;
   onRevealPinpoint?: () => void;
@@ -768,6 +775,9 @@ export function CodeViewportToolbar({
   searchMatchCount,
   safeSearchMatchIdx,
   searchMatchingOnly = false,
+  hiddenSearchMatchCount = 0,
+  hiddenSearchRecoveryKind = null,
+  onRecoverHiddenSearchMatches,
   searchInputRef,
   pinpointChallenge = null,
   onRevealPinpoint,
@@ -903,8 +913,21 @@ export function CodeViewportToolbar({
               }}
               placeholder="Find in file… (Enter / Shift+Enter)"
               aria-label="Find in current file"
-              className="cc-input w-full pl-7 pr-2 py-0.5 text-[11.5px] font-mono"
+              className={`cc-input w-full pl-7 ${searchQuery ? 'pr-7' : 'pr-2'} py-0.5 text-[11.5px] font-mono`}
             />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => {
+                  onSetSearchQuery('');
+                  searchInputRef.current?.focus();
+                }}
+                aria-label="Clear search query"
+                className="absolute right-0.5 min-h-[24px] min-w-[24px] inline-flex items-center justify-center rounded text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)] cursor-pointer"
+              >
+                <X className="w-3 h-3" aria-hidden="true" />
+              </button>
+            )}
           </div>
           <span
             aria-live="polite"
@@ -917,6 +940,22 @@ export function CodeViewportToolbar({
                 : '0 / 0'
               : ''}
           </span>
+          {normalizedSearch &&
+            searchMatchCount === 0 &&
+            hiddenSearchMatchCount > 0 &&
+            hiddenSearchRecoveryKind &&
+            onRecoverHiddenSearchMatches && (
+              <button
+                type="button"
+                data-testid="search-hidden-context-recovery"
+                onClick={onRecoverHiddenSearchMatches}
+                className="cc-touch-pill min-h-[24px] shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[var(--cc-signal-border)] bg-[var(--cc-signal-soft)] text-[var(--cc-signal)] hover:brightness-105 text-[11px] font-sans font-medium transition-all leading-tight cursor-pointer"
+              >
+                {hiddenSearchRecoveryKind === 'diff'
+                  ? `${hiddenSearchMatchCount} ${hiddenSearchMatchCount === 1 ? 'match' : 'matches'} in hidden context — Show full file`
+                  : `${hiddenSearchMatchCount} ${hiddenSearchMatchCount === 1 ? 'match' : 'matches'} in folded lines — Unfold all`}
+              </button>
+            )}
           <div className="inline-flex items-center rounded-md border border-[var(--cc-border-default)] bg-[var(--cc-bg-code)] shrink-0">
             <ClarityTooltip label="Previous match" shortcut={formatShortcut('⇧↵')}>
               <button

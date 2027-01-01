@@ -401,6 +401,59 @@ export function ConceptsView({
 
   const isUnderstood = Boolean(activeConcept && checkedConceptIds?.has(activeConcept.id));
   const understoodCount = doc.concepts.filter((c) => checkedConceptIds?.has(c.id)).length;
+  const activeConceptIndex = activeConcept
+    ? doc.concepts.findIndex((c) => c.id === activeConcept.id)
+    : -1;
+  const prevConcept =
+    activeConceptIndex > 0 ? doc.concepts[activeConceptIndex - 1] : null;
+  const nextConcept =
+    activeConceptIndex >= 0 && activeConceptIndex < doc.concepts.length - 1
+      ? doc.concepts[activeConceptIndex + 1]
+      : null;
+
+  const canOpenDiff = Boolean(
+    onSwitchTab || (onOpenFileInDiff && (relatedCodeFiles[0] || doc.files[0]))
+  );
+  const handleOpenDiffBrowser = useCallback(() => {
+    if (onSwitchTab) {
+      onSwitchTab('diff');
+      return;
+    }
+    const targetFile = relatedCodeFiles[0] ?? doc.files[0];
+    if (onOpenFileInDiff && targetFile) {
+      onOpenFileInDiff(targetFile.id);
+    }
+  }, [doc.files, onOpenFileInDiff, onSwitchTab, relatedCodeFiles]);
+
+  let endOfConceptLabel: string | undefined;
+  let onEndOfConceptAction: (() => void) | undefined;
+
+  if (activeConcept) {
+    if (nextConcept) {
+      const shouldMark = !isUnderstood && Boolean(onToggleConceptChecked);
+      endOfConceptLabel = shouldMark
+        ? `Mark Understood & Next: ${nextConcept.title}`
+        : `Next: ${nextConcept.title}`;
+      onEndOfConceptAction = () => {
+        if (shouldMark) {
+          onToggleConceptChecked?.(activeConcept.id);
+        }
+        selectConcept(nextConcept.id);
+      };
+    } else if (canOpenDiff) {
+      const shouldMark = !isUnderstood && Boolean(onToggleConceptChecked);
+      endOfConceptLabel = shouldMark
+        ? 'Mark Understood & Open Diff Browser'
+        : 'Continue to Diff Browser';
+      onEndOfConceptAction = () => {
+        if (shouldMark) {
+          onToggleConceptChecked?.(activeConcept.id);
+        }
+        handleOpenDiffBrowser();
+      };
+    }
+  }
+
   const showPacingSwitcher = Boolean(activeConcept && activeConcept.blocks.length >= 3);
   const effectiveViewMode: LearningBlockViewMode = showPacingSwitcher ? viewMode : 'all';
   const showQuickJumpOutline = Boolean(
@@ -474,7 +527,7 @@ export function ConceptsView({
         } flex-1 min-h-0 min-w-0 overflow-y-auto px-3 py-3 pb-16 sm:px-5 sm:py-4 lg:px-7 lg:cc-overscroll-contain [overflow-wrap:anywhere]`}
       >
         {activeConcept ? (
-          <div className={`${showSidebar ? 'max-w-4xl' : 'max-w-5xl'} mx-auto space-y-4`}>
+          <div className={`${showSidebar ? 'max-w-4xl' : 'max-w-5xl'} mx-auto`}>
             <ConceptDetailPanel
               doc={doc}
               concept={activeConcept}
@@ -493,6 +546,11 @@ export function ConceptsView({
               peekStepId={peekStepId}
               peekStep={peekStep}
               reviewQuizItems={activeReviewQuizItems}
+              previousConcept={prevConcept}
+              nextConcept={nextConcept}
+              endOfConceptLabel={endOfConceptLabel}
+              onEndOfConceptAction={onEndOfConceptAction}
+              onOpenDiffBrowser={canOpenDiff ? handleOpenDiffBrowser : undefined}
               onSelectConcept={selectConcept}
               onJumpToQuizBlock={handleQuickJumpBlock}
               onToggleConceptChecked={onToggleConceptChecked}
@@ -518,8 +576,7 @@ export function ConceptsView({
               onOpenFileInDebugger={onOpenFileInDebugger}
               onAskAboutConcept={onAskAboutConcept}
               onStartPinpoint={onStartPinpoint}
-            />
-
+            >
             {editing && isAuthorMode && onUpdateConcept && (
               <ConceptBlocksEditor
                 files={doc.files}
@@ -638,7 +695,10 @@ export function ConceptsView({
               expandRequest={expandRequest}
               onJumpToAnchor={handleJumpToAnchor}
               onStartPinpoint={onStartPinpoint}
+              onEndOfConceptAction={onEndOfConceptAction}
+              endOfConceptLabel={endOfConceptLabel}
             />
+            </ConceptDetailPanel>
           </div>
         ) : (
           <div className="min-h-[calc(100%-2.5rem)] flex flex-col items-center justify-center text-center max-w-md mx-auto space-y-3">

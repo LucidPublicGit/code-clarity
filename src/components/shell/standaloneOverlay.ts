@@ -123,11 +123,6 @@ export function exportStandaloneReviewFeedbackPatch(
   const reviewerQa = doc.qa.filter((item) => item.role === 'reviewer' || item.role === 'local');
   const inferredReviewer =
     reviewerQa.find((item) => item.askedBy.trim().length > 0)?.askedBy.trim() || 'Reviewer';
-  const assumptionUpdates = (doc.assumptions ?? []).map((a) => ({
-    id: a.id,
-    status: a.status,
-  }));
-
   const baseVerificationCaseIds = (baseDoc.verification?.cases ?? []).map((c) => c.id);
   const recallResults = exportRecallResults(doc);
 
@@ -140,7 +135,7 @@ export function exportStandaloneReviewFeedbackPatch(
     needsFollowUpFileIds: reviewSession.needsFollowUpFileIds ?? [],
     checkedConceptIds: reviewSession.checkedConceptIds,
     qa: reviewerQa,
-    flaggedAssumptions: assumptionUpdates,
+    baseAssumptions: baseDoc.assumptions ?? [],
     baseVerificationCaseIds,
     ...(recallResults.length > 0 ? { recallResults } : {}),
   });
@@ -158,6 +153,14 @@ export function exportStandaloneReviewFeedbackPatch(
   a.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 
+  const riskUpdatedCount = patch.flaggedAssumptions?.length ?? 0;
+  const riskAddedCount = patch.addedAssumptions?.length ?? 0;
+  const riskSummary =
+    riskAddedCount > 0 && riskUpdatedCount > 0
+      ? `${riskUpdatedCount} risk status(es), ${riskAddedCount} new risk(s)`
+      : riskAddedCount > 0
+        ? `${riskAddedCount} new risk(s)`
+        : `${riskUpdatedCount} risk status(es)`;
   const verUpdated = patch.verificationUpdates?.length ?? 0;
   const verAdded = patch.addedVerificationCases?.length ?? 0;
   const verParts: string[] = [];
@@ -170,6 +173,6 @@ export function exportStandaloneReviewFeedbackPatch(
   return {
     filename,
     patch,
-    summary: `Exported ${filename} (${patch.qa.length} Q&A, ${assumptionUpdates.length} risk status(es)${verSummary}${recallSummary}).`,
+    summary: `Exported ${filename} (${patch.qa.length} Q&A, ${riskSummary}${verSummary}${recallSummary}).`,
   };
 }

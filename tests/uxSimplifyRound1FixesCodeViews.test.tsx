@@ -610,8 +610,11 @@ describe('Round 1 Fix Packet B — Diff & Debugger Single-Bar Chrome, SplitDiffP
       />
     );
 
-    // Expand Notes section in InspectorPane to verify anchored note recheck reason too
-    fireEvent.click(insp.getByRole('button', { name: /Notes/i }));
+    // Notes section auto-expands in guided mode when unanswered notes exist; ensure it is open
+    const notesToggle = insp.getByRole('button', { name: /Notes/i });
+    if (notesToggle.getAttribute('aria-expanded') !== 'true') {
+      fireEvent.click(notesToggle);
+    }
 
     expect(insp.getByText('Retry loop condition edited in Revision 3.')).toBeTruthy();
     expect(

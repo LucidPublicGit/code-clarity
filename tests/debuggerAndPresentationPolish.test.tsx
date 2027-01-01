@@ -317,7 +317,7 @@ describe('Debugger & Presentation Polish (Improvement #3)', () => {
       expect(screen.getByText(/Toggle Focus Lines/i)).toBeTruthy();
       expect(screen.getByText('S')).toBeTruthy();
       expect(screen.getByText(/Toggle predict mode/i)).toBeTruthy();
-      expect(screen.getByText('V')).toBeTruthy();
+      expect(screen.getAllByText('V').length).toBeGreaterThanOrEqual(1);
       expect(screen.getByText(/Toggle Slides/i)).toBeTruthy();
       expect(screen.getByText('G')).toBeTruthy();
       expect(screen.getByText(/Advance slide/i)).toBeTruthy();

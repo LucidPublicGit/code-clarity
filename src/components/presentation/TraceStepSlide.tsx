@@ -985,16 +985,26 @@ export function TraceStepSlide({
                 />
               </div>
             )}
-            {laserLine !== null && !isPinpointPicking && !isCrossFilePinpoint && (
-              <button
-                type="button"
-                onClick={onClearLaser}
-                title="Clear pinned line"
-                className="cc-touch-pill inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-[var(--cc-accent-soft)] border border-[var(--cc-accent-border)] text-[var(--cc-accent)] hover:opacity-90 font-mono transition-colors"
-              >
-                <Pin className="w-3 h-3 text-[var(--cc-accent)] shrink-0" aria-hidden="true" />
-                Pinned L{laserLine} ×
-              </button>
+            {!isPinpointPicking && !isCrossFilePinpoint && (
+              laserLine !== null ? (
+                <button
+                  type="button"
+                  onClick={onClearLaser}
+                  title="Clear pinned line"
+                  className="cc-touch-pill inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-[var(--cc-accent-soft)] border border-[var(--cc-accent-border)] text-[var(--cc-accent)] hover:opacity-90 font-mono transition-colors"
+                >
+                  <Pin className="w-3 h-3 text-[var(--cc-accent)] shrink-0" aria-hidden="true" />
+                  Pinned L{laserLine} ×
+                </button>
+              ) : (
+                <span
+                  data-pin-line-hint="true"
+                  className="inline-flex items-center gap-1 text-[11px] text-[var(--cc-text-muted)] font-sans"
+                >
+                  <Pin className="w-3 h-3 text-[var(--cc-text-muted)] shrink-0" aria-hidden="true" />
+                  <span>Click any line to pin</span>
+                </span>
+              )
             )}
             <ClarityTooltip
               label={

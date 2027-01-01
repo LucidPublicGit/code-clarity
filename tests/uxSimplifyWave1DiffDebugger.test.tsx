@@ -254,7 +254,7 @@ describe('UX Simplify Wave 1 — Diff & Debugger Chrome, Triage Colocation & Rec
       </ClarityTooltipProvider>
     );
     expect(dbg.queryByTestId('hunk-navigation-strip')).toBeNull();
-    expect(dbg.container.querySelector('[data-hunk-counter="true"]')).toBeNull();
+    expect(dbg.container.querySelector('[data-hunk-counter="true"]')).not.toBeNull();
     expect(dbg.queryByRole('button', { name: /^Split$/i })).toBeNull();
     expect(dbg.getByRole('button', { name: /^Full$/i })).toBeTruthy();
     expect(dbg.getByRole('button', { name: /^Diff$/i })).toBeTruthy();

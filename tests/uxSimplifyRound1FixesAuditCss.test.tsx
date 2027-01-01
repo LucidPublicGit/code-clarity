@@ -198,7 +198,7 @@ describe('Round 1 Fix Packet D — BlastRadiusTab Cancel Bug, Neutral Placeholde
       fireEvent.click(deleteBtn);
       const dialog = screen.getByRole('alertdialog');
       expect(dialog.textContent).toContain('Delete Risk');
-      expect(dialog.textContent).toContain('Permanently delete the risk');
+      expect(dialog.textContent).toContain('Remove the risk');
       expect(dialog.textContent).not.toContain('Delete Assumption');
       expect(within(dialog).getByRole('button', { name: /^Delete Risk$/i })).toBeTruthy();
     });

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   CheckCircle2,
   ChevronDown,
@@ -16,11 +16,14 @@ import { createUniqueId } from '@shared/idUtils';
 import { renderInlineMarkdown } from '@/lib/markdown';
 import { useReadingDepth } from '@/lib/readingDepth';
 import { ConfirmDialog } from './ConfirmDialog';
+import type { ReadinessShowToastFn } from './types';
 
 export interface DecisionsTabProps {
   doc: ClarityDocument;
   isAuthorMode: boolean;
   onUpdateDoc: (updater: (prev: ClarityDocument) => ClarityDocument) => void;
+  onShowToast?: ReadinessShowToastFn;
+  onUndo?: () => void;
 }
 
 function splitCsvOrLines(raw: string): string[] {
@@ -30,7 +33,13 @@ function splitCsvOrLines(raw: string): string[] {
     .filter(Boolean);
 }
 
-export function DecisionsTab({ doc, isAuthorMode, onUpdateDoc }: DecisionsTabProps) {
+export function DecisionsTab({
+  doc,
+  isAuthorMode,
+  onUpdateDoc,
+  onShowToast,
+  onUndo,
+}: DecisionsTabProps) {
   const fieldPrefix = useId();
   const [readingDepth] = useReadingDepth();
   const [showAddDecision, setShowAddDecision] = useState(false);
@@ -39,6 +48,12 @@ export function DecisionsTab({ doc, isAuthorMode, onUpdateDoc }: DecisionsTabPro
   const [newDecContext, setNewDecContext] = useState('');
   const [newDecChosen, setNewDecChosen] = useState('');
   const [newDecRationale, setNewDecRationale] = useState('');
+  const [addErrors, setAddErrors] = useState<{
+    title?: string;
+    chosenApproach?: string;
+  }>({});
+  const newDecTitleInputRef = useRef<HTMLInputElement | null>(null);
+  const newDecChosenInputRef = useRef<HTMLTextAreaElement | null>(null);
   const [newAltName, setNewAltName] = useState('');
   const [newAltSummary, setNewAltSummary] = useState('');
   const [newAltPros, setNewAltPros] = useState('');
@@ -46,13 +61,36 @@ export function DecisionsTab({ doc, isAuthorMode, onUpdateDoc }: DecisionsTabPro
   const [newAltRejected, setNewAltRejected] = useState('');
 
   const [editingDecId, setEditingDecId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState<{
+    title: string;
+    context: string;
+    chosenApproach: string;
+    rationale: string;
+  } | null>(null);
+  const [editErrors, setEditErrors] = useState<{
+    title?: string;
+    chosenApproach?: string;
+  }>({});
+  const editTitleInputRef = useRef<HTMLInputElement | null>(null);
+  const editChosenInputRef = useRef<HTMLInputElement | null>(null);
   const [addingAltForDecId, setAddingAltForDecId] = useState<string | null>(null);
-  const [pendingDeleteDecision, setPendingDeleteDecision] = useState<DesignDecision | null>(null);
+  const [pendingDeleteDecision, setPendingDeleteDecision] = useState<{
+    decision: DesignDecision;
+    index: number;
+  } | null>(null);
+  const [pendingDeleteAlternative, setPendingDeleteAlternative] = useState<{
+    decisionId: string;
+    decisionTitle: string;
+    alternative: DecisionAlternative;
+    altIndex: number;
+  } | null>(null);
   const [extraAltName, setExtraAltName] = useState('');
   const [extraAltSummary, setExtraAltSummary] = useState('');
   const [extraAltPros, setExtraAltPros] = useState('');
   const [extraAltCons, setExtraAltCons] = useState('');
   const [extraAltRejected, setExtraAltRejected] = useState('');
+  const [extraAltError, setExtraAltError] = useState<string | null>(null);
+  const extraAltNameRef = useRef<HTMLInputElement | null>(null);
 
   const decisions = doc.decisions ?? [];
   const firstDecisionId = decisions[0]?.id ?? null;
@@ -63,16 +101,34 @@ export function DecisionsTab({ doc, isAuthorMode, onUpdateDoc }: DecisionsTabPro
 
   useEffect(() => {
     setManualDecisionOverrides({});
+    setEditingDecId(null);
+    setEditDraft(null);
+    setEditErrors({});
+    setAddErrors({});
+    setExtraAltError(null);
+    setPendingDeleteDecision(null);
+    setPendingDeleteAlternative(null);
   }, [doc.id]);
 
   useEffect(() => {
     if (!isAuthorMode) {
       setShowAddDecision(false);
       setShowNewDecisionAlt(false);
+      setAddErrors({});
       setEditingDecId(null);
+      setEditDraft(null);
+      setEditErrors({});
       setAddingAltForDecId(null);
+      setPendingDeleteDecision(null);
+      setPendingDeleteAlternative(null);
     }
   }, [isAuthorMode]);
+
+  useEffect(() => {
+    if (editingDecId) {
+      editTitleInputRef.current?.focus();
+    }
+  }, [editingDecId]);
 
   const resetNewDecisionAlt = () => {
     setShowNewDecisionAlt(false);
@@ -114,9 +170,34 @@ export function DecisionsTab({ doc, isAuthorMode, onUpdateDoc }: DecisionsTabPro
     });
   };
 
+  const closeAddDecision = () => {
+    resetNewDecisionAlt();
+    setAddErrors({});
+    setShowAddDecision(false);
+  };
+
   const handleAddDecision = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newDecTitle.trim() || !newDecChosen.trim()) return;
+    const trimmedTitle = newDecTitle.trim();
+    const trimmedChosen = newDecChosen.trim();
+    const nextErrors: { title?: string; chosenApproach?: string } = {};
+
+    if (!trimmedTitle) {
+      nextErrors.title = 'Decision title is required.';
+    }
+    if (!trimmedChosen) {
+      nextErrors.chosenApproach = 'Chosen approach is required.';
+    }
+
+    if (nextErrors.title || nextErrors.chosenApproach) {
+      setAddErrors(nextErrors);
+      if (nextErrors.title) {
+        newDecTitleInputRef.current?.focus();
+      } else {
+        newDecChosenInputRef.current?.focus();
+      }
+      return;
+    }
 
     const alternatives =
       showNewDecisionAlt && newAltName.trim()
@@ -133,9 +214,9 @@ export function DecisionsTab({ doc, isAuthorMode, onUpdateDoc }: DecisionsTabPro
 
     const decision: DesignDecision = {
       id: createUniqueId('dec'),
-      title: newDecTitle.trim(),
+      title: trimmedTitle,
       context: newDecContext.trim() || 'Design constraint discovered during implementation.',
-      chosenApproach: newDecChosen.trim(),
+      chosenApproach: trimmedChosen,
       rationale: newDecRationale.trim() || 'Best balance of correctness, clarity, and maintainability.',
       alternatives,
     };
@@ -152,6 +233,7 @@ export function DecisionsTab({ doc, isAuthorMode, onUpdateDoc }: DecisionsTabPro
     setNewDecContext('');
     setNewDecChosen('');
     setNewDecRationale('');
+    setAddErrors({});
     resetNewDecisionAlt();
     setShowAddDecision(false);
   };
@@ -164,6 +246,79 @@ export function DecisionsTab({ doc, isAuthorMode, onUpdateDoc }: DecisionsTabPro
     }));
   };
 
+  const openInlineEdit = (dec: DesignDecision) => {
+    setManualDecisionOverrides((prev) => ({ ...prev, [dec.id]: true }));
+    setEditingDecId(dec.id);
+    setEditDraft({
+      title: dec.title,
+      context: dec.context,
+      chosenApproach: dec.chosenApproach,
+      rationale: dec.rationale,
+    });
+    setEditErrors({});
+  };
+
+  const cancelInlineEdit = () => {
+    setEditingDecId(null);
+    setEditDraft(null);
+    setEditErrors({});
+  };
+
+  const handleEditDraftChange = (
+    dec: DesignDecision,
+    field: 'title' | 'context' | 'chosenApproach' | 'rationale',
+    nextValue: string
+  ) => {
+    setEditDraft((prev) => ({
+      title: prev?.title ?? dec.title,
+      context: prev?.context ?? dec.context,
+      chosenApproach: prev?.chosenApproach ?? dec.chosenApproach,
+      rationale: prev?.rationale ?? dec.rationale,
+      [field]: nextValue,
+    }));
+    if ((field === 'title' || field === 'chosenApproach') && nextValue.trim().length > 0) {
+      setEditErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
+    }
+  };
+
+  const handleSaveInlineEdit = (e: React.FormEvent, dec: DesignDecision) => {
+    e.preventDefault();
+    const draft = editDraft ?? {
+      title: dec.title,
+      context: dec.context,
+      chosenApproach: dec.chosenApproach,
+      rationale: dec.rationale,
+    };
+    const trimmedTitle = draft.title.trim();
+    const trimmedChosen = draft.chosenApproach.trim();
+    const nextErrors: { title?: string; chosenApproach?: string } = {};
+
+    if (!trimmedTitle) {
+      nextErrors.title = 'Decision title is required.';
+    }
+    if (!trimmedChosen) {
+      nextErrors.chosenApproach = 'Chosen approach is required.';
+    }
+
+    if (nextErrors.title || nextErrors.chosenApproach) {
+      setEditErrors(nextErrors);
+      if (nextErrors.title) {
+        editTitleInputRef.current?.focus();
+      } else {
+        editChosenInputRef.current?.focus();
+      }
+      return;
+    }
+
+    handlePatchDecision(dec.id, {
+      title: trimmedTitle,
+      context: draft.context.trim(),
+      chosenApproach: trimmedChosen,
+      rationale: draft.rationale.trim(),
+    });
+    cancelInlineEdit();
+  };
+
   const handleDeleteDecision = (id: string) => {
     onUpdateDoc((prev) => ({
       ...prev,
@@ -173,7 +328,11 @@ export function DecisionsTab({ doc, isAuthorMode, onUpdateDoc }: DecisionsTabPro
   };
 
   const handleAddAlternativeToDecision = (decId: string) => {
-    if (!extraAltName.trim()) return;
+    if (!extraAltName.trim()) {
+      setExtraAltError('Alternative name is required.');
+      extraAltNameRef.current?.focus();
+      return;
+    }
     const alt: DecisionAlternative = {
       name: extraAltName.trim(),
       summary: extraAltSummary.trim() || 'Alternative considered.',
@@ -193,6 +352,7 @@ export function DecisionsTab({ doc, isAuthorMode, onUpdateDoc }: DecisionsTabPro
     setExtraAltPros('');
     setExtraAltCons('');
     setExtraAltRejected('');
+    setExtraAltError(null);
     setAddingAltForDecId(null);
     setManualDecisionOverrides((prev) => ({ ...prev, [decId]: true }));
   };
@@ -244,12 +404,13 @@ export function DecisionsTab({ doc, isAuthorMode, onUpdateDoc }: DecisionsTabPro
           {isAuthorMode && (
             <button
               type="button"
-              onClick={() =>
+              onClick={() => {
+                setAddErrors({});
                 setShowAddDecision((v) => {
                   if (v) resetNewDecisionAlt();
                   return !v;
-                })
-              }
+                });
+              }}
               className="cc-btn-secondary cc-touch-pill inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -261,6 +422,7 @@ export function DecisionsTab({ doc, isAuthorMode, onUpdateDoc }: DecisionsTabPro
 
       {isAuthorMode && showAddDecision && (
         <form
+          noValidate
           onSubmit={handleAddDecision}
           className="rounded-xl border border-[var(--cc-accent-border)] bg-[var(--cc-bg-surface)] p-4 space-y-3"
         >
@@ -276,14 +438,31 @@ export function DecisionsTab({ doc, isAuthorMode, onUpdateDoc }: DecisionsTabPro
                 Decision Title *
               </label>
               <input
+                ref={newDecTitleInputRef}
                 id={`${fieldPrefix}-title`}
                 type="text"
-                required
+                aria-required="true"
+                aria-invalid={Boolean(addErrors.title)}
+                aria-describedby={addErrors.title ? `${fieldPrefix}-title-error` : undefined}
                 value={newDecTitle}
-                onChange={(e) => setNewDecTitle(e.target.value)}
+                onChange={(e) => {
+                  setNewDecTitle(e.target.value);
+                  if (addErrors.title && e.target.value.trim().length > 0) {
+                    setAddErrors((prev) => ({ ...prev, title: undefined }));
+                  }
+                }}
                 placeholder="e.g. Optimistic UI updates vs. waiting for server confirmation"
                 className="cc-input w-full px-3 py-1.5 text-xs"
               />
+              {addErrors.title && (
+                <p
+                  id={`${fieldPrefix}-title-error`}
+                  role="alert"
+                  className="mt-1 text-[11px] text-[var(--cc-danger)]"
+                >
+                  {addErrors.title}
+                </p>
+              )}
             </div>
             <div className="md:col-span-2">
               <label
@@ -309,14 +488,33 @@ export function DecisionsTab({ doc, isAuthorMode, onUpdateDoc }: DecisionsTabPro
                 Chosen Approach *
               </label>
               <textarea
+                ref={newDecChosenInputRef}
                 id={`${fieldPrefix}-chosen`}
                 rows={2}
-                required
+                aria-required="true"
+                aria-invalid={Boolean(addErrors.chosenApproach)}
+                aria-describedby={
+                  addErrors.chosenApproach ? `${fieldPrefix}-chosen-error` : undefined
+                }
                 value={newDecChosen}
-                onChange={(e) => setNewDecChosen(e.target.value)}
+                onChange={(e) => {
+                  setNewDecChosen(e.target.value);
+                  if (addErrors.chosenApproach && e.target.value.trim().length > 0) {
+                    setAddErrors((prev) => ({ ...prev, chosenApproach: undefined }));
+                  }
+                }}
                 placeholder="Describe the chosen design…"
                 className="cc-input w-full px-3 py-1.5 text-xs"
               />
+              {addErrors.chosenApproach && (
+                <p
+                  id={`${fieldPrefix}-chosen-error`}
+                  role="alert"
+                  className="mt-1 text-[11px] text-[var(--cc-danger)]"
+                >
+                  {addErrors.chosenApproach}
+                </p>
+              )}
             </div>
             <div>
               <label
@@ -420,10 +618,7 @@ export function DecisionsTab({ doc, isAuthorMode, onUpdateDoc }: DecisionsTabPro
           <div className="flex items-center justify-end gap-2">
             <button
               type="button"
-              onClick={() => {
-                resetNewDecisionAlt();
-                setShowAddDecision(false);
-              }}
+              onClick={closeAddDecision}
               className="cc-btn-secondary px-3 py-1.5 text-xs"
             >
               Cancel
@@ -446,7 +641,10 @@ export function DecisionsTab({ doc, isAuthorMode, onUpdateDoc }: DecisionsTabPro
             <div className="flex items-center justify-center">
               <button
                 type="button"
-                onClick={() => setShowAddDecision(true)}
+                onClick={() => {
+                  setAddErrors({});
+                  setShowAddDecision(true);
+                }}
                 className="cc-btn-primary cc-touch-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs"
               >
                 <Plus className="w-3.5 h-3.5" />
@@ -514,9 +712,13 @@ export function DecisionsTab({ doc, isAuthorMode, onUpdateDoc }: DecisionsTabPro
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
+                        aria-expanded={editingDecId === dec.id}
                         onClick={() => {
-                          setManualDecisionOverrides((prev) => ({ ...prev, [dec.id]: true }));
-                          setEditingDecId((cur) => (cur === dec.id ? null : dec.id));
+                          if (editingDecId === dec.id) {
+                            cancelInlineEdit();
+                          } else {
+                            openInlineEdit(dec);
+                          }
                         }}
                         title="Edit decision"
                         aria-label="Edit decision"
@@ -538,7 +740,7 @@ export function DecisionsTab({ doc, isAuthorMode, onUpdateDoc }: DecisionsTabPro
                       </button>
                       <button
                         type="button"
-                        onClick={() => setPendingDeleteDecision(dec)}
+                        onClick={() => setPendingDeleteDecision({ decision: dec, index: idx })}
                         title="Delete decision"
                         aria-label="Delete decision"
                         className="cc-touch-target p-2 sm:p-1.5 rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-code)] text-[var(--cc-text-muted)] hover:text-[var(--cc-danger)] hover:border-[var(--cc-danger-border)] transition-colors inline-flex items-center justify-center"
@@ -556,59 +758,141 @@ export function DecisionsTab({ doc, isAuthorMode, onUpdateDoc }: DecisionsTabPro
                 >
                   {isExpanded && (
                     <>
-                    {editingDecId === dec.id && isAuthorMode && (
-                      <div className="rounded-lg border border-[var(--cc-signal-border)] bg-[var(--cc-bg-code)] p-3 space-y-2 text-xs">
-                        <input
-                          type="text"
-                          aria-label="Decision title"
-                          value={dec.title}
-                          onChange={(e) => handlePatchDecision(dec.id, { title: e.target.value })}
-                          className="cc-input w-full px-2.5 py-1.5"
-                        />
-                        <textarea
-                          rows={2}
-                          aria-label="Decision context"
-                          value={dec.context}
-                          onChange={(e) =>
-                            handlePatchDecision(dec.id, { context: e.target.value })
-                          }
-                          placeholder="Context"
-                          className="cc-input w-full px-2.5 py-1.5"
-                        />
-                        <input
-                          type="text"
-                          aria-label="Chosen approach"
-                          value={dec.chosenApproach}
-                          onChange={(e) =>
-                            handlePatchDecision(dec.id, { chosenApproach: e.target.value })
-                          }
-                          className="cc-input w-full px-2.5 py-1.5"
-                        />
-                        <textarea
-                          rows={2}
-                          aria-label="Decision rationale"
-                          value={dec.rationale}
-                          onChange={(e) =>
-                            handlePatchDecision(dec.id, { rationale: e.target.value })
-                          }
-                          className="cc-input w-full px-2.5 py-1.5"
-                        />
-                      </div>
-                    )}
+                    {editingDecId === dec.id && isAuthorMode && (() => {
+                      const titleVal = editDraft?.title ?? dec.title;
+                      const contextVal = editDraft?.context ?? dec.context;
+                      const chosenVal = editDraft?.chosenApproach ?? dec.chosenApproach;
+                      const rationaleVal = editDraft?.rationale ?? dec.rationale;
+                      return (
+                        <form
+                          noValidate
+                          onSubmit={(e) => handleSaveInlineEdit(e, dec)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              cancelInlineEdit();
+                            }
+                          }}
+                          className="rounded-lg border border-[var(--cc-signal-border)] bg-[var(--cc-bg-code)] p-3 space-y-2.5 text-xs"
+                        >
+                          <div>
+                            <input
+                              ref={editTitleInputRef}
+                              type="text"
+                              aria-label="Decision title"
+                              aria-invalid={Boolean(editErrors.title)}
+                              value={titleVal}
+                              onChange={(e) => handleEditDraftChange(dec, 'title', e.target.value)}
+                              placeholder="Decision title"
+                              className="cc-input w-full px-2.5 py-1.5"
+                            />
+                            {editErrors.title && (
+                              <p role="alert" className="mt-1 text-[11px] text-[var(--cc-danger)]">
+                                {editErrors.title}
+                              </p>
+                            )}
+                          </div>
+                          <textarea
+                            rows={2}
+                            aria-label="Decision context"
+                            value={contextVal}
+                            onChange={(e) => handleEditDraftChange(dec, 'context', e.target.value)}
+                            placeholder="Context"
+                            className="cc-input w-full px-2.5 py-1.5"
+                          />
+                          <div>
+                            <input
+                              ref={editChosenInputRef}
+                              type="text"
+                              aria-label="Chosen approach"
+                              aria-invalid={Boolean(editErrors.chosenApproach)}
+                              value={chosenVal}
+                              onChange={(e) =>
+                                handleEditDraftChange(dec, 'chosenApproach', e.target.value)
+                              }
+                              placeholder="Chosen approach"
+                              className="cc-input w-full px-2.5 py-1.5"
+                            />
+                            {editErrors.chosenApproach && (
+                              <p role="alert" className="mt-1 text-[11px] text-[var(--cc-danger)]">
+                                {editErrors.chosenApproach}
+                              </p>
+                            )}
+                          </div>
+                          <textarea
+                            rows={2}
+                            aria-label="Decision rationale"
+                            value={rationaleVal}
+                            onChange={(e) =>
+                              handleEditDraftChange(dec, 'rationale', e.target.value)
+                            }
+                            placeholder="Rationale"
+                            className="cc-input w-full px-2.5 py-1.5"
+                          />
+                          <div className="flex items-center justify-end gap-2 pt-0.5">
+                            <button
+                              type="button"
+                              onClick={cancelInlineEdit}
+                              className="cc-btn-ghost px-2.5 py-1 text-xs"
+                            >
+                              Cancel
+                            </button>
+                            <button type="submit" className="cc-btn-primary px-3 py-1 text-xs">
+                              Save Changes
+                            </button>
+                          </div>
+                        </form>
+                      );
+                    })()}
 
                     {addingAltForDecId === dec.id && isAuthorMode && (
-                      <div className="rounded-lg border border-[var(--cc-accent-border)] bg-[var(--cc-bg-code)] p-3 space-y-2 text-xs">
+                      <form
+                        noValidate
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          handleAddAlternativeToDecision(dec.id);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape') {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setAddingAltForDecId(null);
+                            setExtraAltError(null);
+                          }
+                        }}
+                        className="rounded-lg border border-[var(--cc-accent-border)] bg-[var(--cc-bg-code)] p-3 space-y-2 text-xs"
+                      >
                         <div className="font-semibold text-[var(--cc-accent)]">
                           Add Rejected Alternative
                         </div>
-                        <input
-                          type="text"
-                          aria-label="Rejected alternative name"
-                          value={extraAltName}
-                          onChange={(e) => setExtraAltName(e.target.value)}
-                          placeholder="Alternative name"
-                          className="cc-input w-full px-2.5 py-1.5"
-                        />
+                        <div className="space-y-1">
+                          <input
+                            ref={extraAltNameRef}
+                            type="text"
+                            aria-label="Rejected alternative name"
+                            aria-required="true"
+                            aria-invalid={extraAltError ? 'true' : undefined}
+                            aria-describedby={extraAltError ? `extra-alt-err-${dec.id}` : undefined}
+                            value={extraAltName}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setExtraAltName(val);
+                              if (extraAltError && val.trim()) setExtraAltError(null);
+                            }}
+                            placeholder="Alternative name"
+                            className="cc-input w-full px-2.5 py-1.5"
+                          />
+                          {extraAltError && (
+                            <p
+                              id={`extra-alt-err-${dec.id}`}
+                              role="alert"
+                              className="text-[11px] text-[var(--cc-danger)]"
+                            >
+                              {extraAltError}
+                            </p>
+                          )}
+                        </div>
                         <input
                           type="text"
                           aria-label="Rejected alternative summary"
@@ -645,14 +929,13 @@ export function DecisionsTab({ doc, isAuthorMode, onUpdateDoc }: DecisionsTabPro
                             className="cc-input flex-1 min-w-[180px] px-2.5 py-1.5"
                           />
                           <button
-                            type="button"
-                            onClick={() => handleAddAlternativeToDecision(dec.id)}
+                            type="submit"
                             className="cc-btn-primary cc-touch-pill px-3.5 py-1.5 text-xs"
                           >
                             Add
                           </button>
                         </div>
-                      </div>
+                      </form>
                     )}
 
                     {/* Chosen Approach + Rationale */}
@@ -697,7 +980,14 @@ export function DecisionsTab({ doc, isAuthorMode, onUpdateDoc }: DecisionsTabPro
                                   {isAuthorMode && (
                                     <button
                                       type="button"
-                                      onClick={() => handleDeleteAlternative(dec.id, altIdx)}
+                                      onClick={() =>
+                                        setPendingDeleteAlternative({
+                                          decisionId: dec.id,
+                                          decisionTitle: dec.title,
+                                          alternative: alt,
+                                          altIndex: altIdx,
+                                        })
+                                      }
                                       aria-label={`Delete alternative ${alt.name}`}
                                       className="cc-touch-target p-1.5 rounded text-[var(--cc-text-muted)] hover:text-[var(--cc-danger)] transition-colors shrink-0 inline-flex items-center justify-center"
                                     >
@@ -761,11 +1051,11 @@ export function DecisionsTab({ doc, isAuthorMode, onUpdateDoc }: DecisionsTabPro
         title="Delete Design Decision"
         description={
           pendingDeleteDecision
-            ? `Permanently delete the design decision "${
-                pendingDeleteDecision.title.length > 120
-                  ? `${pendingDeleteDecision.title.slice(0, 117)}…`
-                  : pendingDeleteDecision.title
-              }"? This action cannot be undone.`
+            ? `Remove the design decision "${
+                pendingDeleteDecision.decision.title.length > 120
+                  ? `${pendingDeleteDecision.decision.title.slice(0, 117)}…`
+                  : pendingDeleteDecision.decision.title
+              }" from this briefing? You can restore it with Undo from the notification.`
             : ''
         }
         confirmLabel="Delete Decision"
@@ -773,17 +1063,90 @@ export function DecisionsTab({ doc, isAuthorMode, onUpdateDoc }: DecisionsTabPro
         tone="danger"
         onConfirm={() => {
           if (pendingDeleteDecision) {
-            handleDeleteDecision(pendingDeleteDecision.id);
-            if (editingDecId === pendingDeleteDecision.id) {
-              setEditingDecId(null);
+            const { decision, index } = pendingDeleteDecision;
+            handleDeleteDecision(decision.id);
+            if (editingDecId === decision.id) {
+              cancelInlineEdit();
             }
-            if (addingAltForDecId === pendingDeleteDecision.id) {
+            if (addingAltForDecId === decision.id) {
               setAddingAltForDecId(null);
             }
+            onShowToast?.(`Deleted decision "${decision.title}"`, 'info', {
+              action: {
+                label: 'Undo',
+                onClick: () => {
+                  if (onUndo) {
+                    onUndo();
+                    return;
+                  }
+                  onUpdateDoc((prev) => {
+                    const existing = prev.decisions ?? [];
+                    if (existing.some((d) => d.id === decision.id)) return prev;
+                    const next = [...existing];
+                    next.splice(Math.min(Math.max(0, index), next.length), 0, decision);
+                    return {
+                      ...prev,
+                      updatedAt: new Date().toISOString(),
+                      decisions: next,
+                    };
+                  });
+                },
+              },
+            });
           }
           setPendingDeleteDecision(null);
         }}
         onCancel={() => setPendingDeleteDecision(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingDeleteAlternative)}
+        title="Delete Rejected Alternative"
+        description={
+          pendingDeleteAlternative
+            ? `Delete the rejected alternative "${
+                pendingDeleteAlternative.alternative.name.length > 120
+                  ? `${pendingDeleteAlternative.alternative.name.slice(0, 117)}…`
+                  : pendingDeleteAlternative.alternative.name
+              }" from "${pendingDeleteAlternative.decisionTitle}"?`
+            : ''
+        }
+        confirmLabel="Delete Alternative"
+        cancelLabel="Cancel"
+        tone="danger"
+        onConfirm={() => {
+          if (pendingDeleteAlternative) {
+            const { decisionId, alternative, altIndex } = pendingDeleteAlternative;
+            handleDeleteAlternative(decisionId, altIndex);
+            onShowToast?.(`Deleted alternative "${alternative.name}"`, 'info', {
+              action: {
+                label: 'Undo',
+                onClick: () => {
+                  if (onUndo) {
+                    onUndo();
+                    return;
+                  }
+                  onUpdateDoc((prev) => ({
+                    ...prev,
+                    updatedAt: new Date().toISOString(),
+                    decisions: (prev.decisions ?? []).map((d) => {
+                      if (d.id !== decisionId) return d;
+                      const nextAlts = [...d.alternatives];
+                      nextAlts.splice(
+                        Math.min(Math.max(0, altIndex), nextAlts.length),
+                        0,
+                        alternative
+                      );
+                      return { ...d, alternatives: nextAlts };
+                    }),
+                  }));
+                },
+              },
+            });
+          }
+          setPendingDeleteAlternative(null);
+        }}
+        onCancel={() => setPendingDeleteAlternative(null)}
       />
     </>
   );

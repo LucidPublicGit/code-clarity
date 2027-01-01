@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type KeyboardEvent } from 'react';
+import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import {
   ArrowUpRight,
   CheckCircle2,
@@ -187,6 +187,8 @@ export function CrossFileImpactGraph({
   const [viewMode, setViewMode] = useState<ViewMode>('graph');
   const [hoveredFileId, setHoveredFileId] = useState<string | null>(null);
   const [focusedFileId, setFocusedFileId] = useState<string | null>(null);
+  const [rovingFileId, setRovingFileId] = useState<string | null>(null);
+  const nodeRefs = useRef<Map<string, SVGGElement>>(new Map());
 
   const layout = useMemo(() => {
     const sharedGraph = buildCrossFileImpactGraph(doc);
@@ -440,6 +442,10 @@ export function CrossFileImpactGraph({
     };
   }, [doc, compact]);
 
+  const nodeIds = useMemo(() => layout.nodes.map((n) => n.file.id), [layout.nodes]);
+  const activeRovingFileId =
+    rovingFileId && nodeIds.includes(rovingFileId) ? rovingFileId : (nodeIds[0] ?? null);
+
   const activeFileId = hoveredFileId ?? focusedFileId;
   const activeNode = activeFileId ? layout.nodeById.get(activeFileId) ?? null : null;
 
@@ -484,6 +490,29 @@ export function CrossFileImpactGraph({
       setHoveredFileId(null);
       setFocusedFileId(null);
       e.currentTarget.blur();
+    } else if (nodeIds.length > 0) {
+      const currentIdx = nodeIds.indexOf(fileId);
+      if (currentIdx === -1) return;
+
+      let nextIdx: number | null = null;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        nextIdx = (currentIdx + 1) % nodeIds.length;
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        nextIdx = (currentIdx - 1 + nodeIds.length) % nodeIds.length;
+      } else if (e.key === 'Home') {
+        nextIdx = 0;
+      } else if (e.key === 'End') {
+        nextIdx = nodeIds.length - 1;
+      }
+
+      if (nextIdx !== null) {
+        e.preventDefault();
+        e.stopPropagation();
+        const nextId = nodeIds[nextIdx];
+        setRovingFileId(nextId);
+        setFocusedFileId(nextId);
+        nodeRefs.current.get(nextId)?.focus();
+      }
     }
   };
 
@@ -699,7 +728,7 @@ export function CrossFileImpactGraph({
             <svg
               viewBox={`0 0 ${layout.svgWidth} ${layout.svgHeight}`}
               role="group"
-              aria-label={`Cross-file impact graph with ${layout.nodes.length} changed files across ${layout.columns.length} architectural layers and ${layout.edges.length} cross-file links. Use Tab to navigate file nodes and Enter or Space to open a file in the Diff Browser.`}
+              aria-label={`Cross-file impact graph with ${layout.nodes.length} changed files across ${layout.columns.length} architectural layers and ${layout.edges.length} cross-file links. Use Arrow keys to navigate file nodes and Enter or Space to open a file in the Diff Browser.`}
               className="w-full min-w-[540px] h-auto block"
             >
               <title>
@@ -833,8 +862,12 @@ export function CrossFileImpactGraph({
                 return (
                   <g
                     key={node.file.id}
+                    ref={(el) => {
+                      if (el) nodeRefs.current.set(node.file.id, el);
+                      else nodeRefs.current.delete(node.file.id);
+                    }}
                     role="button"
-                    tabIndex={0}
+                    tabIndex={activeRovingFileId === node.file.id ? 0 : -1}
                     aria-label={ariaLabel}
                     data-file-node={node.file.id}
                     data-layer={node.layer}
@@ -842,13 +875,19 @@ export function CrossFileImpactGraph({
                     className="cursor-pointer outline-none"
                     opacity={isDimmed ? 0.28 : 1}
                     style={{ transition: 'opacity 150ms ease' }}
-                    onClick={() => onJumpToFile(node.file.id)}
+                    onClick={() => {
+                      setRovingFileId(node.file.id);
+                      onJumpToFile(node.file.id);
+                    }}
                     onKeyDown={(e) => handleNodeKeyDown(e, node.file.id)}
                     onMouseEnter={() => setHoveredFileId(node.file.id)}
                     onMouseLeave={() =>
                       setHoveredFileId((cur) => (cur === node.file.id ? null : cur))
                     }
-                    onFocus={() => setFocusedFileId(node.file.id)}
+                    onFocus={() => {
+                      setRovingFileId(node.file.id);
+                      setFocusedFileId(node.file.id);
+                    }}
                     onBlur={() =>
                       setFocusedFileId((cur) => (cur === node.file.id ? null : cur))
                     }

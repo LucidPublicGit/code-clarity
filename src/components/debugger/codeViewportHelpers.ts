@@ -962,6 +962,7 @@ export function computeFoldedSplitRows(
     contextRadius?: number;
     currentStep?: TraceStep | null;
     activeFileId?: string | null;
+    file?: CodeFile | null;
     focusedLine?: FocusedLineState | null;
     risksByLine?: Map<number, AssumptionItem[]>;
     qasByLine?: Map<number, QAItem[]>;
@@ -1103,6 +1104,36 @@ export function computeFoldedSplitRows(
     if (endLine === 0) endLine = startLine;
     if (firstChangedLine === 0) firstChangedLine = startLine;
 
+    let symbolContext = options?.file
+      ? inferEnclosingSymbol(options.file, firstChangedLine)
+      : undefined;
+    if (!symbolContext) {
+      let anchorRowIdx = origStart;
+      for (let k = start; k < end; k++) {
+        const r = rows[k];
+        if (
+          (r.right && r.right.change !== 'context') ||
+          (r.left && r.left.change !== 'context')
+        ) {
+          anchorRowIdx = keptOrigIndices[k];
+          break;
+        }
+      }
+      const minRowIdx = Math.max(0, anchorRowIdx - 40);
+      for (let rIdx = anchorRowIdx; rIdx >= minRowIdx; rIdx--) {
+        const row = allSplitRows[rIdx];
+        const text = row.right?.text ?? row.left?.text ?? '';
+        const matched = matchDeclarationSymbol(text);
+        if (matched) {
+          symbolContext = matched;
+          break;
+        }
+      }
+    }
+
+    const baseRange = `@@ -${oldStart},${oldCount} +${newStart},${newCount} @@`;
+    const headerText = symbolContext ? `${baseRange} ${symbolContext}` : baseRange;
+
     headers.set(start, {
       hunkIndex: s,
       startLine,
@@ -1112,12 +1143,13 @@ export function computeFoldedSplitRows(
       oldCount,
       newStart,
       newCount,
+      symbolContext,
       additions,
       deletions,
       riskCount,
       todoRiskCount,
       noteCount,
-      headerText: `@@ -${oldStart},${oldCount} +${newStart},${newCount} @@`,
+      headerText,
       hiddenLines,
     });
   }
@@ -1217,7 +1249,13 @@ export function findJumpHunkTarget(params: {
     if (focusedLine.rowIndex !== undefined && focusedLine.mode === diffMode) {
       curRowIdx = focusedLine.rowIndex;
     } else if (diffMode === 'split') {
-      curRowIdx = splitRows.findIndex((row) => row.right?.lineNumber === focusedLine.line);
+      curRowIdx = splitRows.findIndex(
+        (row) =>
+          row.right?.lineNumber === focusedLine.line ||
+          (row.right === null &&
+            row.left?.change === 'removed' &&
+            (row.left.oldLineNumber ?? row.left.lineNumber) === focusedLine.line)
+      );
     } else {
       curRowIdx = visibleLines.findIndex(
         (l) => l.change !== 'removed' && l.lineNumber === focusedLine.line
@@ -1407,11 +1445,13 @@ export function computeInteractiveRowIndices(
   const list: number[] = [];
   if (diffMode === 'split') {
     for (let i = 0; i < splitRows.length; i++) {
-      if (splitRows[i].right !== null) list.push(i);
+      if (splitRows[i].right !== null || splitRows[i].left?.change === 'removed') {
+        list.push(i);
+      }
     }
   } else {
     for (let i = 0; i < visibleLines.length; i++) {
-      if (visibleLines[i].change !== 'removed') list.push(i);
+      list.push(i);
     }
   }
   return list;
@@ -1447,8 +1487,11 @@ export function computeActiveTabbableRowIdx(params: {
   if (rovingRowIdx !== null && inWindow(rovingRowIdx)) {
     const isValid =
       diffMode === 'split'
-        ? Boolean(splitRows[rovingRowIdx]?.right)
-        : visibleLines[rovingRowIdx]?.change !== 'removed';
+        ? Boolean(
+            splitRows[rovingRowIdx]?.right ||
+              splitRows[rovingRowIdx]?.left?.change === 'removed'
+          )
+        : Boolean(visibleLines[rovingRowIdx]);
     if (isValid) return rovingRowIdx;
   }
 

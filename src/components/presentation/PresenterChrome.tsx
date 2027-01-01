@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   Brain,
   ChevronLeft,
@@ -22,6 +22,139 @@ import type { ThemeMode } from '@/lib/theme';
 import { ClarityTooltip } from '@/components/ui/ClarityTooltip';
 import { SLIDE_KIND_META } from './presentationTypes';
 import { estimateDeckMinutes, formatWalkthroughDuration } from './presentationUtils';
+
+type PopoverOpenListener = (openedInstanceId: string) => void;
+const presenterPopoverListeners = new Set<PopoverOpenListener>();
+
+function notifyPresenterPopoverOpened(openedInstanceId: string) {
+  for (const listener of presenterPopoverListeners) {
+    listener(openedInstanceId);
+  }
+}
+
+interface PresenterPopoverProps {
+  id: string;
+  regionLabel: string;
+  title: string;
+  closeLabel: string;
+  wrapperClassName?: string;
+  panelClassName: string;
+  headerClassName?: string;
+  renderTrigger: (args: {
+    triggerRef: RefObject<HTMLButtonElement | null>;
+    open: boolean;
+    toggle: () => void;
+    triggerProps: {
+      'aria-expanded': boolean;
+      'aria-controls': string;
+      'aria-haspopup': 'true';
+    };
+  }) => ReactNode;
+  children: (args: { close: (restoreFocus?: boolean) => void }) => ReactNode;
+}
+
+function PresenterPopover({
+  id,
+  regionLabel,
+  title,
+  closeLabel,
+  wrapperClassName,
+  panelClassName,
+  headerClassName = 'pb-2',
+  renderTrigger,
+  children,
+}: PresenterPopoverProps) {
+  const instanceId = useId();
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+
+  const close = (restoreFocus = false) => {
+    setOpen(false);
+    if (restoreFocus) {
+      triggerRef.current?.focus();
+    }
+  };
+
+  const toggle = () => {
+    setOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        notifyPresenterPopoverOpened(instanceId);
+      }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (!open) return;
+
+    const handleOtherOpened: PopoverOpenListener = (openedId) => {
+      if (openedId !== instanceId) {
+        setOpen(false);
+      }
+    };
+    const handleOutsidePointer = (e: Event) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) {
+        e.preventDefault();
+        e.stopPropagation();
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+
+    presenterPopoverListeners.add(handleOtherOpened);
+    window.addEventListener('pointerdown', handleOutsidePointer);
+    window.addEventListener('mousedown', handleOutsidePointer);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      presenterPopoverListeners.delete(handleOtherOpened);
+      window.removeEventListener('pointerdown', handleOutsidePointer);
+      window.removeEventListener('mousedown', handleOutsidePointer);
+      window.removeEventListener('keydown', handleKeyDown, true);
+    };
+  }, [instanceId, open]);
+
+  return (
+    <div ref={containerRef} className={wrapperClassName ? `relative ${wrapperClassName}` : 'relative'}>
+      {renderTrigger({
+        triggerRef,
+        open,
+        toggle,
+        triggerProps: {
+          'aria-expanded': open,
+          'aria-controls': id,
+          'aria-haspopup': 'true',
+        },
+      })}
+      {open && (
+        <div id={id} role="region" aria-label={regionLabel} className={panelClassName}>
+          <div
+            className={`flex items-center justify-between gap-2 border-b border-[var(--cc-border-subtle)] ${headerClassName}`}
+          >
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--cc-text-primary)]">
+              {title}
+            </span>
+            <button
+              type="button"
+              onClick={() => close(true)}
+              aria-label={closeLabel}
+              className="cc-btn-ghost min-w-6 min-h-6 p-1 rounded text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)] inline-flex items-center justify-center"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          {children({ close })}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export interface PresenterHeaderProps {
   currentSlide: PresentationSlide;
@@ -72,10 +205,6 @@ export function PresenterHeader({
   onToggleStageTheme,
   onClose,
 }: PresenterHeaderProps) {
-  const [stageToolsOpen, setStageToolsOpen] = useState(false);
-  const stageToolsRef = useRef<HTMLDivElement | null>(null);
-  const stageToolsTriggerRef = useRef<HTMLButtonElement | null>(null);
-
   const totalSlides = activeSlides.length;
   const showDotStrip = totalSlides <= 8;
   const progressPct =
@@ -84,28 +213,6 @@ export function PresenterHeader({
   const resolvedTargetMinutes = targetMinutes ?? estimateDeckMinutes(totalSlides);
   const formattedTime = formatWalkthroughDuration(elapsedSeconds);
   const isOverPacing = elapsedSeconds > resolvedTargetMinutes * 60;
-
-  useEffect(() => {
-    if (!stageToolsOpen) return;
-    const handlePointerDown = (e: PointerEvent) => {
-      if (stageToolsRef.current && !stageToolsRef.current.contains(e.target as Node)) {
-        setStageToolsOpen(false);
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented) {
-        e.preventDefault();
-        setStageToolsOpen(false);
-        stageToolsTriggerRef.current?.focus();
-      }
-    };
-    window.addEventListener('pointerdown', handlePointerDown);
-    window.addEventListener('keydown', handleKeyDown, true);
-    return () => {
-      window.removeEventListener('pointerdown', handlePointerDown);
-      window.removeEventListener('keydown', handleKeyDown, true);
-    };
-  }, [stageToolsOpen]);
 
   return (
     <header className="relative z-30 shrink-0 cc-safe-pt-header border-b border-[var(--cc-border-subtle)] bg-[var(--cc-bg-shell)]/95 backdrop-blur-md">
@@ -275,50 +382,33 @@ export function PresenterHeader({
           </ClarityTooltip>
 
           {/* 3. Stage Tools Popover */}
-          <div ref={stageToolsRef} className="relative">
-            <ClarityTooltip label="Stage Tools — timer, theme, notes, and code stage modes">
-              <button
-                ref={stageToolsTriggerRef}
-                type="button"
-                onClick={() => setStageToolsOpen((v) => !v)}
-                aria-expanded={stageToolsOpen}
-                aria-controls="presenter-stage-tools-popover"
-                aria-haspopup="true"
-                className={`cc-touch-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium transition-colors ${
-                  stageToolsOpen
-                    ? 'border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] text-[var(--cc-accent)]'
-                    : 'border-[var(--cc-border-default)] bg-[var(--cc-bg-elevated)] text-[var(--cc-text-secondary)] hover:bg-[var(--cc-bg-hover)] hover:text-[var(--cc-text-primary)]'
-                }`}
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span className="sr-only sm:not-sr-only">Stage Tools</span>
-              </button>
-            </ClarityTooltip>
-
-            {stageToolsOpen && (
-              <div
-                id="presenter-stage-tools-popover"
-                role="region"
-                aria-label="Stage Tools"
-                className="cc-animate-modal absolute top-full right-0 mt-2 z-50 w-[min(20rem,calc(100vw-1.5rem))] sm:w-80 rounded-xl border border-[var(--cc-border-default)] bg-[var(--cc-bg-elevated)] shadow-2xl p-3 space-y-3"
-              >
-                <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--cc-border-subtle)]">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--cc-text-primary)]">
-                    Stage Tools
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setStageToolsOpen(false);
-                      stageToolsTriggerRef.current?.focus();
-                    }}
-                    aria-label="Close Stage Tools"
-                    className="cc-btn-ghost min-w-6 min-h-6 p-1 rounded text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)] inline-flex items-center justify-center"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
+          <PresenterPopover
+            id="presenter-stage-tools-popover"
+            regionLabel="Stage Tools"
+            title="Stage Tools"
+            closeLabel="Close Stage Tools"
+            panelClassName="cc-animate-modal absolute top-full right-0 mt-2 z-50 w-[min(20rem,calc(100vw-1.5rem))] sm:w-80 rounded-xl border border-[var(--cc-border-default)] bg-[var(--cc-bg-elevated)] shadow-2xl p-3 space-y-3"
+            renderTrigger={({ triggerRef, open, toggle, triggerProps }) => (
+              <ClarityTooltip label="Stage Tools — timer, theme, notes, and code stage modes">
+                <button
+                  ref={triggerRef}
+                  type="button"
+                  onClick={toggle}
+                  {...triggerProps}
+                  className={`cc-touch-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium transition-colors ${
+                    open
+                      ? 'border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] text-[var(--cc-accent)]'
+                      : 'border-[var(--cc-border-default)] bg-[var(--cc-bg-elevated)] text-[var(--cc-text-secondary)] hover:bg-[var(--cc-bg-hover)] hover:text-[var(--cc-text-primary)]'
+                  }`}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span className="sr-only sm:not-sr-only">Stage Tools</span>
+                </button>
+              </ClarityTooltip>
+            )}
+          >
+            {() => (
+              <>
                 {/* Walkthrough Timer */}
                 {onToggleTimer && (
                   <div className="space-y-2 pb-2.5 border-b border-[var(--cc-border-subtle)]">
@@ -543,9 +633,9 @@ export function PresenterHeader({
                     </>
                   )}
                 </div>
-              </div>
+              </>
             )}
-          </div>
+          </PresenterPopover>
 
           <span
             aria-hidden="true"
@@ -660,32 +750,7 @@ export function PresenterFooter({
   onPrev,
   onNext,
 }: PresenterFooterProps) {
-  const [showShortcuts, setShowShortcuts] = useState(false);
-  const shortcutsRef = useRef<HTMLDivElement | null>(null);
-  const shortcutsTriggerRef = useRef<HTMLButtonElement | null>(null);
   const resolvedTargetMinutes = targetMinutes ?? estimateDeckMinutes(totalSlides);
-
-  useEffect(() => {
-    if (!showShortcuts) return;
-    const handlePointerDown = (e: PointerEvent) => {
-      if (shortcutsRef.current && !shortcutsRef.current.contains(e.target as Node)) {
-        setShowShortcuts(false);
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented) {
-        e.preventDefault();
-        setShowShortcuts(false);
-        shortcutsTriggerRef.current?.focus();
-      }
-    };
-    window.addEventListener('pointerdown', handlePointerDown);
-    window.addEventListener('keydown', handleKeyDown, true);
-    return () => {
-      window.removeEventListener('pointerdown', handlePointerDown);
-      window.removeEventListener('keydown', handleKeyDown, true);
-    };
-  }, [showShortcuts]);
 
   return (
     <footer className="shrink-0 px-3 sm:px-4 pt-2 cc-safe-pb-2 border-t border-[var(--cc-border-subtle)] bg-[var(--cc-bg-shell)] flex items-center justify-between gap-2 sm:gap-3">
@@ -717,64 +782,49 @@ export function PresenterFooter({
       </div>
 
       <div className="flex items-center gap-2 text-[11px] font-mono text-[var(--cc-text-muted)] shrink-0">
-        <div ref={shortcutsRef} className="relative cc-desktop-kbd hidden md:block">
-          <button
-            ref={shortcutsTriggerRef}
-            type="button"
-            onClick={() => setShowShortcuts((v) => !v)}
-            aria-expanded={showShortcuts}
-            aria-controls="presenter-shortcuts-popover"
-            className={`cc-touch-pill inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-sans font-medium transition-colors ${
-              showShortcuts
-                ? 'border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] text-[var(--cc-accent)]'
-                : 'border-[var(--cc-border-default)] bg-[var(--cc-bg-elevated)] text-[var(--cc-text-secondary)] hover:bg-[var(--cc-bg-hover)] hover:text-[var(--cc-text-primary)]'
-            }`}
-          >
-            <HelpCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Shortcuts</span>
-          </button>
-
-          {showShortcuts && (
-            <div
-              id="presenter-shortcuts-popover"
-              role="region"
-              aria-label="Presentation keyboard shortcuts"
-              className="cc-animate-fade absolute bottom-full right-0 mb-2 z-40 w-72 rounded-xl border border-[var(--cc-border-default)] bg-[var(--cc-bg-elevated)] shadow-2xl p-3 font-sans"
+        <PresenterPopover
+          id="presenter-shortcuts-popover"
+          regionLabel="Presentation keyboard shortcuts"
+          title="Keyboard Shortcuts"
+          closeLabel="Close keyboard shortcuts"
+          wrapperClassName="cc-desktop-kbd hidden md:block"
+          panelClassName="cc-animate-fade absolute bottom-full right-0 mb-2 z-40 w-72 rounded-xl border border-[var(--cc-border-default)] bg-[var(--cc-bg-elevated)] shadow-2xl p-3 font-sans"
+          headerClassName="pb-2 mb-2"
+          renderTrigger={({ triggerRef, open, toggle, triggerProps }) => (
+            <button
+              ref={triggerRef}
+              type="button"
+              onClick={toggle}
+              {...triggerProps}
+              className={`cc-touch-pill inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-sans font-medium transition-colors ${
+                open
+                  ? 'border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] text-[var(--cc-accent)]'
+                  : 'border-[var(--cc-border-default)] bg-[var(--cc-bg-elevated)] text-[var(--cc-text-secondary)] hover:bg-[var(--cc-bg-hover)] hover:text-[var(--cc-text-primary)]'
+              }`}
             >
-              <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-[var(--cc-border-subtle)]">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--cc-text-primary)]">
-                  Keyboard Shortcuts
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowShortcuts(false);
-                    shortcutsTriggerRef.current?.focus();
-                  }}
-                  aria-label="Close keyboard shortcuts"
-                  className="cc-btn-ghost min-w-6 min-h-6 p-1 rounded text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)] inline-flex items-center justify-center"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
-              <dl className="space-y-1.5 text-xs">
-                {PRESENTER_SHORTCUTS.map((item) => (
-                  <div
-                    key={item.keys}
-                    className={`flex items-center justify-between gap-3 ${
-                      item.codeOnly && !isCodeSlide ? 'opacity-50' : ''
-                    }`}
-                  >
-                    <dt className="text-[var(--cc-text-secondary)]">{item.label}</dt>
-                    <dd className="font-mono text-[11px] px-1.5 py-0.5 rounded border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-code)] text-[var(--cc-text-primary)] shrink-0">
-                      {item.keys}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
+              <HelpCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Shortcuts</span>
+            </button>
           )}
-        </div>
+        >
+          {() => (
+            <dl className="space-y-1.5 text-xs">
+              {PRESENTER_SHORTCUTS.map((item) => (
+                <div
+                  key={item.keys}
+                  className={`flex items-center justify-between gap-3 ${
+                    item.codeOnly && !isCodeSlide ? 'opacity-50' : ''
+                  }`}
+                >
+                  <dt className="text-[var(--cc-text-secondary)]">{item.label}</dt>
+                  <dd className="font-mono text-[11px] px-1.5 py-0.5 rounded border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-code)] text-[var(--cc-text-primary)] shrink-0">
+                    {item.keys}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </PresenterPopover>
 
         <span className="hidden sm:inline tabular-nums text-[var(--cc-text-secondary)]">
           ~{resolvedTargetMinutes} min deck

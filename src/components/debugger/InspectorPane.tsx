@@ -93,6 +93,7 @@ export interface InspectorPaneProps {
   onAskAboutCode: (prompt: string, contextLabel: string) => void;
   onJumpToBranch: (branch: TraceBranch) => void;
   onOpenAuditRisks?: () => void;
+  onUpdateRiskStatus?: (riskId: string, status: AssumptionItem['status']) => void;
   onFocusLineAndPeekRisk: (risk: AssumptionItem) => void;
   onFocusLineAndPeekQa: (qa: QAItem) => void;
   onPeekConcept: (conceptId: string) => void;
@@ -131,6 +132,7 @@ export function InspectorPane({
   onAskAboutCode,
   onJumpToBranch,
   onOpenAuditRisks,
+  onUpdateRiskStatus,
   onFocusLineAndPeekRisk,
   onFocusLineAndPeekQa,
   onPeekConcept,
@@ -141,6 +143,10 @@ export function InspectorPane({
   const hasOpenCriticalRisk = useMemo(
     () => fileAssumptions.some(isOpenCriticalRisk),
     [fileAssumptions]
+  );
+  const hasUnansweredQa = useMemo(
+    () => fileQas.some((q) => q.status === 'unanswered'),
+    [fileQas]
   );
 
   const recallEntryId =
@@ -186,26 +192,41 @@ export function InspectorPane({
     branches: !isSkimMode && !hasActiveUnrevealedCheck,
     watch: !isMasked,
     risks: fileAssumptions.some(isOpenCriticalRisk),
-    qa: false,
+    qa: !isSkimMode && fileQas.some((q) => q.status === 'unanswered'),
     concepts: false,
   }));
   const prevActiveFileIdRef = useRef<string | undefined>(activeFile?.id);
   const prevHasOpenCriticalRef = useRef<boolean>(hasOpenCriticalRisk);
+  const prevHasUnansweredQaRef = useRef<boolean>(hasUnansweredQa);
   useEffect(() => {
-    if (prevActiveFileIdRef.current !== activeFile?.id) {
-      prevActiveFileIdRef.current = activeFile?.id;
-      prevHasOpenCriticalRef.current = hasOpenCriticalRisk;
+    const fileChanged = prevActiveFileIdRef.current !== activeFile?.id;
+    const prevCritical = prevHasOpenCriticalRef.current;
+    const prevUnanswered = prevHasUnansweredQaRef.current;
+
+    prevActiveFileIdRef.current = activeFile?.id;
+    prevHasOpenCriticalRef.current = hasOpenCriticalRisk;
+    prevHasUnansweredQaRef.current = hasUnansweredQa;
+
+    if (fileChanged) {
       setOpenSections((prev) => ({
         ...prev,
         risks: hasOpenCriticalRisk,
+        qa: !isSkimMode && hasUnansweredQa,
       }));
-    } else if (!prevHasOpenCriticalRef.current && hasOpenCriticalRisk) {
-      prevHasOpenCriticalRef.current = true;
-      setOpenSections((prev) => (prev.risks ? prev : { ...prev, risks: true }));
-    } else {
-      prevHasOpenCriticalRef.current = hasOpenCriticalRisk;
+      return;
     }
-  }, [activeFile?.id, hasOpenCriticalRisk]);
+
+    const shouldExpandRisks = !prevCritical && hasOpenCriticalRisk;
+    const shouldExpandQa = !isSkimMode && !prevUnanswered && hasUnansweredQa;
+    if (shouldExpandRisks || shouldExpandQa) {
+      setOpenSections((prev) => {
+        const nextRisks = shouldExpandRisks ? true : prev.risks;
+        const nextQa = shouldExpandQa ? true : prev.qa;
+        if (nextRisks === prev.risks && nextQa === prev.qa) return prev;
+        return { ...prev, risks: nextRisks, qa: nextQa };
+      });
+    }
+  }, [activeFile?.id, hasOpenCriticalRisk, hasUnansweredQa, isSkimMode]);
 
   const prevStepKeyRef = useRef<string>(stepKey);
   const prevReadingDepthRef = useRef(readingDepth);
@@ -229,13 +250,18 @@ export function InspectorPane({
     setOpenSections((prev) => {
       let nextBranches = prev.branches;
       let nextWatch = prev.watch;
+      let nextQa = prev.qa;
 
       if (stepChanged) {
         nextBranches = !isSkimMode && !stepStartsWithUnrevealedCheck;
         nextWatch = !isMasked;
+        if (!isSkimMode && hasUnansweredQa) {
+          nextQa = true;
+        }
       } else {
         if (depthChanged) {
           nextBranches = !isSkimMode && !hasActiveUnrevealedCheck;
+          nextQa = !isSkimMode && hasUnansweredQa;
         }
         if (maskedChanged) {
           nextWatch = !isMasked;
@@ -248,13 +274,14 @@ export function InspectorPane({
         }
       }
 
-      if (nextBranches === prev.branches && nextWatch === prev.watch) {
+      if (nextBranches === prev.branches && nextWatch === prev.watch && nextQa === prev.qa) {
         return prev;
       }
       return {
         ...prev,
         branches: nextBranches,
         watch: nextWatch,
+        qa: nextQa,
       };
     });
   }, [
@@ -264,6 +291,7 @@ export function InspectorPane({
     isMasked,
     hasActiveUnrevealedCheck,
     stepStartsWithUnrevealedCheck,
+    hasUnansweredQa,
   ]);
 
   const syncExternalSavedRecall = useCallback(() => {
@@ -1203,60 +1231,104 @@ export function InspectorPane({
                         : 'text-[var(--cc-positive)]';
 
                   return (
-                    <button
-                      key={risk.id}
-                      type="button"
-                      data-risk-card="true"
-                      data-risk-status={risk.status}
-                      onClick={() => onFocusLineAndPeekRisk(risk)}
-                      className={`w-full text-left rounded-lg border border-[var(--cc-border-subtle)] border-l-2 p-2.5 space-y-1 transition-colors ${cardToneClass}`}
-                    >
-                      <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
-                        <span className="inline-flex items-center gap-1.5 min-w-0 flex-wrap">
-                          <span
-                            className={`inline-flex items-center gap-1 uppercase font-semibold ${statusTextClass}`}
+                    <div key={risk.id} className="space-y-1">
+                      <button
+                        type="button"
+                        data-risk-card="true"
+                        data-risk-status={risk.status}
+                        onClick={() => onFocusLineAndPeekRisk(risk)}
+                        className={`w-full text-left rounded-lg border border-[var(--cc-border-subtle)] border-l-2 p-2.5 space-y-1 transition-colors ${cardToneClass}`}
+                      >
+                        <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
+                          <span className="inline-flex items-center gap-1.5 min-w-0 flex-wrap">
+                            <span
+                              className={`inline-flex items-center gap-1 uppercase font-semibold ${statusTextClass}`}
+                            >
+                              <StatusIcon className="w-3 h-3 shrink-0" aria-hidden="true" />
+                              <span>
+                                {risk.severity} · {meta.shortLabel}
+                              </span>
+                            </span>
+                          </span>
+                          {risk.anchor && (
+                            <span className="text-[var(--cc-text-muted)] shrink-0">
+                              {risk.anchor.label}
+                            </span>
+                          )}
+                        </div>
+                        {risk.anchor?.needsRecheck && (
+                          <div
+                            data-recheck-notice="true"
+                            className="rounded-md border border-[var(--cc-signal-border)]/70 bg-[var(--cc-signal-soft)] px-2 py-1 text-[11px] text-[var(--cc-text-secondary)] leading-snug flex items-start gap-1.5"
                           >
-                            <StatusIcon className="w-3 h-3 shrink-0" aria-hidden="true" />
-                            <span>
-                              {risk.severity} · {meta.shortLabel}
+                            <AlertTriangle
+                              className="w-3 h-3 text-[var(--cc-signal)] shrink-0 mt-0.5"
+                              aria-hidden="true"
+                            />
+                            <span className="min-w-0">
+                              <span className="font-semibold text-[var(--cc-signal)]">
+                                Outdated · Needs re-check:{' '}
+                              </span>
+                              {risk.anchor.recheckReason?.trim() || DEFAULT_RECHECK_REASON}
                             </span>
-                          </span>
-                        </span>
-                        {risk.anchor && (
-                          <span className="text-[var(--cc-text-muted)] shrink-0">
-                            {risk.anchor.label}
-                          </span>
+                          </div>
                         )}
-                      </div>
-                      {risk.anchor?.needsRecheck && (
-                        <div
-                          data-recheck-notice="true"
-                          className="rounded-md border border-[var(--cc-signal-border)]/70 bg-[var(--cc-signal-soft)] px-2 py-1 text-[11px] text-[var(--cc-text-secondary)] leading-snug flex items-start gap-1.5"
-                        >
-                          <AlertTriangle
-                            className="w-3 h-3 text-[var(--cc-signal)] shrink-0 mt-0.5"
-                            aria-hidden="true"
-                          />
-                          <span className="min-w-0">
-                            <span className="font-semibold text-[var(--cc-signal)]">
-                              Outdated · Needs re-check:{' '}
+                        <div className="text-xs text-[var(--cc-text-primary)] leading-snug">
+                          {renderInlineMarkdown(risk.statement, { glossary: false })}
+                        </div>
+                        {meta.isPending && risk.guardOrMitigation && (
+                          <div className="text-[11px] text-[var(--cc-text-secondary)] leading-snug line-clamp-1">
+                            <span className={`font-semibold ${statusTextClass}`}>
+                              {meta.mitigationHeading}:{' '}
                             </span>
-                            {risk.anchor.recheckReason?.trim() || DEFAULT_RECHECK_REASON}
-                          </span>
+                            {renderInlineMarkdown(risk.guardOrMitigation, { glossary: false })}
+                          </div>
+                        )}
+                      </button>
+                      {onUpdateRiskStatus && (
+                        <div className="flex items-center justify-end gap-2 px-1">
+                          {risk.status !== 'flagged' && (
+                            <button
+                              type="button"
+                              onClick={() => onUpdateRiskStatus(risk.id, 'flagged')}
+                              className="inline-flex items-center gap-1 text-[10.5px] font-medium text-[var(--cc-danger)] hover:underline"
+                            >
+                              <Flag className="w-3 h-3 shrink-0" aria-hidden="true" />
+                              <span>Flag TODO</span>
+                            </button>
+                          )}
+                          {risk.status === 'flagged' && (
+                            <button
+                              type="button"
+                              onClick={() => onUpdateRiskStatus(risk.id, 'unverified')}
+                              className="inline-flex items-center gap-1 text-[10.5px] font-medium text-[var(--cc-signal)] hover:underline"
+                            >
+                              <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
+                              <span>Needs Check</span>
+                            </button>
+                          )}
+                          {meta.isPending ? (
+                            <button
+                              type="button"
+                              onClick={() => onUpdateRiskStatus(risk.id, 'verified')}
+                              className="inline-flex items-center gap-1 text-[10.5px] font-medium text-[var(--cc-positive)] hover:underline"
+                            >
+                              <CheckCircle2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+                              <span>Mark Handled</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => onUpdateRiskStatus(risk.id, 'unverified')}
+                              className="inline-flex items-center gap-1 text-[10.5px] font-medium text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)] hover:underline"
+                            >
+                              <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
+                              <span>Re-open Check</span>
+                            </button>
+                          )}
                         </div>
                       )}
-                      <div className="text-xs text-[var(--cc-text-primary)] leading-snug">
-                        {renderInlineMarkdown(risk.statement, { glossary: false })}
-                      </div>
-                      {meta.isPending && risk.guardOrMitigation && (
-                        <div className="text-[11px] text-[var(--cc-text-secondary)] leading-snug line-clamp-1">
-                          <span className={`font-semibold ${statusTextClass}`}>
-                            {meta.mitigationHeading}:{' '}
-                          </span>
-                          {renderInlineMarkdown(risk.guardOrMitigation, { glossary: false })}
-                        </div>
-                      )}
-                    </button>
+                    </div>
                   );
                 })}
               </div>

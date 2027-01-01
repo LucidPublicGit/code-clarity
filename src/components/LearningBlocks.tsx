@@ -46,6 +46,8 @@ export interface LearningBlockListProps {
   viewMode?: LearningBlockViewMode;
   collapsible?: boolean;
   expandRequest?: { index: number; nonce: number } | null;
+  onEndOfConceptAction?: () => void;
+  endOfConceptLabel?: string;
 }
 
 function formatStepNumber(index: number): string {
@@ -88,6 +90,8 @@ export function LearningBlockList({
   viewMode = 'all',
   collapsible = false,
   expandRequest = null,
+  onEndOfConceptAction,
+  endOfConceptLabel,
 }: LearningBlockListProps) {
   const safeIndexOffset = Number.isFinite(indexOffset) ? Math.max(0, Math.floor(indexOffset)) : 0;
   const [collapseOverrides, setCollapseOverrides] = useState<Record<string, boolean>>({});
@@ -512,22 +516,38 @@ export function LearningBlockList({
             <span className="text-[11px] font-mono text-[var(--cc-text-muted)] tabular-nums">
               Step {safeBeat + 1} of {blocks.length}
             </span>
-            <button
-              type="button"
-              disabled={!nextBlock}
-              title={nextBlock ? `Next: ${nextBlock.title}` : 'Last step reached'}
-              onClick={() => setActiveBeat((prev) => Math.min(blocks.length - 1, prev + 1))}
-              className="cc-btn-secondary cc-touch-pill inline-flex items-center gap-1.5 px-3 py-1.5 text-xs disabled:opacity-40 disabled:cursor-not-allowed max-w-[18rem]"
-            >
-              <span className="truncate">
-                {nextBlock ? (
-                  <>Next: {renderInlineMarkdown(nextBlock.title, { glossary: false })}</>
-                ) : (
-                  'End of Concept'
-                )}
-              </span>
-              {nextBlock && <ChevronRight className="w-3.5 h-3.5 shrink-0" />}
-            </button>
+            {nextBlock ? (
+              <button
+                type="button"
+                title={`Next: ${nextBlock.title}`}
+                onClick={() => setActiveBeat((prev) => Math.min(blocks.length - 1, prev + 1))}
+                className="cc-btn-secondary cc-touch-pill inline-flex items-center gap-1.5 px-3 py-1.5 text-xs max-w-[18rem]"
+              >
+                <span className="truncate">
+                  Next: {renderInlineMarkdown(nextBlock.title, { glossary: false })}
+                </span>
+                <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+              </button>
+            ) : onEndOfConceptAction ? (
+              <button
+                type="button"
+                title={endOfConceptLabel || 'Continue'}
+                onClick={onEndOfConceptAction}
+                className="cc-btn-primary cc-touch-pill inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium max-w-[22rem]"
+              >
+                <span className="truncate">{endOfConceptLabel || 'Continue'}</span>
+                <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled
+                title="Last step reached"
+                className="cc-btn-secondary cc-touch-pill inline-flex items-center gap-1.5 px-3 py-1.5 text-xs disabled:opacity-40 disabled:cursor-not-allowed max-w-[18rem]"
+              >
+                <span className="truncate">End of Concept</span>
+              </button>
+            )}
           </div>
         )}
       </div>

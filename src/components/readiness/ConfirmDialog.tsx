@@ -57,6 +57,10 @@ export interface ConfirmDialogProps {
   confirmLabel?: string;
   cancelLabel?: string;
   tone?: ConfirmDialogTone;
+  secondaryAction?: {
+    label: string;
+    onClick: () => void;
+  };
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -68,6 +72,7 @@ export function ConfirmDialog({
   confirmLabel = 'Confirm',
   cancelLabel = 'Cancel',
   tone = 'warning',
+  secondaryAction,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -112,7 +117,16 @@ export function ConfirmDialog({
               </button>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-1 border-t border-[var(--cc-border-subtle)]">
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1 border-t border-[var(--cc-border-subtle)]">
+              {secondaryAction && (
+                <button
+                  type="button"
+                  onClick={secondaryAction.onClick}
+                  className="cc-btn-secondary cc-touch-pill px-3 py-1.5 text-xs mr-auto"
+                >
+                  {secondaryAction.label}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onCancel}

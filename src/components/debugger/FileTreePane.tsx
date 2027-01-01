@@ -1,4 +1,12 @@
-import { ArrowRight, CheckCircle2, FileCode2, Layers } from 'lucide-react';
+import {
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  FileCode2,
+  Flag,
+  Layers,
+  MessageSquare,
+} from 'lucide-react';
 import type { CodeFile, StackFrame, TraceStep } from '@shared/schema';
 import { shortName } from '@shared/pathUtils';
 import { useReadingDepth } from '@/lib/readingDepth';
@@ -6,11 +14,19 @@ import { ClarityTooltip } from '@/components/ui/ClarityTooltip';
 import { useIsDesktop } from '../shell/useIsDesktop';
 import type { FocusedLineState, MobilePane } from './types';
 
+export interface FileTreeMeta {
+  criticalCount: number;
+  notesCount: number;
+  hasTodo?: boolean;
+  todoCount?: number;
+}
+
 export interface FileTreePaneProps {
   files: CodeFile[];
   activeFile: CodeFile | null;
   currentStep: TraceStep | null;
   checkedFileIds?: Set<string>;
+  fileMetaById?: Map<string, FileTreeMeta>;
   focusedLine: FocusedLineState | null;
   showLeftRail: boolean;
   mobilePane: MobilePane;
@@ -25,6 +41,7 @@ export function FileTreePane({
   activeFile,
   currentStep,
   checkedFileIds,
+  fileMetaById,
   focusedLine,
   showLeftRail,
   mobilePane,
@@ -78,38 +95,96 @@ export function FileTreePane({
           const isExecutionTarget = currentStep?.fileId === file.id;
           const isReviewed = checkedFileIds?.has(file.id);
           const fileLabel = shortName(file.path) || file.path;
+          const meta = fileMetaById?.get(file.id);
+          const criticalCount = meta?.criticalCount ?? 0;
+          const notesCount = meta?.notesCount ?? 0;
+          const hasTodo = Boolean(meta?.hasTodo);
+          const todoCount = meta?.todoCount;
+          const otherOpenCount =
+            hasTodo && todoCount !== undefined && todoCount > 0 && todoCount < criticalCount
+              ? criticalCount - todoCount
+              : 0;
+          const fileRiskLabel = hasTodo
+            ? otherOpenCount > 0
+              ? `${todoCount} TODO · ${otherOpenCount} open`
+              : `${criticalCount} TODO`
+            : `${criticalCount} open`;
+          const fileRiskAriaLabel = hasTodo
+            ? otherOpenCount > 0
+              ? `${todoCount} ${todoCount === 1 ? 'TODO risk' : 'TODO risks'} and ${otherOpenCount} open ${otherOpenCount === 1 ? 'risk' : 'risks'}`
+              : `${criticalCount} ${criticalCount === 1 ? 'TODO risk' : 'TODO risks'}`
+            : `${criticalCount} open ${criticalCount === 1 ? 'risk' : 'risks'} to check`;
+          const hasRowMetadata = criticalCount > 0 || notesCount > 0;
+
           return (
             <button
               key={file.id}
               type="button"
+              title={file.path}
               aria-current={isOpen ? 'true' : undefined}
               onClick={() => onSelectFile(file.id)}
-              className={`cc-touch-pill w-full text-left rounded-lg text-xs flex items-center justify-between gap-2 transition-colors ${
-                isSkim ? 'px-2 py-1' : 'px-2.5 py-1.5'
+              className={`cc-touch-pill w-full text-left rounded-lg text-xs transition-colors ${
+                isSkim ? 'px-2 py-1 space-y-0.5' : 'px-2.5 py-1.5 space-y-1'
               } ${
                 isOpen
                   ? 'bg-[var(--cc-bg-elevated)] text-[var(--cc-text-primary)] border border-[var(--cc-border-default)] font-medium'
                   : 'text-[var(--cc-text-secondary)] hover:bg-[var(--cc-bg-surface)] border border-transparent'
               }`}
             >
-              <div className="flex items-center gap-1.5 min-w-0">
-                {isReviewed ? (
-                  <CheckCircle2 className="w-3 h-3 text-[var(--cc-positive)] shrink-0" />
-                ) : (
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                      isExecutionTarget ? 'bg-[var(--cc-signal)]' : 'bg-[var(--cc-text-faint)]'
-                    }`}
-                  />
-                )}
-                <span className="truncate font-mono text-[11.5px]">{fileLabel}</span>
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  {isReviewed ? (
+                    <CheckCircle2 className="w-3 h-3 text-[var(--cc-positive)] shrink-0" />
+                  ) : (
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                        isExecutionTarget ? 'bg-[var(--cc-signal)]' : 'bg-[var(--cc-text-faint)]'
+                      }`}
+                    />
+                  )}
+                  <span className="truncate font-mono text-[11.5px]">{fileLabel}</span>
+                </div>
+                <span className="text-[11px] font-mono shrink-0 text-[var(--cc-positive)] tabular-nums">
+                  +{file.additions}
+                  {file.deletions > 0 && (
+                    <span className="text-[var(--cc-danger)] ml-1">-{file.deletions}</span>
+                  )}
+                </span>
               </div>
-              <span className="text-[11px] font-mono shrink-0 text-[var(--cc-positive)] tabular-nums">
-                +{file.additions}
-                {file.deletions > 0 && (
-                  <span className="text-[var(--cc-danger)] ml-1">-{file.deletions}</span>
-                )}
-              </span>
+
+              {hasRowMetadata && (
+                <div className="flex items-center justify-end gap-1 pl-3">
+                  {criticalCount > 0 && (
+                    <span
+                      data-file-risk-tone={hasTodo ? 'danger' : 'signal'}
+                      aria-label={fileRiskAriaLabel}
+                      title={fileRiskAriaLabel}
+                      className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded border text-[10px] font-mono font-semibold leading-none tabular-nums ${
+                        hasTodo
+                          ? 'border-[var(--cc-danger-border)] bg-[var(--cc-danger-soft)] text-[var(--cc-danger)]'
+                          : 'border-[var(--cc-signal-border)] bg-[var(--cc-signal-soft)] text-[var(--cc-signal)]'
+                      }`}
+                    >
+                      {hasTodo ? (
+                        <Flag className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <Clock className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                      )}
+                      <span>{fileRiskLabel}</span>
+                    </span>
+                  )}
+                  {notesCount > 0 && (
+                    <span
+                      aria-label={`${notesCount} anchored ${notesCount === 1 ? 'note' : 'notes'}`}
+                      title={`${notesCount} anchored note${notesCount === 1 ? '' : 's'}`}
+                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded border border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] text-[var(--cc-accent)] text-[10px] font-mono font-semibold leading-none tabular-nums"
+                    >
+                      <MessageSquare className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                      {notesCount}
+                    </span>
+                  )}
+                </div>
+              )}
             </button>
           );
         })}

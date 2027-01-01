@@ -589,6 +589,7 @@ describe('ConceptsView — Search, Focus Orientation, Block Quick-Jump & Peek Dr
 
     const titleField = screen.getByLabelText('Concept title') as HTMLInputElement;
     fireEvent.change(titleField, { target: { value: 'Refined Prediction Model' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
     expect(onUpdateConcept).toHaveBeenCalledWith(
       expect.objectContaining({ id: cyclicDoc.concepts[0].id, title: 'Refined Prediction Model' })
     );

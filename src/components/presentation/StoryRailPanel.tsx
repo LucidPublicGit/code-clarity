@@ -1,4 +1,11 @@
-import { useMemo, useState } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
 import { Drawer } from '@base-ui/react/drawer';
 import {
   ChevronDown,
@@ -43,6 +50,210 @@ export interface StoryRailPanelProps {
   onJumpToSlideId: (slideId: string) => void;
 }
 
+interface SlideInlineEditorProps {
+  doc: ClarityDocument;
+  slide: PresentationSlide;
+  onSave: (patch: Partial<PresentationSlide>) => void;
+  onCancel: () => void;
+}
+
+function SlideInlineEditor({ doc, slide, onSave, onCancel }: SlideInlineEditorProps) {
+  const [title, setTitle] = useState(slide.title);
+  const [subtitle, setSubtitle] = useState(slide.subtitle ?? '');
+  const [presenterNotes, setPresenterNotes] = useState(slide.presenterNotes ?? '');
+  const [traceId, setTraceId] = useState(slide.traceId ?? doc.traces[0]?.id);
+  const [refId, setRefId] = useState(
+    slide.refId ??
+      (slide.kind === 'concept'
+        ? doc.concepts[0]?.id
+        : slide.kind === 'trace-step'
+          ? (doc.traces.find((t) => t.id === slide.traceId) ?? doc.traces[0])?.steps[0]?.id
+          : undefined)
+  );
+  const [error, setError] = useState<string | null>(null);
+  const titleInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    setTitle(slide.title);
+    setSubtitle(slide.subtitle ?? '');
+    setPresenterNotes(slide.presenterNotes ?? '');
+    setTraceId(slide.traceId ?? doc.traces[0]?.id);
+    setRefId(
+      slide.refId ??
+        (slide.kind === 'concept'
+          ? doc.concepts[0]?.id
+          : slide.kind === 'trace-step'
+            ? (doc.traces.find((t) => t.id === slide.traceId) ?? doc.traces[0])?.steps[0]?.id
+            : undefined)
+    );
+    setError(null);
+  }, [slide.id]);
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const trimmedTitle = title.trim();
+    if (!trimmedTitle) {
+      setError('Slide title is required.');
+      titleInputRef.current?.focus();
+      return;
+    }
+
+    const patch: Partial<PresentationSlide> = {
+      title: trimmedTitle,
+      subtitle: subtitle.trim() || undefined,
+      presenterNotes: presenterNotes.trim() || undefined,
+    };
+
+    if (slide.kind === 'flow-graph' && doc.traces.length > 0) {
+      patch.traceId = traceId;
+    } else if (slide.kind === 'concept' && doc.concepts.length > 0) {
+      patch.refId = refId;
+    } else if (slide.kind === 'trace-step' && doc.traces.length > 0) {
+      patch.traceId = traceId;
+      patch.refId = refId;
+    }
+
+    setError(null);
+    onSave(patch);
+  };
+
+  const handleKeyDown = (e: ReactKeyboardEvent<HTMLFormElement>) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      onCancel();
+    }
+  };
+
+  const boundTrace = doc.traces.find((t) => t.id === traceId) ?? doc.traces[0];
+
+  return (
+    <form onSubmit={handleSubmit} onKeyDown={handleKeyDown} noValidate className="space-y-1.5">
+      <input
+        ref={titleInputRef}
+        type="text"
+        aria-label="Slide title"
+        value={title}
+        onChange={(e) => {
+          setTitle(e.target.value);
+          if (error) setError(null);
+        }}
+        placeholder="Slide title"
+        className="w-full bg-[var(--cc-bg-code)] border border-[var(--cc-border-default)] rounded px-2 py-1 text-xs text-[var(--cc-text-primary)]"
+      />
+      <input
+        type="text"
+        aria-label="Slide subtitle"
+        value={subtitle}
+        onChange={(e) => setSubtitle(e.target.value)}
+        placeholder="Subtitle"
+        className="w-full bg-[var(--cc-bg-code)] border border-[var(--cc-border-default)] rounded px-2 py-1 text-[11px] text-[var(--cc-text-secondary)]"
+      />
+      <textarea
+        rows={2}
+        aria-label="Speaker notes"
+        value={presenterNotes}
+        onChange={(e) => setPresenterNotes(e.target.value)}
+        placeholder="Speaker notes (optional)"
+        className="w-full bg-[var(--cc-bg-code)] border border-[var(--cc-border-default)] rounded px-2 py-1 text-[11px] text-[var(--cc-text-secondary)] resize-none leading-relaxed"
+      />
+      {slide.kind === 'flow-graph' && doc.traces.length > 0 && (
+        <select
+          value={traceId ?? doc.traces[0].id}
+          aria-label="Initial flow graph trace"
+          onChange={(e) => setTraceId(e.target.value)}
+          className="w-full bg-[var(--cc-bg-code)] border border-[var(--cc-border-default)] rounded px-2 py-1 text-[11px] text-[var(--cc-accent)]"
+        >
+          {doc.traces.map((t) => (
+            <option key={t.id} value={t.id}>
+              Focus trace: {t.title}
+            </option>
+          ))}
+        </select>
+      )}
+      {slide.kind === 'concept' && doc.concepts.length > 0 && (
+        <select
+          value={refId ?? doc.concepts[0].id}
+          aria-label="Bound concept"
+          onChange={(e) => {
+            const c = doc.concepts.find((x) => x.id === e.target.value);
+            setRefId(e.target.value);
+            if (c) setTitle(c.title);
+          }}
+          className="w-full bg-[var(--cc-bg-code)] border border-[var(--cc-border-default)] rounded px-2 py-1 text-[11px] text-[var(--cc-accent)]"
+        >
+          {doc.concepts.map((c) => (
+            <option key={c.id} value={c.id}>
+              Concept: {c.title}
+            </option>
+          ))}
+        </select>
+      )}
+      {slide.kind === 'trace-step' && doc.traces.length > 0 && (
+        <div className="space-y-1">
+          <select
+            value={traceId ?? doc.traces[0].id}
+            aria-label="Bound trace"
+            onChange={(e) => {
+              const tr = doc.traces.find((t) => t.id === e.target.value);
+              const st = tr?.steps[0];
+              setTraceId(e.target.value);
+              setRefId(st?.id);
+              if (st) setTitle(`Live Trace: ${st.title}`);
+            }}
+            className="w-full bg-[var(--cc-bg-code)] border border-[var(--cc-border-default)] rounded px-2 py-1 text-[11px] text-[var(--cc-signal)]"
+          >
+            {doc.traces.map((t) => (
+              <option key={t.id} value={t.id}>
+                Trace: {t.title}
+              </option>
+            ))}
+          </select>
+          <select
+            value={refId ?? ''}
+            aria-label="Bound trace step"
+            onChange={(e) => {
+              const st = boundTrace?.steps.find((s) => s.id === e.target.value);
+              setRefId(e.target.value);
+              if (st) setTitle(`Live Trace: ${st.title}`);
+            }}
+            className="w-full bg-[var(--cc-bg-code)] border border-[var(--cc-border-default)] rounded px-2 py-1 text-[11px] text-[var(--cc-text-primary)]"
+          >
+            {boundTrace?.steps.map((s, sIdx) => (
+              <option key={s.id} value={s.id}>
+                Step {sIdx + 1}: {s.title}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      {error && (
+        <p
+          role="alert"
+          className="rounded border border-[var(--cc-danger-border)] bg-[var(--cc-danger-soft)] px-2 py-1 text-[11px] font-medium text-[var(--cc-danger)]"
+        >
+          {error}
+        </p>
+      )}
+      <div className="flex items-center justify-end gap-1.5 pt-1">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="cc-btn-secondary cc-touch-pill min-h-[24px] px-2 py-1 text-[11px] font-medium"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          className="cc-btn-primary cc-touch-pill min-h-[24px] px-2.5 py-1 text-[11px] font-semibold"
+        >
+          Save Changes
+        </button>
+      </div>
+    </form>
+  );
+}
+
 export function StoryRailPanel({
   doc,
   deckSlides,
@@ -69,8 +280,8 @@ export function StoryRailPanel({
   const [isCustomizing, setIsCustomizing] = useState(false);
 
   const omittedSteps = useMemo(
-    () => (isAuthorMode ? computeOmittedTraceSteps(doc, deckSlides) : []),
-    [isAuthorMode, doc, deckSlides]
+    () => computeOmittedTraceSteps(doc, deckSlides),
+    [doc, deckSlides]
   );
 
   const panelContent = (
@@ -131,9 +342,12 @@ export function StoryRailPanel({
         </div>
       </div>
 
-      {/* Author-only deck-construction banner for omitted trace steps (hidden from Reviewers) */}
-      {isAuthorMode && omittedSteps.length > 0 && (
-        <div className="px-3 py-2 border-b border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] space-y-2">
+      {/* Omitted trace steps indicator: Author mode shows deck controls; Reviewer mode shows calm read-only Debugger summary */}
+      {omittedSteps.length > 0 && (
+        <div
+          data-omitted-steps-banner="true"
+          className="px-3 py-2 border-b border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] space-y-2"
+        >
           <div className="flex items-center justify-between gap-2">
             <button
               type="button"
@@ -147,10 +361,12 @@ export function StoryRailPanel({
                 <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[var(--cc-text-muted)]" />
               )}
               <span className="truncate">
-                {omittedSteps.length} trace step{omittedSteps.length === 1 ? '' : 's'} not in deck
+                {isAuthorMode
+                  ? `${omittedSteps.length} trace step${omittedSteps.length === 1 ? '' : 's'} not in deck`
+                  : `${omittedSteps.length} more step${omittedSteps.length === 1 ? '' : 's'} in Debugger`}
               </span>
             </button>
-            {onAddOmittedTraceSteps && (
+            {isAuthorMode && onAddOmittedTraceSteps && (
               <button
                 type="button"
                 onClick={() => onAddOmittedTraceSteps(omittedSteps)}
@@ -163,6 +379,11 @@ export function StoryRailPanel({
           </div>
           {omittedExpanded && (
             <div className="max-h-44 overflow-y-auto cc-scroll-thin space-y-1 pt-0.5">
+              {!isAuthorMode && (
+                <p className="text-[10.5px] text-[var(--cc-text-muted)] px-0.5 pb-1">
+                  This briefing highlights key steps. Exit presentation to inspect all steps in the Debugger.
+                </p>
+              )}
               {omittedSteps.map((item) => (
                 <div
                   key={`${item.traceId}:${item.stepId}`}
@@ -176,7 +397,7 @@ export function StoryRailPanel({
                       {item.traceTitle}
                     </div>
                   </div>
-                  {onAddOmittedTraceSteps && (
+                  {isAuthorMode && onAddOmittedTraceSteps && (
                     <ClarityTooltip label={`Include "${item.stepTitle}" in deck`}>
                       <button
                         type="button"
@@ -329,111 +550,16 @@ export function StoryRailPanel({
               )}
             >
               {isEditingSlide && isAuthorMode ? (
-                <div className="space-y-1.5">
-                  <input
-                    type="text"
-                    aria-label="Slide title"
-                    value={slide.title}
-                    onChange={(e) => onPatchSlide(slide.id, { title: e.target.value })}
-                    placeholder="Slide title"
-                    className="w-full bg-[var(--cc-bg-code)] border border-[var(--cc-border-default)] rounded px-2 py-1 text-xs text-[var(--cc-text-primary)]"
-                  />
-                  <input
-                    type="text"
-                    aria-label="Slide subtitle"
-                    value={slide.subtitle ?? ''}
-                    onChange={(e) => onPatchSlide(slide.id, { subtitle: e.target.value })}
-                    placeholder="Subtitle"
-                    className="w-full bg-[var(--cc-bg-code)] border border-[var(--cc-border-default)] rounded px-2 py-1 text-[11px] text-[var(--cc-text-secondary)]"
-                  />
-                  {slide.kind === 'flow-graph' && doc.traces.length > 0 && (
-                    <select
-                      value={slide.traceId ?? doc.traces[0].id}
-                      aria-label="Initial flow graph trace"
-                      onChange={(e) => onPatchSlide(slide.id, { traceId: e.target.value })}
-                      className="w-full bg-[var(--cc-bg-code)] border border-[var(--cc-border-default)] rounded px-2 py-1 text-[11px] text-[var(--cc-accent)]"
-                    >
-                      {doc.traces.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          Focus trace: {t.title}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                  {slide.kind === 'concept' && doc.concepts.length > 0 && (
-                    <select
-                      value={slide.refId ?? doc.concepts[0].id}
-                      aria-label="Bound concept"
-                      onChange={(e) => {
-                        const c = doc.concepts.find((x) => x.id === e.target.value);
-                        onPatchSlide(slide.id, {
-                          refId: e.target.value,
-                          title: c ? c.title : slide.title,
-                        });
-                      }}
-                      className="w-full bg-[var(--cc-bg-code)] border border-[var(--cc-border-default)] rounded px-2 py-1 text-[11px] text-[var(--cc-accent)]"
-                    >
-                      {doc.concepts.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          Concept: {c.title}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                  {slide.kind === 'trace-step' && doc.traces.length > 0 && (
-                    <div className="space-y-1">
-                      <select
-                        value={slide.traceId ?? doc.traces[0].id}
-                        aria-label="Bound trace"
-                        onChange={(e) => {
-                          const tr = doc.traces.find((t) => t.id === e.target.value);
-                          const st = tr?.steps[0];
-                          onPatchSlide(slide.id, {
-                            traceId: e.target.value,
-                            refId: st?.id,
-                            title: st ? `Live Trace: ${st.title}` : slide.title,
-                          });
-                        }}
-                        className="w-full bg-[var(--cc-bg-code)] border border-[var(--cc-border-default)] rounded px-2 py-1 text-[11px] text-[var(--cc-signal)]"
-                      >
-                        {doc.traces.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            Trace: {t.title}
-                          </option>
-                        ))}
-                      </select>
-                      <select
-                        value={slide.refId ?? ''}
-                        aria-label="Bound trace step"
-                        onChange={(e) => {
-                          const tr =
-                            doc.traces.find((t) => t.id === slide.traceId) ?? doc.traces[0];
-                          const st = tr?.steps.find((s) => s.id === e.target.value);
-                          onPatchSlide(slide.id, {
-                            refId: e.target.value,
-                            title: st ? `Live Trace: ${st.title}` : slide.title,
-                          });
-                        }}
-                        className="w-full bg-[var(--cc-bg-code)] border border-[var(--cc-border-default)] rounded px-2 py-1 text-[11px] text-[var(--cc-text-primary)]"
-                      >
-                        {(
-                          doc.traces.find((t) => t.id === slide.traceId) ?? doc.traces[0]
-                        )?.steps.map((s, sIdx) => (
-                          <option key={s.id} value={s.id}>
-                            Step {sIdx + 1}: {s.title}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => onSetEditingSlideId(null)}
-                    className="text-[11px] font-semibold text-[var(--cc-accent)] hover:underline"
-                  >
-                    Done
-                  </button>
-                </div>
+                <SlideInlineEditor
+                  key={slide.id}
+                  doc={doc}
+                  slide={slide}
+                  onSave={(patch) => {
+                    onPatchSlide(slide.id, patch);
+                    onSetEditingSlideId(null);
+                  }}
+                  onCancel={() => onSetEditingSlideId(null)}
+                />
               ) : (
                 <>
                   <button

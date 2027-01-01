@@ -15,6 +15,25 @@ const MAX_ZOOM = 3;
 const PAN_EDGE_MARGIN = 48;
 const KEYBOARD_PAN_STEP = 48;
 
+const LIGHTBOX_FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
+function getLightboxFocusables(container: HTMLElement): HTMLElement[] {
+  return Array.from(container.querySelectorAll<HTMLElement>(LIGHTBOX_FOCUSABLE_SELECTOR)).filter(
+    (el) =>
+      !el.hidden &&
+      el.style.display !== 'none' &&
+      !el.hasAttribute('data-base-ui-focus-guard') &&
+      !el.closest('[aria-hidden="true"]')
+  );
+}
+
 interface Dimensions {
   width: number;
   height: number;
@@ -116,10 +135,33 @@ export function MermaidLightbox({
   const [diagramSize, setDiagramSize] = useState<Dimensions>({ width: 0, height: 0 });
   const [viewportSize, setViewportSize] = useState<Dimensions>({ width: 0, height: 0 });
 
+  const popupRef = useRef<HTMLDivElement | null>(null);
+  const invokerRef = useRef<HTMLElement | null>(
+    typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null
+  );
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const diagramContentRef = useRef<HTMLDivElement | null>(null);
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
+
+  const focusLightbox = useCallback((container: HTMLDivElement | null) => {
+    if (!container) return;
+    if (container.contains(document.activeElement)) return;
+    const focusables = getLightboxFocusables(container);
+    if (focusables.length > 0) {
+      focusables[0].focus();
+    } else {
+      container.focus();
+    }
+  }, []);
+
+  const handlePopupRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      popupRef.current = node;
+      focusLightbox(node);
+    },
+    [focusLightbox]
+  );
 
   const dragStateRef = useRef<{
     active: boolean;
@@ -182,7 +224,56 @@ export function MermaidLightbox({
   }, []);
 
   useEffect(() => {
+    const previouslyFocused = invokerRef.current;
+
+    focusLightbox(popupRef.current);
+    const raf = window.requestAnimationFrame(() => focusLightbox(popupRef.current));
+
+    return () => {
+      window.cancelAnimationFrame(raf);
+      if (previouslyFocused && previouslyFocused.isConnected) {
+        previouslyFocused.focus();
+      }
+    };
+  }, [focusLightbox]);
+
+  useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+        return;
+      }
+
+      if (e.key === 'Tab') {
+        const container = popupRef.current;
+        if (!container) return;
+        const focusables = getLightboxFocusables(container);
+        if (focusables.length === 0) {
+          e.preventDefault();
+          e.stopPropagation();
+          container.focus();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+
+        if (e.shiftKey) {
+          if (!active || active === first || !container.contains(active)) {
+            e.preventDefault();
+            e.stopPropagation();
+            last.focus();
+          }
+        } else if (!active || active === last || !container.contains(active)) {
+          e.preventDefault();
+          e.stopPropagation();
+          first.focus();
+        }
+        return;
+      }
+
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -196,33 +287,40 @@ export function MermaidLightbox({
 
       if (e.key === '+' || e.key === '=') {
         e.preventDefault();
+        e.stopPropagation();
         adjustZoom(0.25);
       } else if (e.key === '-' || e.key === '_') {
         e.preventDefault();
+        e.stopPropagation();
         adjustZoom(-0.25);
       } else if (e.key === '0') {
         e.preventDefault();
+        e.stopPropagation();
         resetView();
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
+        e.stopPropagation();
         nudgePan(KEYBOARD_PAN_STEP, 0);
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
+        e.stopPropagation();
         nudgePan(-KEYBOARD_PAN_STEP, 0);
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
+        e.stopPropagation();
         nudgePan(0, KEYBOARD_PAN_STEP);
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
+        e.stopPropagation();
         nudgePan(0, -KEYBOARD_PAN_STEP);
       }
     };
 
-    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keydown', handleKeyDown, true);
     };
-  }, [adjustZoom, resetView, nudgePan]);
+  }, [adjustZoom, resetView, nudgePan, onClose]);
 
   useEffect(() => {
     const contentEl = diagramContentRef.current;
@@ -312,9 +410,16 @@ export function MermaidLightbox({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Backdrop className="cc-animate-fade fixed inset-0 z-50 bg-[var(--cc-scrim)] backdrop-blur-sm" />
-        <Dialog.Viewport className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-8">
-          <Dialog.Popup className="cc-animate-modal w-full max-w-6xl max-h-[88dvh] rounded-2xl border border-[var(--cc-border-default)] bg-[var(--cc-bg-surface)] shadow-2xl flex flex-col overflow-hidden">
+        <Dialog.Backdrop className="cc-animate-fade fixed inset-0 z-[65] bg-[var(--cc-scrim)] backdrop-blur-sm" />
+        <Dialog.Viewport className="fixed inset-0 z-[65] flex items-center justify-center p-3 sm:p-8">
+          <Dialog.Popup
+            ref={handlePopupRef}
+            tabIndex={-1}
+            aria-modal="true"
+            data-cc-nested-lightbox="true"
+            finalFocus={invokerRef}
+            className="cc-animate-modal w-full max-w-6xl max-h-[88dvh] rounded-2xl border border-[var(--cc-border-default)] bg-[var(--cc-bg-surface)] shadow-2xl flex flex-col overflow-hidden outline-none"
+          >
             <div className="shrink-0 px-4 sm:px-5 py-3 border-b border-[var(--cc-border-subtle)] bg-[var(--cc-bg-shell)] flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
                 <Dialog.Title className="text-sm font-semibold text-[var(--cc-text-primary)] truncate">

@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type KeyboardEvent } from 'react';
+import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { ChangeMapBoundary } from '@shared/schema';
 import {
   buildBoundaryGraphLayout,
@@ -50,6 +50,8 @@ export function BlastRadiusGraph({
   const [focusedNodeKey, setFocusedNodeKey] = useState<string | null>(null);
   const [hoveredBoundaryId, setHoveredBoundaryId] = useState<string | null>(null);
   const [focusedBoundaryId, setFocusedBoundaryId] = useState<string | null>(null);
+  const [rovingFocusId, setRovingFocusId] = useState<string | null>(null);
+  const interactiveRefs = useRef<Map<string, SVGGElement>>(new Map());
 
   const isSubsystemControlled = selectedSubsystem !== undefined;
   const isBoundaryControlled = selectedBoundaryId !== undefined;
@@ -72,6 +74,23 @@ export function BlastRadiusGraph({
   );
 
   const hasSelection = Boolean(activeSubsystemInGraph || selectedBoundary);
+
+  const focusableIds = useMemo(
+    () => [
+      ...graphNodes.map((n) => `node:${n.key}`),
+      ...graphEdges.map((e) => `pill:${e.boundary.id}`),
+    ],
+    [graphNodes, graphEdges]
+  );
+
+  const activeFocusId =
+    rovingFocusId && focusableIds.includes(rovingFocusId)
+      ? rovingFocusId
+      : activeBoundaryId && focusableIds.includes(`pill:${activeBoundaryId}`)
+        ? `pill:${activeBoundaryId}`
+        : activeSubsystemKey && focusableIds.includes(`node:${activeSubsystemKey}`)
+          ? `node:${activeSubsystemKey}`
+          : (focusableIds[0] ?? null);
 
   const { connectedNodeKeys, connectedBoundaryIds } = useMemo(() => {
     const nodeKeys = new Set<string>();
@@ -125,11 +144,39 @@ export function BlastRadiusGraph({
     if (activeBoundaryId !== null) onSelectBoundary?.(null);
   };
 
-  const handleKeyActivate = (e: KeyboardEvent<SVGGElement>, action: () => void) => {
+  const handleKeyActivate = (
+    e: KeyboardEvent<SVGGElement>,
+    focusId: string,
+    action: () => void
+  ) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       e.stopPropagation();
       action();
+      return;
+    }
+
+    if (focusableIds.length === 0) return;
+    const currentIndex = focusableIds.indexOf(focusId);
+    if (currentIndex === -1) return;
+
+    let nextIndex: number | null = null;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      nextIndex = (currentIndex + 1) % focusableIds.length;
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      nextIndex = (currentIndex - 1 + focusableIds.length) % focusableIds.length;
+    } else if (e.key === 'Home') {
+      nextIndex = 0;
+    } else if (e.key === 'End') {
+      nextIndex = focusableIds.length - 1;
+    }
+
+    if (nextIndex !== null) {
+      e.preventDefault();
+      e.stopPropagation();
+      const nextId = focusableIds[nextIndex];
+      setRovingFocusId(nextId);
+      interactiveRefs.current.get(nextId)?.focus();
     }
   };
 
@@ -213,7 +260,7 @@ export function BlastRadiusGraph({
 
       <svg
         viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-        role="img"
+        role="group"
         aria-label={`Subsystem boundary crossings diagram with ${boundaries.length} crossing${boundaries.length === 1 ? '' : 's'}`}
         className="w-full min-w-[620px] h-auto block"
         onClick={(e) => {
@@ -355,11 +402,17 @@ export function BlastRadiusGraph({
           const isConnected = !hasSelection || connectedNodeKeys.has(node.key);
           const nodeOpacity = hasSelection && !isConnected ? 0.28 : 1;
 
+          const focusId = `node:${node.key}`;
+
           return (
             <g
               key={node.key}
+              ref={(el) => {
+                if (el) interactiveRefs.current.set(focusId, el);
+                else interactiveRefs.current.delete(focusId);
+              }}
               role="button"
-              tabIndex={0}
+              tabIndex={activeFocusId === focusId ? 0 : -1}
               aria-pressed={isSelected}
               aria-label={`Filter subsystem ${node.label} (${style.roleLabel}, ${degreeMeta})`}
               data-subsystem-node={node.key}
@@ -370,12 +423,18 @@ export function BlastRadiusGraph({
               style={{ transition: 'opacity 150ms ease' }}
               onClick={(e) => {
                 e.stopPropagation();
+                setRovingFocusId(focusId);
                 handleToggleSubsystem(node.label);
               }}
-              onKeyDown={(e) => handleKeyActivate(e, () => handleToggleSubsystem(node.label))}
+              onKeyDown={(e) =>
+                handleKeyActivate(e, focusId, () => handleToggleSubsystem(node.label))
+              }
               onMouseEnter={() => setHoveredNodeKey(node.key)}
               onMouseLeave={() => setHoveredNodeKey((cur) => (cur === node.key ? null : cur))}
-              onFocus={() => setFocusedNodeKey(node.key)}
+              onFocus={() => {
+                setRovingFocusId(focusId);
+                setFocusedNodeKey(node.key);
+              }}
               onBlur={() => setFocusedNodeKey((cur) => (cur === node.key ? null : cur))}
             >
               <title>{`${node.label} (${style.roleLabel} · ${degreeMeta}) — Click to filter`}</title>
@@ -460,11 +519,17 @@ export function BlastRadiusGraph({
           const isConnected = !hasSelection || connectedBoundaryIds.has(edge.boundary.id);
           const pillOpacity = hasSelection && !isConnected ? 0.28 : 1;
 
+          const focusId = `pill:${edge.boundary.id}`;
+
           return (
             <g
               key={`pill-${edge.boundary.id}`}
+              ref={(el) => {
+                if (el) interactiveRefs.current.set(focusId, el);
+                else interactiveRefs.current.delete(focusId);
+              }}
               role="button"
-              tabIndex={0}
+              tabIndex={activeFocusId === focusId ? 0 : -1}
               aria-pressed={isSelected}
               aria-label={`Filter boundary ${edge.boundary.from} to ${edge.boundary.to} via ${edge.boundary.protocol} (${riskSignal.severity} risk)`}
               data-boundary-pill={edge.boundary.id}
@@ -474,14 +539,20 @@ export function BlastRadiusGraph({
               style={{ transition: 'opacity 150ms ease' }}
               onClick={(e) => {
                 e.stopPropagation();
+                setRovingFocusId(focusId);
                 handleToggleBoundary(edge.boundary.id);
               }}
-              onKeyDown={(e) => handleKeyActivate(e, () => handleToggleBoundary(edge.boundary.id))}
+              onKeyDown={(e) =>
+                handleKeyActivate(e, focusId, () => handleToggleBoundary(edge.boundary.id))
+              }
               onMouseEnter={() => setHoveredBoundaryId(edge.boundary.id)}
               onMouseLeave={() =>
                 setHoveredBoundaryId((cur) => (cur === edge.boundary.id ? null : cur))
               }
-              onFocus={() => setFocusedBoundaryId(edge.boundary.id)}
+              onFocus={() => {
+                setRovingFocusId(focusId);
+                setFocusedBoundaryId(edge.boundary.id);
+              }}
               onBlur={() =>
                 setFocusedBoundaryId((cur) => (cur === edge.boundary.id ? null : cur))
               }

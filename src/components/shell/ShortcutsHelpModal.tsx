@@ -38,6 +38,7 @@ function buildShortcutGroups(
   const workspaceEntries: ShortcutEntry[] = [
     { id: 'palette', label: 'Command Palette', parts: [k('⌘K')] },
     { id: 'ai', label: 'Ask AI Drawer', parts: [k('⌘J')] },
+    { id: 'go-back', label: 'Jump back to previous view', parts: [k('Alt+←')] },
     { id: 'present', label: 'Presentation Mode', parts: [k('P')] },
     { id: 'help', label: 'Shortcuts & Quick Guide', parts: [k('?')] },
   ];
@@ -69,6 +70,9 @@ function buildShortcutGroups(
           label: 'Previous / Next hunk',
           parts: [k('Alt+↑'), sep('/'), k('Alt+↓')],
         },
+        { id: 'diff-reviewed', label: 'Mark file reviewed', parts: [k('V')] },
+        { id: 'diff-followup', label: 'Flag file for follow-up', parts: [k('F')] },
+        { id: 'diff-comment', label: 'Add Q&A comment at line', parts: [k('C')] },
         { id: 'diff-find', label: 'Find in file', parts: [k('⌘F'), sep('or'), k('/')] },
         {
           id: 'diff-match',
@@ -76,6 +80,19 @@ function buildShortcutGroups(
           parts: [k('Enter'), sep('/'), k('⇧Enter')],
         },
         { id: 'diff-esc', label: 'Close search', parts: [k('Esc')] },
+      ],
+    });
+  }
+
+  if (!visibleTabIds || visibleTabIds.includes('flow')) {
+    groups.push({
+      id: 'flow',
+      title: 'Flow Graph',
+      entries: [
+        { id: 'flow-zoom', label: 'Zoom in / out', parts: [k('+'), sep('/'), k('-')] },
+        { id: 'flow-reset', label: 'Reset zoom (100%)', parts: [k('0')] },
+        { id: 'flow-fit', label: 'Fit graph to view', parts: [k('F')] },
+        { id: 'flow-center', label: 'Center selected step', parts: [k('C')] },
       ],
     });
   }

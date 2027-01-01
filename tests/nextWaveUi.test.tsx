@@ -650,10 +650,12 @@ describe('Next-Wave UI Integration Suite', () => {
         latestDoc.glossary?.find((g) => g.term === 'DashCooldownGuard')?.definition
       ).toBe('Authoritative FMath::Max(0.0f, SavedDashCooldown) anti-cheat clamp.');
 
-      // Author Mode: Delete the glossary term
+      // Author Mode: Delete the glossary term (requires ConfirmDialog confirmation)
       fireEvent.click(
         screen.getByRole('button', { name: 'Delete glossary term DashCooldownGuard' })
       );
+      const confirmDialog = screen.getByRole('alertdialog');
+      fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Delete Term' }));
       expect(latestDoc.glossary).toHaveLength(initialCount);
       expect(latestDoc.glossary?.some((g) => g.term === 'DashCooldownGuard')).toBe(false);
     });
@@ -1004,9 +1006,11 @@ describe('Next-Wave UI Integration Suite', () => {
 
       render(<ConceptDetailHarness />);
 
-      // Edit estimatedMinutes
+      // Edit estimatedMinutes and save buffered draft
       const minutesInput = screen.getByLabelText('Estimated reading time in minutes');
       fireEvent.change(minutesInput, { target: { value: '9' } });
+      expect(patches).toHaveLength(0);
+      fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
       expect(patches.some((p) => p.estimatedMinutes === 9)).toBe(true);
 
       // Toggle a prerequisite chip (use concept[1] whose prerequisite is concept[0], so let's test concept[1] removing prereq)
@@ -1055,13 +1059,15 @@ describe('Next-Wave UI Integration Suite', () => {
       });
       expect(prereqBtn.getAttribute('aria-pressed')).toBe('true');
 
-      // Deselect prerequisite then re-select it
+      // Deselect prerequisite, save, then re-select and save
       fireEvent.click(prereqBtn);
-      expect(secondPatches[secondPatches.length - 1]).toEqual({ prerequisites: undefined });
+      fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
+      expect(secondPatches[secondPatches.length - 1].prerequisites).toBeUndefined();
       fireEvent.click(prereqBtn);
-      expect(secondPatches[secondPatches.length - 1]).toEqual({
-        prerequisites: ['concept-gas-prediction'],
-      });
+      fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
+      expect(secondPatches[secondPatches.length - 1].prerequisites).toEqual([
+        'concept-gas-prediction',
+      ]);
     });
 
     it('ConceptBlocksEditor edits code-example highlightLines and inline callouts', () => {

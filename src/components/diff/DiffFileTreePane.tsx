@@ -337,6 +337,17 @@ export function DiffFileTreePane({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (searchQuery) {
+                    setSearchQuery('');
+                  } else {
+                    e.currentTarget.blur();
+                  }
+                }
+              }}
               placeholder="Filter files…"
               aria-label="Filter changed files"
               className="cc-input w-full pl-6 pr-7 py-1 text-[11px] font-mono"

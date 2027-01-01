@@ -16,6 +16,7 @@ import { sanitizeImageSrc } from '@shared/jsonUtils';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { useReadingDepth } from '@/lib/readingDepth';
 import { ConfirmDialog } from './ConfirmDialog';
+import type { ReadinessShowToastFn } from './types';
 
 export interface VerificationTabProps {
   doc: ClarityDocument;
@@ -24,6 +25,8 @@ export interface VerificationTabProps {
   failCount: number;
   pendingVerCount: number;
   onUpdateDoc: (updater: (prev: ClarityDocument) => ClarityDocument) => void;
+  onShowToast?: ReadinessShowToastFn;
+  onUndo?: () => void;
 }
 
 export function VerificationTab({
@@ -33,6 +36,8 @@ export function VerificationTab({
   failCount,
   pendingVerCount,
   onUpdateDoc,
+  onShowToast,
+  onUndo,
 }: VerificationTabProps) {
   const fieldPrefix = useId();
   const [readingDepth] = useReadingDepth();
@@ -44,8 +49,29 @@ export function VerificationTab({
   const [newVerCommand, setNewVerCommand] = useState('');
   const [newVerResult, setNewVerResult] = useState('');
   const [newVerImage, setNewVerImage] = useState('');
+  const [addErrors, setAddErrors] = useState<{
+    name?: string;
+    result?: string;
+  }>({});
+  const newVerNameInputRef = useRef<HTMLInputElement | null>(null);
+  const newVerResultInputRef = useRef<HTMLInputElement | null>(null);
   const [editingVerId, setEditingVerId] = useState<string | null>(null);
-  const [pendingDeleteCase, setPendingDeleteCase] = useState<VerificationCase | null>(null);
+  const [editDraft, setEditDraft] = useState<{
+    name: string;
+    kind: VerificationCase['kind'];
+    commandOrSetup: string;
+    result: string;
+  } | null>(null);
+  const [editErrors, setEditErrors] = useState<{
+    name?: string;
+    result?: string;
+  }>({});
+  const editNameInputRef = useRef<HTMLInputElement | null>(null);
+  const editResultInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const [pendingDeleteCase, setPendingDeleteCase] = useState<{
+    item: VerificationCase;
+    index: number;
+  } | null>(null);
   const [copiedCommandId, setCopiedCommandId] = useState<string | null>(null);
   const [copyStatus, setCopyStatus] = useState<{
     tone: 'success' | 'error';
@@ -63,14 +89,27 @@ export function VerificationTab({
 
   useEffect(() => {
     setExpandedPassIds(new Set());
+    setEditingVerId(null);
+    setEditDraft(null);
+    setEditErrors({});
+    setAddErrors({});
   }, [doc.id]);
 
   useEffect(() => {
     if (!isAuthorMode) {
       setShowAddVerification(false);
+      setAddErrors({});
       setEditingVerId(null);
+      setEditDraft(null);
+      setEditErrors({});
     }
   }, [isAuthorMode]);
+
+  useEffect(() => {
+    if (editingVerId) {
+      editNameInputRef.current?.focus();
+    }
+  }, [editingVerId]);
 
   const togglePassDetails = (id: string) => {
     setExpandedPassIds((prev) => {
@@ -111,17 +150,115 @@ export function VerificationTab({
     });
   };
 
+  const openInlineEdit = (vc: VerificationCase) => {
+    setEditingVerId(vc.id);
+    setEditDraft({
+      name: vc.name,
+      kind: vc.kind,
+      commandOrSetup: vc.commandOrSetup ?? '',
+      result: vc.result,
+    });
+    setEditErrors({});
+  };
+
+  const cancelInlineEdit = () => {
+    setEditingVerId(null);
+    setEditDraft(null);
+    setEditErrors({});
+  };
+
+  const handleEditDraftChange = <K extends 'name' | 'kind' | 'commandOrSetup' | 'result'>(
+    vc: VerificationCase,
+    field: K,
+    nextValue: K extends 'kind' ? VerificationCase['kind'] : string
+  ) => {
+    setEditDraft((prev) => ({
+      name: prev?.name ?? vc.name,
+      kind: prev?.kind ?? vc.kind,
+      commandOrSetup: prev?.commandOrSetup ?? (vc.commandOrSetup ?? ''),
+      result: prev?.result ?? vc.result,
+      [field]: nextValue,
+    }));
+    if (field === 'name' && String(nextValue).trim().length > 0) {
+      setEditErrors((prev) => (prev.name ? { ...prev, name: undefined } : prev));
+    } else if (field === 'result' && String(nextValue).trim().length > 0) {
+      setEditErrors((prev) => (prev.result ? { ...prev, result: undefined } : prev));
+    }
+  };
+
+  const handleSaveInlineEdit = (e: React.FormEvent, vc: VerificationCase) => {
+    e.preventDefault();
+    const draft = editDraft ?? {
+      name: vc.name,
+      kind: vc.kind,
+      commandOrSetup: vc.commandOrSetup ?? '',
+      result: vc.result,
+    };
+    const trimmedName = draft.name.trim();
+    const trimmedResult = draft.result.trim();
+    const nextErrors: { name?: string; result?: string } = {};
+
+    if (!trimmedName) {
+      nextErrors.name = 'Verification case name is required.';
+    }
+    if (!trimmedResult) {
+      nextErrors.result = 'Observed verification result is required.';
+    }
+
+    if (nextErrors.name || nextErrors.result) {
+      setEditErrors(nextErrors);
+      if (nextErrors.name) {
+        editNameInputRef.current?.focus();
+      } else {
+        editResultInputRef.current?.focus();
+      }
+      return;
+    }
+
+    handlePatchVerification(vc.id, {
+      name: trimmedName,
+      kind: draft.kind,
+      commandOrSetup: draft.commandOrSetup.trim() || undefined,
+      result: trimmedResult,
+    });
+    cancelInlineEdit();
+  };
+
+  const closeAddVerification = () => {
+    setAddErrors({});
+    setShowAddVerification(false);
+  };
+
   const handleAddVerificationCase = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newVerName.trim() || !newVerResult.trim()) return;
+    const trimmedName = newVerName.trim();
+    const trimmedResult = newVerResult.trim();
+    const nextErrors: { name?: string; result?: string } = {};
+
+    if (!trimmedName) {
+      nextErrors.name = 'Verification case name is required.';
+    }
+    if (!trimmedResult) {
+      nextErrors.result = 'Observed verification result is required.';
+    }
+
+    if (nextErrors.name || nextErrors.result) {
+      setAddErrors(nextErrors);
+      if (nextErrors.name) {
+        newVerNameInputRef.current?.focus();
+      } else {
+        newVerResultInputRef.current?.focus();
+      }
+      return;
+    }
 
     const newCase: VerificationCase = {
       id: createUniqueId('ver'),
-      name: newVerName.trim(),
+      name: trimmedName,
       kind: newVerKind,
       status: newVerStatus,
       commandOrSetup: newVerCommand.trim() || undefined,
-      result: newVerResult.trim(),
+      result: trimmedResult,
       imageSrc: newVerImage.trim() || undefined,
     };
 
@@ -144,6 +281,7 @@ export function VerificationTab({
     setNewVerCommand('');
     setNewVerResult('');
     setNewVerImage('');
+    setAddErrors({});
     setShowAddVerification(false);
   };
 
@@ -277,7 +415,10 @@ export function VerificationTab({
         {isAuthorMode && (
           <button
             type="button"
-            onClick={() => setShowAddVerification((v) => !v)}
+            onClick={() => {
+              setAddErrors({});
+              setShowAddVerification((v) => !v);
+            }}
             className="cc-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
           >
             <Plus className="w-3.5 h-3.5 text-[var(--cc-positive)]" />
@@ -289,6 +430,7 @@ export function VerificationTab({
       {/* Author Form to Add Verification Check */}
       {isAuthorMode && showAddVerification && (
         <form
+          noValidate
           onSubmit={handleAddVerificationCase}
           className="rounded-xl border border-[var(--cc-positive-border)] bg-[var(--cc-bg-surface)] p-4 space-y-3"
         >
@@ -304,14 +446,31 @@ export function VerificationTab({
                 Case Name *
               </label>
               <input
+                ref={newVerNameInputRef}
                 id={`${fieldPrefix}-name`}
                 type="text"
-                required
+                aria-required="true"
+                aria-invalid={Boolean(addErrors.name)}
+                aria-describedby={addErrors.name ? `${fieldPrefix}-name-error` : undefined}
                 value={newVerName}
-                onChange={(e) => setNewVerName(e.target.value)}
+                onChange={(e) => {
+                  setNewVerName(e.target.value);
+                  if (addErrors.name && e.target.value.trim().length > 0) {
+                    setAddErrors((prev) => ({ ...prev, name: undefined }));
+                  }
+                }}
                 placeholder="e.g. Packet-loss stress test (200ms / 10% loss)"
                 className="cc-input w-full px-3 py-1.5 text-xs"
               />
+              {addErrors.name && (
+                <p
+                  id={`${fieldPrefix}-name-error`}
+                  role="alert"
+                  className="mt-1 text-[11px] text-[var(--cc-danger)]"
+                >
+                  {addErrors.name}
+                </p>
+              )}
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
@@ -376,14 +535,31 @@ export function VerificationTab({
                 Observed Result *
               </label>
               <input
+                ref={newVerResultInputRef}
                 id={`${fieldPrefix}-result`}
                 type="text"
-                required
+                aria-required="true"
+                aria-invalid={Boolean(addErrors.result)}
+                aria-describedby={addErrors.result ? `${fieldPrefix}-result-error` : undefined}
                 value={newVerResult}
-                onChange={(e) => setNewVerResult(e.target.value)}
+                onChange={(e) => {
+                  setNewVerResult(e.target.value);
+                  if (addErrors.result && e.target.value.trim().length > 0) {
+                    setAddErrors((prev) => ({ ...prev, result: undefined }));
+                  }
+                }}
                 placeholder="e.g. All 12 assertions passed in 1.4s"
                 className="cc-input w-full px-3 py-1.5 text-xs"
               />
+              {addErrors.result && (
+                <p
+                  id={`${fieldPrefix}-result-error`}
+                  role="alert"
+                  className="mt-1 text-[11px] text-[var(--cc-danger)]"
+                >
+                  {addErrors.result}
+                </p>
+              )}
             </div>
             <div>
               <label
@@ -405,7 +581,7 @@ export function VerificationTab({
           <div className="flex items-center justify-end gap-2">
             <button
               type="button"
-              onClick={() => setShowAddVerification(false)}
+              onClick={closeAddVerification}
               className="cc-btn-secondary px-3 py-1.5 text-xs"
             >
               Cancel
@@ -460,7 +636,10 @@ export function VerificationTab({
             <div className="flex items-center justify-center">
               <button
                 type="button"
-                onClick={() => setShowAddVerification(true)}
+                onClick={() => {
+                  setAddErrors({});
+                  setShowAddVerification(true);
+                }}
                 className="cc-btn-primary cc-touch-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs"
               >
                 <Plus className="w-3.5 h-3.5" />
@@ -566,9 +745,14 @@ export function VerificationTab({
                       <>
                         <button
                           type="button"
-                          onClick={() =>
-                            setEditingVerId((cur) => (cur === vc.id ? null : vc.id))
-                          }
+                          aria-expanded={editingVerId === vc.id}
+                          onClick={() => {
+                            if (editingVerId === vc.id) {
+                              cancelInlineEdit();
+                            } else {
+                              openInlineEdit(vc);
+                            }
+                          }}
                           title="Edit verification case"
                           aria-label="Edit verification case"
                           className="cc-touch-target p-2 sm:p-1.5 rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-code)] text-[var(--cc-text-muted)] hover:text-[var(--cc-signal)] hover:border-[var(--cc-signal-border)] transition-colors inline-flex items-center justify-center"
@@ -577,7 +761,10 @@ export function VerificationTab({
                         </button>
                         <button
                           type="button"
-                          onClick={() => setPendingDeleteCase(vc)}
+                          onClick={() => {
+                            const index = verificationCases.findIndex((c) => c.id === vc.id);
+                            setPendingDeleteCase({ item: vc, index: index >= 0 ? index : 0 });
+                          }}
                           title="Delete case"
                           aria-label="Delete verification case"
                           className="cc-touch-target p-2 sm:p-1.5 rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-code)] text-[var(--cc-text-muted)] hover:text-[var(--cc-danger)] hover:border-[var(--cc-danger-border)] transition-colors inline-flex items-center justify-center"
@@ -591,53 +778,102 @@ export function VerificationTab({
 
                 {detailsExpanded && (
                   <div id={detailsPanelId} className="space-y-3">
-                    {editingVerId === vc.id && isAuthorMode && (
-                      <div className="rounded-lg border border-[var(--cc-signal-border)] bg-[var(--cc-bg-code)] p-3 space-y-2 text-xs">
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {editingVerId === vc.id && isAuthorMode && (() => {
+                      const nameVal = editDraft?.name ?? vc.name;
+                      const kindVal = editDraft?.kind ?? vc.kind;
+                      const commandVal = editDraft?.commandOrSetup ?? (vc.commandOrSetup ?? '');
+                      const resultVal = editDraft?.result ?? vc.result;
+                      return (
+                        <form
+                          noValidate
+                          onSubmit={(e) => handleSaveInlineEdit(e, vc)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              cancelInlineEdit();
+                            }
+                          }}
+                          className="rounded-lg border border-[var(--cc-signal-border)] bg-[var(--cc-bg-code)] p-3 space-y-2.5 text-xs"
+                        >
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <div className="sm:col-span-2">
+                              <input
+                                ref={editNameInputRef}
+                                type="text"
+                                aria-label="Verification case name"
+                                aria-invalid={Boolean(editErrors.name)}
+                                value={nameVal}
+                                onChange={(e) => handleEditDraftChange(vc, 'name', e.target.value)}
+                                placeholder="Verification case name"
+                                className="cc-input w-full px-2.5 py-1.5"
+                              />
+                              {editErrors.name && (
+                                <p role="alert" className="mt-1 text-[11px] text-[var(--cc-danger)]">
+                                  {editErrors.name}
+                                </p>
+                              )}
+                            </div>
+                            <select
+                              aria-label="Verification case kind"
+                              value={kindVal}
+                              onChange={(e) =>
+                                handleEditDraftChange(
+                                  vc,
+                                  'kind',
+                                  e.target.value as VerificationCase['kind']
+                                )
+                              }
+                              className="cc-input w-full px-2 py-1.5 self-start"
+                            >
+                              <option value="automated">Automated</option>
+                              <option value="manual">Manual</option>
+                              <option value="benchmark">Benchmark</option>
+                              <option value="visual">Visual</option>
+                            </select>
+                          </div>
                           <input
                             type="text"
-                            aria-label="Verification case name"
-                            value={vc.name}
-                            onChange={(e) => handlePatchVerification(vc.id, { name: e.target.value })}
-                            className="cc-input sm:col-span-2 w-full px-2.5 py-1.5"
-                          />
-                          <select
-                            aria-label="Verification case kind"
-                            value={vc.kind}
+                            aria-label="Command or setup"
+                            value={commandVal}
                             onChange={(e) =>
-                              handlePatchVerification(vc.id, {
-                                kind: e.target.value as VerificationCase['kind'],
-                              })
+                              handleEditDraftChange(vc, 'commandOrSetup', e.target.value)
                             }
-                            className="cc-input w-full px-2 py-1.5"
-                          >
-                            <option value="automated">Automated</option>
-                            <option value="manual">Manual</option>
-                            <option value="benchmark">Benchmark</option>
-                            <option value="visual">Visual</option>
-                          </select>
-                        </div>
-                        <input
-                          type="text"
-                          aria-label="Command or setup"
-                          value={vc.commandOrSetup ?? ''}
-                          onChange={(e) =>
-                            handlePatchVerification(vc.id, {
-                              commandOrSetup: e.target.value || undefined,
-                            })
-                          }
-                          placeholder="Command or setup"
-                          className="cc-input w-full px-2.5 py-1.5 font-mono"
-                        />
-                        <textarea
-                          rows={2}
-                          aria-label="Observed verification result"
-                          value={vc.result}
-                          onChange={(e) => handlePatchVerification(vc.id, { result: e.target.value })}
-                          className="cc-input w-full px-2.5 py-1.5"
-                        />
-                      </div>
-                    )}
+                            placeholder="Command or setup"
+                            className="cc-input w-full px-2.5 py-1.5 font-mono"
+                          />
+                          <div>
+                            <textarea
+                              ref={editResultInputRef}
+                              rows={2}
+                              aria-label="Observed verification result"
+                              aria-invalid={Boolean(editErrors.result)}
+                              value={resultVal}
+                              onChange={(e) => handleEditDraftChange(vc, 'result', e.target.value)}
+                              placeholder="Observed verification result"
+                              className="cc-input w-full px-2.5 py-1.5"
+                            />
+                            {editErrors.result && (
+                              <p role="alert" className="mt-1 text-[11px] text-[var(--cc-danger)]">
+                                {editErrors.result}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex items-center justify-end gap-2 pt-0.5">
+                            <button
+                              type="button"
+                              onClick={cancelInlineEdit}
+                              className="cc-btn-ghost px-2.5 py-1 text-xs"
+                            >
+                              Cancel
+                            </button>
+                            <button type="submit" className="cc-btn-primary px-3 py-1 text-xs">
+                              Save Changes
+                            </button>
+                          </div>
+                        </form>
+                      );
+                    })()}
 
                     {vc.commandOrSetup && (
                       <div className="rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-code)] px-3 py-2 flex items-start justify-between gap-2">
@@ -702,11 +938,11 @@ export function VerificationTab({
         title="Delete Verification Case"
         description={
           pendingDeleteCase
-            ? `Permanently delete the verification case "${
-                pendingDeleteCase.name.length > 120
-                  ? `${pendingDeleteCase.name.slice(0, 117)}…`
-                  : pendingDeleteCase.name
-              }"? This action cannot be undone.`
+            ? `Remove the verification case "${
+                pendingDeleteCase.item.name.length > 120
+                  ? `${pendingDeleteCase.item.name.slice(0, 117)}…`
+                  : pendingDeleteCase.item.name
+              }" from this briefing? You can restore it with Undo from the notification.`
             : ''
         }
         confirmLabel="Delete Case"
@@ -714,10 +950,39 @@ export function VerificationTab({
         tone="danger"
         onConfirm={() => {
           if (pendingDeleteCase) {
-            handleDeleteVerificationCase(pendingDeleteCase.id);
-            if (editingVerId === pendingDeleteCase.id) {
-              setEditingVerId(null);
+            const { item: deleted, index: deletedIndex } = pendingDeleteCase;
+            handleDeleteVerificationCase(deleted.id);
+            if (editingVerId === deleted.id) {
+              cancelInlineEdit();
             }
+            onShowToast?.(`Deleted verification case "${deleted.name}"`, 'info', {
+              action: {
+                label: 'Undo',
+                onClick: () => {
+                  if (onUndo) {
+                    onUndo();
+                    return;
+                  }
+                  onUpdateDoc((prev) => {
+                    const existing = prev.verification ?? {
+                      summary: `Verification evidence for ${prev.vcs.changelistId}`,
+                      cases: [],
+                    };
+                    if (existing.cases.some((c) => c.id === deleted.id)) return prev;
+                    const next = [...existing.cases];
+                    next.splice(Math.min(Math.max(0, deletedIndex), next.length), 0, deleted);
+                    return {
+                      ...prev,
+                      updatedAt: new Date().toISOString(),
+                      verification: {
+                        ...existing,
+                        cases: next,
+                      },
+                    };
+                  });
+                },
+              },
+            });
           }
           setPendingDeleteCase(null);
         }}

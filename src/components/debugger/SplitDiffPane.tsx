@@ -63,6 +63,7 @@ export interface SplitDiffPaneProps {
   activeLineRef: MutableRefObject<HTMLElement | null>;
   activeSearchLineRef: MutableRefObject<HTMLElement | null>;
   onSetRovingRowIdx: (idx: number) => void;
+  onClearSelectedLine?: () => void;
   onLinePointerDown: (x: number, y: number) => void;
   onLineClick: (e: ReactMouseEvent<HTMLElement>, lineNumber: number) => void;
   onCodeRowKeyDown: (
@@ -130,6 +131,7 @@ export function SplitDiffPane({
   activeLineRef,
   activeSearchLineRef,
   onSetRovingRowIdx,
+  onClearSelectedLine,
   onLinePointerDown,
   onLineClick,
   onCodeRowKeyDown,
@@ -138,8 +140,8 @@ export function SplitDiffPane({
   onAskAboutCode,
   onOpenInlineQa,
 }: SplitDiffPaneProps) {
-  const leftRowRefs = useRef<Map<number, HTMLTableRowElement>>(new Map());
-  const rightRowRefs = useRef<Map<number, HTMLTableRowElement>>(new Map());
+  const leftRowRefs = useRef<Map<string, HTMLTableRowElement>>(new Map());
+  const rightRowRefs = useRef<Map<string, HTMLTableRowElement>>(new Map());
   const leftPaneRef = useRef<HTMLDivElement | null>(null);
   const rightPaneRef = useRef<HTMLDivElement | null>(null);
   const removedPointerDownRef = useRef<{ x: number; y: number } | null>(null);
@@ -232,6 +234,7 @@ export function SplitDiffPane({
   }, [
     wrapLines,
     renderedSplitRows,
+    splitHunkHeaders,
     virtualWindow.startIdx,
     selectedLineNumber,
     selectedRemovedRowIdx,
@@ -264,41 +267,6 @@ export function SplitDiffPane({
     setSelectedRemovedRowIdx((prev) => (prev === rowIdx ? null : rowIdx));
   };
 
-  const handleRemovedLineKeyDown = (
-    e: ReactKeyboardEvent<HTMLElement>,
-    rowIdx: number,
-    hasRightLine: boolean
-  ) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      e.stopPropagation();
-      if (selectedLineNumber !== null) {
-        onCodeRowKeyDown(e, rowIdx, selectedLineNumber);
-      }
-      setSelectedRemovedRowIdx((prev) => (prev === rowIdx ? null : rowIdx));
-    } else if (e.key === 'Escape' && selectedRemovedRowIdx !== null) {
-      e.preventDefault();
-      e.stopPropagation();
-      setSelectedRemovedRowIdx(null);
-    } else if (e.key === 'ArrowRight' && hasRightLine) {
-      e.preventDefault();
-      e.stopPropagation();
-      const scrollRoot = e.currentTarget.closest<HTMLElement>('[data-scroll-primary="true"]');
-      scrollRoot?.querySelector<HTMLElement>(`[data-code-row-idx="${rowIdx}"]`)?.focus();
-    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      e.stopPropagation();
-      const scrollRoot = e.currentTarget.closest<HTMLElement>('[data-scroll-primary="true"]');
-      if (!scrollRoot) return;
-      const rows = Array.from(scrollRoot.querySelectorAll<HTMLElement>('[data-removed-row-idx]'));
-      const pos = rows.indexOf(e.currentTarget);
-      const nextPos = e.key === 'ArrowDown' ? pos + 1 : pos - 1;
-      if (nextPos >= 0 && nextPos < rows.length) {
-        rows[nextPos].focus({ preventScroll: false });
-      }
-    }
-  };
-
   const isPinpointActive = Boolean(pinpointChallenge?.active);
   const isPinpointHidingSpoilers = Boolean(
     isPinpointActive &&
@@ -314,6 +282,47 @@ export function SplitDiffPane({
         pinpointChallenge!.targetLines[pinpointChallenge!.targetLines.length - 1] ??
         null)
     : null;
+
+  const handleRemovedLineKeyDown = (
+    e: ReactKeyboardEvent<HTMLElement>,
+    rowIdx: number,
+    oldLineNumber: number,
+    hasRightLine: boolean
+  ) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      e.stopPropagation();
+      if (isPinpointHidingSpoilers) return;
+      if (selectedLineNumber !== null) {
+        if (onClearSelectedLine) {
+          onClearSelectedLine();
+        } else if (!isPinpointActive) {
+          onCodeRowKeyDown(e, rowIdx, selectedLineNumber);
+        }
+      }
+      setSelectedRemovedRowIdx((prev) => (prev === rowIdx ? null : rowIdx));
+    } else if (e.key === 'Escape') {
+      if (selectedRemovedRowIdx !== null) {
+        e.preventDefault();
+        e.stopPropagation();
+        setSelectedRemovedRowIdx(null);
+      } else if (selectedLineNumber !== null) {
+        onCodeRowKeyDown(e, rowIdx, oldLineNumber);
+      }
+    } else if (e.key === 'ArrowRight' && hasRightLine) {
+      e.preventDefault();
+      e.stopPropagation();
+      const scrollRoot = e.currentTarget.closest<HTMLElement>('[data-scroll-primary="true"]');
+      scrollRoot?.querySelector<HTMLElement>(`[data-code-row-idx="${rowIdx}"]`)?.focus();
+    } else if (
+      e.key === 'ArrowDown' ||
+      e.key === 'ArrowUp' ||
+      e.key === 'Home' ||
+      e.key === 'End'
+    ) {
+      onCodeRowKeyDown(e, rowIdx, oldLineNumber);
+    }
+  };
 
   const rowModels: SplitRowViewModel[] = renderedSplitRows.map((row, sliceOffset) => {
     const idx = virtualWindow.startIdx + sliceOffset;
@@ -372,9 +381,13 @@ export function SplitDiffPane({
     const isSearchMatch = searchMatchSet.has(idx);
     const isActiveSearchMatch = idx === activeSearchRowIdx;
     const hasRightMeta = Boolean(rRisks?.length || rQas?.length || isSelectedLine);
+    const isPureDeletion = Boolean(isLeftRemoved && !r);
     const isTabbable = Boolean(r && idx === activeTabbableRowIdx);
     const isLeftTabbable = Boolean(
-      isLeftRemoved && (isSelectedRemoved || (activeTabbableRowIdx === -1 && idx === firstRemovedRowIdx))
+      isLeftRemoved &&
+        (isSelectedRemoved ||
+          (isPureDeletion && idx === activeTabbableRowIdx) ||
+          (activeTabbableRowIdx === -1 && idx === firstRemovedRowIdx))
     );
     const isDimmedBySpotlight =
       !isPinpointHidingSpoilers &&
@@ -456,12 +469,17 @@ export function SplitDiffPane({
 
   const renderLeftCell = (vm: SplitRowViewModel) => {
     const isLeftRemoved = vm.l?.change === 'removed';
+    const isPureDeletion = Boolean(isLeftRemoved && !vm.r);
     const oldLn = vm.l ? (vm.l.oldLineNumber ?? vm.l.lineNumber) : 0;
+    const isLeftFocused = focusedLeftRowIdx === vm.idx;
     const showLeftQuickActions = Boolean(
       isLeftRemoved &&
         vm.l &&
         !vm.isSelectedRemoved &&
-        (hoveredLeftRowIdx === vm.idx || focusedLeftRowIdx === vm.idx)
+        (hoveredLeftRowIdx === vm.idx || isLeftFocused)
+    );
+    const isLeftQuickActionsTabbable = Boolean(
+      isLeftFocused || vm.isSelectedRemoved || vm.isLeftTabbable
     );
 
     const isLeftEmpty = !vm.l;
@@ -517,10 +535,14 @@ export function SplitDiffPane({
               <div
                 role="button"
                 tabIndex={vm.isLeftTabbable ? 0 : -1}
+                data-code-row-idx={isPureDeletion ? vm.idx : undefined}
                 data-removed-row-idx={vm.idx}
                 aria-pressed={vm.isSelectedRemoved}
                 aria-label={`Removed line ${oldLn}: ${vm.l.text.trim().slice(0, 80) || 'blank line'}`}
-                onFocus={() => setFocusedLeftRowIdx(vm.idx)}
+                onFocus={() => {
+                  onSetRovingRowIdx(vm.idx);
+                  setFocusedLeftRowIdx(vm.idx);
+                }}
                 onPointerDown={(e) => {
                   removedPointerDownRef.current = { x: e.clientX, y: e.clientY };
                 }}
@@ -528,7 +550,7 @@ export function SplitDiffPane({
                   removedPointerDownRef.current = { x: e.clientX, y: e.clientY };
                 }}
                 onClick={(e) => handleRemovedLineClick(e, vm.idx)}
-                onKeyDown={(e) => handleRemovedLineKeyDown(e, vm.idx, Boolean(vm.r))}
+                onKeyDown={(e) => handleRemovedLineKeyDown(e, vm.idx, oldLn, Boolean(vm.r))}
                 className="flex items-stretch min-w-0 flex-1 cursor-pointer"
               >
                 <span
@@ -559,7 +581,7 @@ export function SplitDiffPane({
                 >
                   <button
                     type="button"
-                    tabIndex={-1}
+                    tabIndex={isLeftQuickActionsTabbable ? undefined : -1}
                     title="Why was this line removed?"
                     aria-label={`Ask AI: Why was removed line ${oldLn} deleted?`}
                     onMouseDown={(e) => e.preventDefault()}
@@ -568,14 +590,14 @@ export function SplitDiffPane({
                       const { prompt, contextLabel } = buildLineAskAiPayload(activeFile, vm.l!);
                       onAskAboutCode(prompt, contextLabel);
                     }}
-                    className="min-h-[24px] min-w-[24px] inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10.5px] font-sans font-medium bg-[var(--cc-bg-elevated)] border border-[var(--cc-border-default)] text-[var(--cc-accent)] hover:bg-[var(--cc-bg-hover)] leading-none whitespace-nowrap"
+                    className="min-h-[24px] min-w-[24px] inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10.5px] font-sans font-medium bg-[var(--cc-bg-elevated)] border border-[var(--cc-border-default)] text-[var(--cc-accent)] hover:bg-[var(--cc-bg-hover)] leading-none whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-focus-ring)]"
                   >
                     <Sparkles className="w-2.5 h-2.5" />
                     Ask AI
                   </button>
                   <button
                     type="button"
-                    tabIndex={-1}
+                    tabIndex={isLeftQuickActionsTabbable ? undefined : -1}
                     title={`Add Note anchored to line ${oldLn} (removed)`}
                     aria-label={`Add Note for removed line ${oldLn}`}
                     onMouseDown={(e) => e.preventDefault()}
@@ -583,7 +605,7 @@ export function SplitDiffPane({
                       e.stopPropagation();
                       onOpenInlineQa(buildLineInlineQaDraft(activeFile, vm.l!));
                     }}
-                    className="min-h-[24px] min-w-[24px] inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10.5px] font-sans font-medium bg-[var(--cc-bg-elevated)] border border-[var(--cc-border-default)] text-[var(--cc-text-secondary)] hover:text-[var(--cc-text-primary)] leading-none whitespace-nowrap"
+                    className="min-h-[24px] min-w-[24px] inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10.5px] font-sans font-medium bg-[var(--cc-bg-elevated)] border border-[var(--cc-border-default)] text-[var(--cc-text-secondary)] hover:text-[var(--cc-text-primary)] leading-none whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-focus-ring)]"
                   >
                     <MessageSquarePlus className="w-2.5 h-2.5" />
                     Add Note
@@ -954,23 +976,66 @@ export function SplitDiffPane({
 
             {rowModels.map((vm) => {
               const foldHeader = splitHunkHeaders?.get(vm.idx);
+              const rawFoldRange = foldHeader
+                ? `@@ -${foldHeader.oldStart},${foldHeader.oldCount} +${foldHeader.newStart},${foldHeader.newCount} @@`
+                : '';
+              const humanFoldRange = foldHeader
+                ? foldHeader.startLine === foldHeader.endLine
+                  ? `L${foldHeader.startLine}`
+                  : `L${foldHeader.startLine}–L${foldHeader.endLine}`
+                : '';
               return (
                 <Fragment key={vm.idx}>
                   {foldHeader && (
-                    <tr data-split-fold-header="true">
+                    <tr data-split-fold-header="true" data-split-fold-idx={vm.idx}>
                       <td colSpan={2} className="p-0">
                         <div className="flex items-stretch border-y border-[var(--cc-border-subtle)] bg-[var(--cc-diff-hunk-bg)] text-[11px] min-h-[24px] leading-[24px] select-none">
                           <div className="w-11 shrink-0 flex items-center justify-center border-r border-[var(--cc-border-subtle)] bg-[var(--cc-diff-hunk-gutter)] text-[var(--cc-diff-hunk-text)] font-mono">
                             ···
                           </div>
-                          <div className="flex-1 min-w-0 px-3 flex items-center justify-between gap-3 text-[var(--cc-diff-hunk-text)]">
-                            <span className="font-mono truncate inline-flex items-center gap-2 min-w-0">
-                              <span className="truncate">
-                                {foldHeader.headerText}
-                                <span className="font-sans ml-2 opacity-80">
-                                  · {foldHeader.hiddenLines} unchanged{' '}
-                                  {foldHeader.hiddenLines === 1 ? 'line' : 'lines'} hidden
+                          <div className="flex-1 min-w-0 px-3 flex flex-wrap items-center justify-between gap-2 text-[var(--cc-diff-hunk-text)]">
+                            <span className="font-mono inline-flex flex-wrap items-center gap-2 min-w-0">
+                              {foldHeader.symbolContext ? (
+                                <span
+                                  data-split-fold-symbol="true"
+                                  title={`${foldHeader.symbolContext} (${rawFoldRange})`}
+                                  className="inline-flex items-center gap-1.5 min-w-0"
+                                >
+                                  <span className="text-[var(--cc-text-primary)] font-medium truncate max-w-[260px]">
+                                    {foldHeader.symbolContext}
+                                  </span>
+                                  <span className="opacity-85 shrink-0 tabular-nums">
+                                    · {humanFoldRange}
+                                  </span>
                                 </span>
+                              ) : (
+                                <span
+                                  title={rawFoldRange}
+                                  className="shrink-0 tabular-nums"
+                                >
+                                  Hunk {foldHeader.hunkIndex + 1} · {humanFoldRange}
+                                </span>
+                              )}
+                              {(foldHeader.additions > 0 || foldHeader.deletions > 0) && (
+                                <span
+                                  data-split-fold-churn="true"
+                                  className="inline-flex items-center gap-1 font-mono text-[10.5px] tabular-nums shrink-0"
+                                >
+                                  {foldHeader.additions > 0 && (
+                                    <span className="text-[var(--cc-positive)]">
+                                      +{foldHeader.additions}
+                                    </span>
+                                  )}
+                                  {foldHeader.deletions > 0 && (
+                                    <span className="text-[var(--cc-danger)]">
+                                      -{foldHeader.deletions}
+                                    </span>
+                                  )}
+                                </span>
+                              )}
+                              <span className="font-sans opacity-80 truncate">
+                                · {foldHeader.hiddenLines} unchanged{' '}
+                                {foldHeader.hiddenLines === 1 ? 'line' : 'lines'} hidden
                               </span>
                               {foldHeader.riskCount > 0 && (
                                 <span
@@ -1108,23 +1173,71 @@ export function SplitDiffPane({
 
               {rowModels.map((vm) => {
                 const foldHeader = splitHunkHeaders?.get(vm.idx);
+                const rawFoldRange = foldHeader
+                  ? `@@ -${foldHeader.oldStart},${foldHeader.oldCount} +${foldHeader.newStart},${foldHeader.newCount} @@`
+                  : '';
+                const humanFoldRange = foldHeader
+                  ? foldHeader.startLine === foldHeader.endLine
+                    ? `L${foldHeader.startLine}`
+                    : `L${foldHeader.startLine}–L${foldHeader.endLine}`
+                  : '';
                 return (
                   <Fragment key={vm.idx}>
                     {foldHeader && (
-                      <tr data-split-fold-header="true">
+                      <tr
+                        ref={(el) => {
+                          const key = `fold-${vm.idx}`;
+                          if (el) leftRowRefs.current.set(key, el);
+                          else leftRowRefs.current.delete(key);
+                        }}
+                        data-split-fold-header="true"
+                        data-split-fold-idx={vm.idx}
+                      >
                         <td className="p-0">
                           <div className="flex items-stretch border-y border-[var(--cc-border-subtle)] bg-[var(--cc-diff-hunk-bg)] text-[11px] min-h-[24px] leading-[24px] select-none">
                             <div className="w-11 shrink-0 flex items-center justify-center border-r border-[var(--cc-border-subtle)] bg-[var(--cc-diff-hunk-gutter)] text-[var(--cc-diff-hunk-text)] font-mono">
                               ···
                             </div>
                             <div className="flex-1 min-w-0 px-3 flex items-center gap-2 text-[var(--cc-diff-hunk-text)]">
-                              <span className="font-mono truncate inline-flex items-center gap-2 min-w-0">
-                                <span className="truncate">
-                                  {foldHeader.headerText}
-                                  <span className="font-sans ml-2 opacity-80">
-                                    · {foldHeader.hiddenLines} unchanged{' '}
-                                    {foldHeader.hiddenLines === 1 ? 'line' : 'lines'} hidden
+                              <span className="font-mono inline-flex items-center gap-2 min-w-0">
+                                {foldHeader.symbolContext ? (
+                                  <span
+                                    data-split-fold-symbol="true"
+                                    title={`${foldHeader.symbolContext} (${rawFoldRange})`}
+                                    className="inline-flex items-center gap-1.5 min-w-0"
+                                  >
+                                    <span className="text-[var(--cc-text-primary)] font-medium truncate max-w-[220px]">
+                                      {foldHeader.symbolContext}
+                                    </span>
+                                    <span className="opacity-85 shrink-0 tabular-nums">
+                                      · {humanFoldRange}
+                                    </span>
                                   </span>
+                                ) : (
+                                  <span title={rawFoldRange} className="shrink-0 tabular-nums">
+                                    Hunk {foldHeader.hunkIndex + 1} · {humanFoldRange}
+                                  </span>
+                                )}
+                                {(foldHeader.additions > 0 || foldHeader.deletions > 0) && (
+                                  <span
+                                    data-split-fold-churn="true"
+                                    className="inline-flex items-center gap-1 font-mono text-[10.5px] tabular-nums shrink-0"
+                                  >
+                                    {foldHeader.additions > 0 && (
+                                      <span className="text-[var(--cc-positive)]">
+                                        +{foldHeader.additions}
+                                      </span>
+                                    )}
+                                    {foldHeader.deletions > 0 && (
+                                      <span className="text-[var(--cc-danger)]">
+                                        -{foldHeader.deletions}
+                                      </span>
+                                    )}
+                                  </span>
+                                )}
+                                <span className="font-sans opacity-80 truncate">
+                                  · {foldHeader.hiddenLines} unchanged{' '}
+                                  {foldHeader.hiddenLines === 1 ? 'line' : 'lines'} hidden
                                 </span>
                                 {foldHeader.riskCount > 0 && (
                                   <span
@@ -1160,8 +1273,9 @@ export function SplitDiffPane({
                     )}
                     <tr
                       ref={(el) => {
-                        if (el) leftRowRefs.current.set(vm.idx, el);
-                        else leftRowRefs.current.delete(vm.idx);
+                        const key = `row-${vm.idx}`;
+                        if (el) leftRowRefs.current.set(key, el);
+                        else leftRowRefs.current.delete(key);
                       }}
                       data-split-row-idx={vm.idx}
                       data-hunk-start={vm.isHunkStart ? 'true' : undefined}
@@ -1208,7 +1322,15 @@ export function SplitDiffPane({
                 return (
                   <Fragment key={vm.idx}>
                     {foldHeader && (
-                      <tr data-split-fold-header-right="true">
+                      <tr
+                        ref={(el) => {
+                          const key = `fold-${vm.idx}`;
+                          if (el) rightRowRefs.current.set(key, el);
+                          else rightRowRefs.current.delete(key);
+                        }}
+                        data-split-fold-header-right="true"
+                        data-split-fold-idx={vm.idx}
+                      >
                         <td className="p-0">
                           <div className="flex items-stretch justify-end border-y border-[var(--cc-border-subtle)] bg-[var(--cc-diff-hunk-bg)] text-[11px] min-h-[24px] leading-[24px] select-none px-3">
                             {onExpandSplitAll ? (
@@ -1228,8 +1350,9 @@ export function SplitDiffPane({
                     )}
                     <tr
                       ref={(el) => {
-                        if (el) rightRowRefs.current.set(vm.idx, el);
-                        else rightRowRefs.current.delete(vm.idx);
+                        const key = `row-${vm.idx}`;
+                        if (el) rightRowRefs.current.set(key, el);
+                        else rightRowRefs.current.delete(key);
                         if (vm.isFocused) focusedLineRef.current = el;
                         if (vm.isPointerLine) activeLineRef.current = el;
                         if (vm.isActiveSearchMatch) activeSearchLineRef.current = el;

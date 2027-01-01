@@ -14,7 +14,7 @@ import { summarizeRiskDispositions } from '@shared/riskSemantics';
 import { answerQAWithAI } from '@/lib/aiClient';
 import type { ReviewSessionState } from '@/components/ReviewReadinessView';
 import type { TabId } from '@/lib/workspaceShell';
-import type { ToastTone } from './ToastBanner';
+import type { ShowToastOptions, ToastTone } from './ToastBanner';
 
 export interface UseWorkspaceReviewActionsParams {
   doc: ClarityDocument;
@@ -25,7 +25,8 @@ export interface UseWorkspaceReviewActionsParams {
   setReviewSession: Dispatch<SetStateAction<ReviewSessionState>>;
   updateDoc: (updater: (prev: ClarityDocument) => ClarityDocument) => void;
   setHighlightedQaId: (id: string | null) => void;
-  showToast: (message: string, tone?: ToastTone) => void;
+  onUndo?: () => void;
+  showToast: (message: string, tone?: ToastTone, options?: ShowToastOptions) => void;
   touchUpdatedAt?: boolean;
 }
 
@@ -95,6 +96,7 @@ export function useWorkspaceReviewActions({
   setReviewSession,
   updateDoc,
   setHighlightedQaId,
+  onUndo,
   showToast,
   touchUpdatedAt = true,
 }: UseWorkspaceReviewActionsParams) {
@@ -160,14 +162,39 @@ export function useWorkspaceReviewActions({
 
   const handleDeleteQa = useCallback(
     (qaId: string) => {
+      const deletedIndex = doc.qa.findIndex((item) => item.id === qaId);
+      const deleted = deletedIndex >= 0 ? doc.qa[deletedIndex] : undefined;
       updateDoc((prev) => ({
         ...prev,
         ...stamp(),
         qa: prev.qa.filter((item) => item.id !== qaId),
       }));
-      showToast('Removed Q&A thread');
+      showToast(
+        'Removed Q&A thread',
+        'info',
+        deleted
+          ? {
+              action: {
+                label: 'Undo',
+                onClick: () => {
+                  if (onUndo && isAuthorMode) {
+                    onUndo();
+                  } else {
+                    updateDoc((prev) => {
+                      if (prev.qa.some((item) => item.id === deleted.id)) return prev;
+                      const next = [...prev.qa];
+                      next.splice(Math.min(deletedIndex, next.length), 0, deleted);
+                      return { ...prev, ...stamp(), qa: next };
+                    });
+                  }
+                  setHighlightedQaId(deleted.id);
+                },
+              },
+            }
+          : undefined
+      );
     },
-    [showToast, stamp, updateDoc]
+    [doc.qa, isAuthorMode, onUndo, setHighlightedQaId, showToast, stamp, updateDoc]
   );
 
   const handleAskAiToAnswer = useCallback(

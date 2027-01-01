@@ -7,6 +7,7 @@ import {
   Eye,
   Flag,
   HelpCircle,
+  Pin,
 } from 'lucide-react';
 import type { AssumptionItem, CodeLine, QAItem } from '@shared/schema';
 import {
@@ -113,8 +114,10 @@ export const TraceCodeRow = memo(function TraceCodeRow({
         if (dx > 8 || dy > 8) return;
         onToggleLaserLine(idx, line.lineNumber);
       }}
-      className={`relative transition-all duration-150 ${
-        isRemoved ? 'cursor-default' : 'cursor-pointer'
+      className={`group relative transition-all duration-150 ${
+        isRemoved
+          ? 'cursor-default'
+          : 'cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[var(--cc-accent)]/60'
       } ${
         pinpointRowStatus === 'correct'
           ? 'z-10 bg-[var(--cc-positive-soft)] ring-2 ring-inset ring-[var(--cc-positive)]'
@@ -163,11 +166,42 @@ export const TraceCodeRow = memo(function TraceCodeRow({
             ) : pinpointRowStatus === 'revealed' ? (
               <Eye className="w-3 h-3 text-[var(--cc-signal)]" />
             ) : isLaser ? (
-              <span className="w-2 h-2 rounded-full bg-[var(--cc-accent)] animate-pulse" />
+              <Pin className="w-3 h-3 text-[var(--cc-accent)]" aria-hidden="true" />
             ) : isPointerLine ? (
-              <ArrowRight className="w-3 h-3 text-[var(--cc-signal)]" />
+              <>
+                <ArrowRight className="w-3 h-3 text-[var(--cc-signal)] group-hover:hidden group-focus-visible:hidden" />
+                {!isRemoved && !isPinpointPicking && (
+                  <Pin
+                    data-row-pin-cue="true"
+                    className="hidden group-hover:block group-focus-visible:block w-3 h-3 text-[var(--cc-accent)]/85"
+                    aria-hidden="true"
+                  />
+                )}
+              </>
             ) : isInActiveRange ? (
-              <span className="w-1.5 h-1.5 rounded-full bg-[var(--cc-signal)]/75" />
+              <>
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--cc-signal)]/75 group-hover:hidden group-focus-visible:hidden" />
+                {!isRemoved && !isPinpointPicking && (
+                  <Pin
+                    data-row-pin-cue="true"
+                    className="hidden group-hover:block group-focus-visible:block w-3 h-3 text-[var(--cc-accent)]/80"
+                    aria-hidden="true"
+                  />
+                )}
+              </>
+            ) : !isRemoved ? (
+              isPinpointPicking ? (
+                <Crosshair
+                  className="w-3 h-3 text-[var(--cc-violet)] opacity-0 group-hover:opacity-80 group-focus-visible:opacity-80 transition-opacity"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Pin
+                  data-row-pin-cue="true"
+                  className="w-3 h-3 text-[var(--cc-accent)] opacity-0 group-hover:opacity-80 group-focus-visible:opacity-80 transition-opacity"
+                  aria-hidden="true"
+                />
+              )
             ) : null}
           </span>
           <span

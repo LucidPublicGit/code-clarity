@@ -692,23 +692,28 @@ describe('ReviewReadinessView & RevisionsTab risk disposition badges', () => {
     const violatedInput = screen.getByLabelText('Impact if violated') as HTMLInputElement;
     const mitigationInput = screen.getByLabelText('Required Fix (TODO)') as HTMLInputElement;
 
-    // Clearing any field to empty or whitespace-only must NOT commit to doc and displays inline validation hint
+    // Clearing statement to whitespace-only and clicking Save blocks commit and shows role="alert"
     fireEvent.change(statementInput, { target: { value: '   ' } });
     fireEvent.change(violatedInput, { target: { value: '' } });
     fireEvent.change(mitigationInput, { target: { value: '\t  ' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
     expect(onUpdateDoc).not.toHaveBeenCalled();
-    expect(screen.getAllByText('Required — cannot be blank')).toHaveLength(3);
+    expect(screen.getByRole('alert').textContent).toMatch(/statement is required/i);
 
-    // Blurring snaps empty draft back to the valid persisted value and clears its hint
+    // Blurring does NOT silently revert the user's draft
     fireEvent.blur(statementInput);
-    expect(statementInput.value).toBe('Original invariant statement.');
-    expect(screen.getAllByText('Required — cannot be blank')).toHaveLength(2);
+    expect(statementInput.value).toBe('   ');
 
-    // Typing a valid non-empty string commits cleanly
-    fireEvent.change(statementInput, { target: { value: 'Updated invariant statement.' } });
+    // Typing a valid non-empty string does not mutate until Save Changes is clicked
+    fireEvent.change(statementInput, { target: { value: '  Updated invariant statement.  ' } });
+    expect(onUpdateDoc).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
     expect(onUpdateDoc).toHaveBeenCalledTimes(1);
     const updatedDoc = onUpdateDoc.mock.calls[0][0](initialDoc);
     expect(updatedDoc.assumptions?.[0].statement).toBe('Updated invariant statement.');
+    expect(updatedDoc.assumptions?.[0].ifViolated).toBe('Original violation impact.');
+    expect(updatedDoc.assumptions?.[0].guardOrMitigation).toBe('Original mitigation.');
   });
 
   it('honors auditBadgeTone="signal" in mobile WorkspaceNavTabs (renders Clock with signal tone, not red Flag)', () => {

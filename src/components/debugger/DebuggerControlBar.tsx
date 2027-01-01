@@ -25,20 +25,28 @@ import { shortName } from '@shared/pathUtils';
 import { renderInlineMarkdown } from '@/lib/markdown';
 import { ClarityTooltip } from '@/components/ui/ClarityTooltip';
 import { FilePathLabel } from '../ScrollAffordance';
-import { ViewportToolsCluster } from './CodeViewportToolbar';
+import { FileTriageControls, ViewportToolsCluster } from './CodeViewportToolbar';
+import type { UnifiedHunkHeader } from './codeViewportHelpers';
 import { DEFAULT_RECHECK_REASON, type DiffDisplayMode, type MobilePane } from './types';
 
 export interface DebuggerUnifiedViewportToolbarProps {
+  activeFileReviewed?: boolean;
+  canToggleFileReviewed?: boolean;
   diffMode: DiffDisplayMode;
   wrapLines: boolean;
   spotlightEnabled: boolean;
   isPinpointPicking?: boolean;
   isOffActiveStep: boolean;
   hunkCount: number;
+  currentHunkIndex?: number | null;
+  hunks?: UnifiedHunkHeader[];
+  activeHunkHeaderIndex?: number | null;
   searchOpen: boolean;
   searchInputRef: RefObject<HTMLInputElement | null>;
+  onToggleFileReviewed?: (fileId: string) => void;
   onJumpToActiveStep: () => void;
   onJumpHunk: (dir: -1 | 1) => void;
+  onJumpToHunkHeader?: (hunk: UnifiedHunkHeader) => void;
   onSetDiffMode: (mode: DiffDisplayMode) => void;
   onToggleWrapLines: () => void;
   onToggleSpotlight: () => void;
@@ -64,6 +72,7 @@ export interface DebuggerControlBarProps {
   canGenerateTraces: boolean;
   canEditStep: boolean;
   predictMode?: boolean;
+  preferredDiffLine?: number;
   viewportToolbar?: DebuggerUnifiedViewportToolbarProps;
   onTogglePredictMode?: () => void;
   onToggleLeftRail: () => void;
@@ -97,6 +106,7 @@ export function DebuggerControlBar({
   canGenerateTraces,
   canEditStep,
   predictMode = false,
+  preferredDiffLine,
   viewportToolbar,
   onTogglePredictMode,
   onToggleLeftRail,
@@ -283,6 +293,25 @@ export function DebuggerControlBar({
               />
             </div>
           )}
+
+          {viewportToolbar &&
+            activeFile &&
+            viewportToolbar.canToggleFileReviewed &&
+            viewportToolbar.onToggleFileReviewed && (
+              <div
+                className={`${
+                  mobilePane === 'code' ? 'inline-flex' : 'hidden lg:inline-flex'
+                } shrink-0`}
+              >
+                <FileTriageControls
+                  activeFile={activeFile}
+                  activeFileReviewed={Boolean(viewportToolbar.activeFileReviewed)}
+                  canToggleFileReviewed={Boolean(viewportToolbar.canToggleFileReviewed)}
+                  onToggleFileReviewed={viewportToolbar.onToggleFileReviewed}
+                  compactLabels={true}
+                />
+              </div>
+            )}
 
           {viewportToolbar?.isOffActiveStep && (
             <ClarityTooltip label="Return to current execution step">
@@ -501,7 +530,7 @@ export function DebuggerControlBar({
                           : (idx - 1 + buttons.length) % buttons.length;
                       buttons[nextIdx]?.focus();
                     }}
-                    className="cc-animate-fade absolute right-0 top-full mt-1 z-40 w-[min(24rem,calc(100vw-1.5rem))] max-h-[min(60vh,24rem)] overflow-y-auto rounded-lg border border-[var(--cc-border-strong)] bg-[var(--cc-bg-elevated)] shadow-xl p-1.5"
+                    className="cc-animate-fade absolute right-0 top-full mt-1 z-40 w-[min(24rem,calc(100vw-1.5rem))] max-h-[min(60dvh,24rem)] overflow-y-auto rounded-lg border border-[var(--cc-border-strong)] bg-[var(--cc-bg-elevated)] shadow-xl p-1.5"
                   >
                     <div className="flex items-center justify-between gap-2 px-2 py-1 mb-1 border-b border-[var(--cc-border-subtle)]">
                       <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--cc-text-muted)]">
@@ -616,9 +645,10 @@ export function DebuggerControlBar({
                     onClick={() =>
                       onOpenInDiff(
                         activeFile.id,
-                        currentStep && currentStep.fileId === activeFile.id
-                          ? currentStep.startLine
-                          : undefined
+                        preferredDiffLine ??
+                          (currentStep && currentStep.fileId === activeFile.id
+                            ? currentStep.startLine
+                            : undefined)
                       )
                     }
                     aria-label="View Diff"
@@ -689,6 +719,10 @@ export function DebuggerControlBar({
                 hideDebuggerControls={false}
                 isPinpointPicking={viewportToolbar.isPinpointPicking}
                 hunkCount={viewportToolbar.hunkCount}
+                currentHunkIndex={viewportToolbar.currentHunkIndex}
+                hunks={viewportToolbar.hunks}
+                activeHunkHeaderIndex={viewportToolbar.activeHunkHeaderIndex}
+                onJumpToHunkHeader={viewportToolbar.onJumpToHunkHeader}
                 searchOpen={viewportToolbar.searchOpen}
                 searchInputRef={viewportToolbar.searchInputRef}
                 onJumpHunk={viewportToolbar.onJumpHunk}

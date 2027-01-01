@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -135,6 +135,9 @@ export function CodeExampleCard({
     return loadDocRecallMap(docId)[recallId]?.attemptCount ?? 0;
   });
   const [showPinpointHint, setShowPinpointHint] = useState(false);
+  const [activePinpointLine, setActivePinpointLine] = useState<number>(1);
+  const lineRowRefs = useRef<Map<number, HTMLDivElement>>(new Map());
+  const pinpointToggleBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const syncSavedPinpoint = useCallback(() => {
     if (!docId || !recallId) {
@@ -153,6 +156,7 @@ export function CodeExampleCard({
     setPinpointStatus('picking');
     setPickedLine(null);
     setShowPinpointHint(false);
+    setActivePinpointLine(1);
     syncSavedPinpoint();
   }, [docId, recallId, syncSavedPinpoint]);
 
@@ -205,18 +209,32 @@ export function CodeExampleCard({
     return pinpointTargets[pinpointTargets.length - 1] ?? null;
   }, [isPinpointResolved, pickedLine, pinpointTargetSet, pinpointTargets]);
 
+  const effectivePinpointLine = Math.max(
+    1,
+    Math.min(Math.max(1, lines.length), activePinpointLine)
+  );
+
+  const exitPinpointMode = (returnFocus = false) => {
+    setPinpointActive(false);
+    setPinpointStatus('picking');
+    setPickedLine(null);
+    setShowPinpointHint(false);
+    setActivePinpointLine(1);
+    if (returnFocus) {
+      pinpointToggleBtnRef.current?.focus();
+    }
+  };
+
   const handleTogglePinpoint = () => {
     if (pinpointActive) {
-      setPinpointActive(false);
-      setPinpointStatus('picking');
-      setPickedLine(null);
-      setShowPinpointHint(false);
+      exitPinpointMode(false);
       return;
     }
     setPinpointActive(true);
     setPinpointStatus('picking');
     setPickedLine(null);
     setShowPinpointHint(false);
+    setActivePinpointLine(1);
   };
 
   const handlePickLine = (lineNum: number) => {
@@ -329,6 +347,7 @@ export function CodeExampleCard({
           </span>
           {hasPinpoint && (
             <button
+              ref={pinpointToggleBtnRef}
               type="button"
               onClick={handleTogglePinpoint}
               aria-pressed={pinpointActive}
@@ -489,8 +508,14 @@ export function CodeExampleCard({
             return (
               <Fragment key={i}>
                 <div
+                  ref={(el) => {
+                    if (el) lineRowRefs.current.set(lineNum, el);
+                    else lineRowRefs.current.delete(lineNum);
+                  }}
                   role={pinpointActive ? 'button' : undefined}
-                  tabIndex={pinpointActive ? 0 : undefined}
+                  tabIndex={
+                    pinpointActive ? (lineNum === effectivePinpointLine ? 0 : -1) : undefined
+                  }
                   aria-label={
                     pinpointActive
                       ? `Select line ${lineNum}: ${line.trim().slice(0, 80) || 'blank line'}`
@@ -501,13 +526,44 @@ export function CodeExampleCard({
                   data-pinpoint-status={
                     isPinpointCorrect ? 'correct' : isPinpointMiss ? 'miss' : undefined
                   }
-                  onClick={pinpointActive ? () => handlePickLine(lineNum) : undefined}
+                  onFocus={pinpointActive ? () => setActivePinpointLine(lineNum) : undefined}
+                  onClick={
+                    pinpointActive
+                      ? () => {
+                          setActivePinpointLine(lineNum);
+                          handlePickLine(lineNum);
+                        }
+                      : undefined
+                  }
                   onKeyDown={
                     pinpointActive
                       ? (e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
+                          if (e.key === 'ArrowDown') {
                             e.preventDefault();
+                            const nextLine = Math.min(lines.length, lineNum + 1);
+                            setActivePinpointLine(nextLine);
+                            lineRowRefs.current.get(nextLine)?.focus();
+                          } else if (e.key === 'ArrowUp') {
+                            e.preventDefault();
+                            const prevLine = Math.max(1, lineNum - 1);
+                            setActivePinpointLine(prevLine);
+                            lineRowRefs.current.get(prevLine)?.focus();
+                          } else if (e.key === 'Home') {
+                            e.preventDefault();
+                            setActivePinpointLine(1);
+                            lineRowRefs.current.get(1)?.focus();
+                          } else if (e.key === 'End') {
+                            e.preventDefault();
+                            setActivePinpointLine(lines.length);
+                            lineRowRefs.current.get(lines.length)?.focus();
+                          } else if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setActivePinpointLine(lineNum);
                             handlePickLine(lineNum);
+                          } else if (e.key === 'Escape') {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            exitPinpointMode(true);
                           }
                         }
                       : undefined

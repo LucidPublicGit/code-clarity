@@ -1,5 +1,6 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Clock, Flag } from 'lucide-react';
+import { getScrollBehavior } from '@/lib/motion';
 import {
   handleTablistKeyDown,
   NAV_TABS,
@@ -77,6 +78,18 @@ export function WorkspaceNavTabs({
   const tabRefs = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({});
   const tabIds = useMemo(() => tabs.map((t) => t.id), [tabs]);
 
+  useEffect(() => {
+    if (variant !== 'mobile') return;
+    const activeEl = tabRefs.current[activeTab];
+    if (activeEl && typeof activeEl.scrollIntoView === 'function') {
+      activeEl.scrollIntoView({
+        inline: 'nearest',
+        block: 'nearest',
+        behavior: getScrollBehavior('smooth'),
+      });
+    }
+  }, [variant, activeTab]);
+
   if (variant === 'desktop') {
     return (
       <nav
@@ -135,6 +148,7 @@ export function WorkspaceNavTabs({
         fadeFrom="from-[var(--cc-bg-shell)]"
         role="tablist"
         ariaLabel="Primary views"
+        showChevrons
         depsKey={depsKey}
       >
         {tabs.map(({ id, label, fullLabel, description, icon: Icon }, idx) => {

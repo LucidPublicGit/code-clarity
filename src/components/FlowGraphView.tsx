@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { BugPlay, GitFork, Sparkles } from 'lucide-react';
+import { getScrollBehavior } from '@/lib/motion';
 import { useReadingDepth } from '@/lib/readingDepth';
 import { FlowGraphCanvas } from './flow/FlowGraphCanvas';
 import { FlowInspector } from './flow/FlowInspector';
@@ -38,6 +39,30 @@ export type { FlowGraphViewProps };
 
 const MIN_CANVAS_WIDTH_PX = 320;
 const SKIM_DEFAULT_BOTTOM_HEIGHT_PCT = 32;
+const OVERLAY_DIALOG_SELECTOR =
+  '[role="dialog"], [role="alertdialog"], [role="menu"], [data-cc-nested-lightbox="true"]';
+
+function isEditableElement(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return (
+    target.tagName === 'INPUT' ||
+    target.tagName === 'TEXTAREA' ||
+    target.tagName === 'SELECT' ||
+    target.isContentEditable ||
+    Boolean(target.closest('input, textarea, select, [contenteditable="true"]'))
+  );
+}
+
+function hasOpenOverlayDialog(): boolean {
+  if (typeof document === 'undefined') return false;
+  const overlays = document.querySelectorAll(OVERLAY_DIALOG_SELECTOR);
+  for (const el of overlays) {
+    if (el instanceof HTMLElement && el.hidden) continue;
+    if (el.getAttribute('aria-hidden') === 'true') continue;
+    return true;
+  }
+  return false;
+}
 
 function hasSavedBottomHeightPref(): boolean {
   if (typeof window === 'undefined') return false;
@@ -306,6 +331,42 @@ export function FlowGraphView({
     setInspectorOpen(false);
   }, []);
 
+  const scrollCanvasToSelected = useCallback(
+    (targetZoom: number, immediate = false): boolean => {
+      const el = canvasRef.current;
+      if (!el) return false;
+      const targetNode = layout.nodes.find(
+        (n) => n.trace.id === selected.traceId && n.step.id === selected.stepId
+      );
+      if (!targetNode) return false;
+
+      const centerX = (targetNode.x + targetNode.w / 2) * targetZoom;
+      const centerY = (targetNode.y + targetNode.h / 2) * targetZoom;
+      const nextLeft = Math.max(0, Math.round(centerX - el.clientWidth / 2));
+      const nextTop = Math.max(0, Math.round(centerY - el.clientHeight / 2));
+
+      if (immediate) {
+        el.scrollLeft = nextLeft;
+        el.scrollTop = nextTop;
+      } else if (typeof el.scrollTo === 'function') {
+        el.scrollTo({
+          left: nextLeft,
+          top: nextTop,
+          behavior: getScrollBehavior('smooth'),
+        });
+      } else {
+        el.scrollLeft = nextLeft;
+        el.scrollTop = nextTop;
+      }
+      return true;
+    },
+    [layout.nodes, selected.stepId, selected.traceId]
+  );
+
+  const handleCenterSelectedStep = useCallback(() => {
+    scrollCanvasToSelected(zoom, false);
+  }, [scrollCanvasToSelected, zoom]);
+
   const handleFitToView = useCallback(() => {
     const el = canvasRef.current;
     if (!el || layout.width <= 0 || layout.height <= 0) return;
@@ -314,15 +375,20 @@ export function FlowGraphView({
     const fitScale = Math.min((vw - 48) / layout.width, (vh - 48) / layout.height, 1);
     const clamped = Math.min(1, Math.max(MIN_ZOOM, Number(fitScale.toFixed(2))));
     setZoom(clamped);
-    el.scrollLeft = 0;
-    el.scrollTop = 0;
-    requestAnimationFrame(() => {
-      if (canvasRef.current) {
-        canvasRef.current.scrollLeft = 0;
-        canvasRef.current.scrollTop = 0;
+
+    const applyScroll = () => {
+      const currentEl = canvasRef.current;
+      if (!currentEl) return;
+      if (fitScale <= MIN_ZOOM && scrollCanvasToSelected(clamped, true)) {
+        return;
       }
-    });
-  }, [layout.height, layout.width]);
+      currentEl.scrollLeft = 0;
+      currentEl.scrollTop = 0;
+    };
+
+    applyScroll();
+    requestAnimationFrame(applyScroll);
+  }, [layout.height, layout.width, scrollCanvasToSelected]);
 
   const handleZoomOut = useCallback(() => {
     setZoom((z) => Math.max(MIN_ZOOM, Number((z - 0.15).toFixed(2))));
@@ -335,6 +401,58 @@ export function FlowGraphView({
   const handleZoomReset = useCallback(() => {
     setZoom(1);
   }, []);
+
+  useEffect(() => {
+    if (!hasTraces || viewMode !== 'graph' || typeof window === 'undefined') {
+      return;
+    }
+
+    const handleWindowKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) {
+        return;
+      }
+      if (
+        isEditableElement(e.target) ||
+        isEditableElement(document.activeElement) ||
+        hasOpenOverlayDialog()
+      ) {
+        return;
+      }
+
+      if (e.key === '+' || e.key === '=') {
+        e.preventDefault();
+        e.stopPropagation();
+        handleZoomIn();
+      } else if (e.key === '-' || e.key === '_') {
+        e.preventDefault();
+        e.stopPropagation();
+        handleZoomOut();
+      } else if (e.key === '0') {
+        e.preventDefault();
+        e.stopPropagation();
+        handleZoomReset();
+      } else if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        e.stopPropagation();
+        handleFitToView();
+      } else if (e.key === 'c' || e.key === 'C') {
+        e.preventDefault();
+        e.stopPropagation();
+        handleCenterSelectedStep();
+      }
+    };
+
+    window.addEventListener('keydown', handleWindowKeyDown);
+    return () => window.removeEventListener('keydown', handleWindowKeyDown);
+  }, [
+    handleCenterSelectedStep,
+    handleFitToView,
+    handleZoomIn,
+    handleZoomOut,
+    handleZoomReset,
+    hasTraces,
+    viewMode,
+  ]);
 
   const handleToggleCollapse = useCallback((key: string) => {
     setCollapsedKeys((prev) => {

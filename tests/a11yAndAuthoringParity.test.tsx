@@ -245,7 +245,7 @@ describe('AC-1: Critical ARIA & Landmark Fixes', () => {
     expect(detailsSection.tagName.toLowerCase()).toBe('section');
 
     // AC-2: ConceptDetailPanel aria-pressed & min-h-[24px] edit-chip buttons
-    const understoodBtn = screen.getByRole('button', { name: /Mark Understood/i });
+    const understoodBtn = screen.getByRole('button', { name: /^Mark Understood$/i });
     expect(understoodBtn.getAttribute('aria-pressed')).toBe('false');
 
     const editBtn = screen.getByRole('button', { name: /Edit Concept/i });
@@ -534,7 +534,8 @@ describe('AC-4: Authoring Parity in Q&A, Decisions & Verification', () => {
     });
 
     expect((contextField as HTMLTextAreaElement).value).toBe('Updated latency & auth constraint');
-    expect(screen.getAllByText('Updated latency & auth constraint').length).toBeGreaterThanOrEqual(2);
+    fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
+    expect(screen.getByText('Updated latency & auth constraint')).toBeTruthy();
   });
 
   it('VerificationTab supports inline editing of kind for an existing verification case', () => {
@@ -560,6 +561,7 @@ describe('AC-4: Authoring Parity in Q&A, Decisions & Verification', () => {
 
     fireEvent.change(kindSelect, { target: { value: 'benchmark' } });
     expect((kindSelect as HTMLSelectElement).value).toBe('benchmark');
+    fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
     expect(screen.getByText('benchmark')).toBeTruthy();
   });
 });

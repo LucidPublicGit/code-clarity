@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -29,8 +29,9 @@ import {
   type RiskTone,
 } from '@shared/riskSemantics';
 import { renderInlineMarkdown } from '@/lib/markdown';
+import { getScrollBehavior } from '@/lib/motion';
 import { useReadingDepth } from '@/lib/readingDepth';
-import type { FileIndex } from './types';
+import type { FileIndex, ReadinessShowToastFn } from './types';
 import {
   AnchorCodeSnippet,
   DEFAULT_RECHECK_REASON,
@@ -110,9 +111,13 @@ export interface AssumptionsTabProps {
   auditingRisks: boolean;
   aiProviderLabel?: string;
   fileIndex: FileIndex;
+  highlightedAssumptionId?: string | null;
+  highlightNonce?: number;
   onUpdateDoc: (updater: (prev: ClarityDocument) => ClarityDocument) => void;
   onRunAiRiskAudit?: () => void;
   onJumpToAnchor: (anchor: CodeAnchor) => void;
+  onShowToast?: ReadinessShowToastFn;
+  onUndo?: () => void;
 }
 
 export function AssumptionsTab({
@@ -121,9 +126,13 @@ export function AssumptionsTab({
   auditingRisks,
   aiProviderLabel,
   fileIndex,
+  highlightedAssumptionId = null,
+  highlightNonce,
   onUpdateDoc,
   onRunAiRiskAudit,
   onJumpToAnchor,
+  onShowToast,
+  onUndo,
 }: AssumptionsTabProps) {
   const fieldPrefix = useId();
   const matrixPanelId = useId();
@@ -139,15 +148,22 @@ export function AssumptionsTab({
     ifViolated: string;
     guardOrMitigation: string;
   } | null>(null);
-  const [pendingDeleteAssumption, setPendingDeleteAssumption] = useState<AssumptionItem | null>(
-    null
-  );
+  const [editError, setEditError] = useState<string | null>(null);
+  const editStatementInputRef = useRef<HTMLInputElement | null>(null);
+  const cardRefs = useRef<Map<string, HTMLElement>>(new Map());
+  const [activeHighlightedId, setActiveHighlightedId] = useState<string | null>(null);
+  const [pendingDeleteAssumption, setPendingDeleteAssumption] = useState<{
+    item: AssumptionItem;
+    index: number;
+  } | null>(null);
   const [unresolvedOnly, setUnresolvedOnly] = useState(false);
   const [severityFilter, setSeverityFilter] = useState<'all' | AssumptionItem['severity']>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | AssumptionItem['status']>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [showAddAssumption, setShowAddAssumption] = useState(false);
   const [newAsmStatement, setNewAsmStatement] = useState('');
+  const [addError, setAddError] = useState<string | null>(null);
+  const newAsmStatementRef = useRef<HTMLInputElement | null>(null);
   const [newAsmCategory, setNewAsmCategory] = useState<AssumptionItem['category']>('state');
   const [newAsmSeverity, setNewAsmSeverity] = useState<AssumptionItem['severity']>('medium');
   const [newAsmStatus, setNewAsmStatus] = useState<AssumptionItem['status']>('unverified');
@@ -173,9 +189,68 @@ export function AssumptionsTab({
     setSearchQuery('');
     setEditingAsmId(null);
     setEditDraft(null);
+    setEditError(null);
+    setAddError(null);
     setExpandedHandledIds(new Set());
     setExpandedSnippetIds(new Set());
+    setActiveHighlightedId(null);
   }, [doc.id]);
+
+  useEffect(() => {
+    if (!highlightedAssumptionId) {
+      setActiveHighlightedId(null);
+      return;
+    }
+    const targetItem = (doc.assumptions ?? []).find((a) => a.id === highlightedAssumptionId);
+    if (!targetItem) return;
+
+    setUnresolvedOnly(false);
+    setSeverityFilter('all');
+    setStatusFilter('all');
+    setSearchQuery('');
+    if (targetItem.status === 'verified') {
+      setExpandedHandledIds((prev) => {
+        if (prev.has(targetItem.id)) return prev;
+        const next = new Set(prev);
+        next.add(targetItem.id);
+        return next;
+      });
+    }
+    setActiveHighlightedId(targetItem.id);
+
+    const rafId = window.requestAnimationFrame(() => {
+      const cardEl = cardRefs.current.get(targetItem.id);
+      if (cardEl && typeof cardEl.scrollIntoView === 'function') {
+        cardEl.scrollIntoView({
+          behavior: getScrollBehavior('smooth'),
+          block: 'center',
+        });
+      }
+    });
+    const timerId = window.setTimeout(() => {
+      setActiveHighlightedId((current) => (current === targetItem.id ? null : current));
+    }, 2800);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(timerId);
+    };
+  }, [doc.assumptions, highlightedAssumptionId, highlightNonce]);
+
+  useEffect(() => {
+    setAddError(null);
+    if (!isAuthorMode) {
+      setEditingAsmId(null);
+      setEditDraft(null);
+      setEditError(null);
+    }
+  }, [isAuthorMode]);
+
+  useEffect(() => {
+    if (editingAsmId) {
+      editStatementInputRef.current?.focus();
+    }
+  }, [editingAsmId]);
 
   const toggleHandledExpanded = (id: string) => {
     setExpandedHandledIds((prev) => {
@@ -347,6 +422,22 @@ export function AssumptionsTab({
     }));
   };
 
+  const openInlineEdit = (item: AssumptionItem) => {
+    setEditingAsmId(item.id);
+    setEditDraft({
+      statement: item.statement,
+      ifViolated: item.ifViolated,
+      guardOrMitigation: item.guardOrMitigation,
+    });
+    setEditError(null);
+  };
+
+  const cancelInlineEdit = () => {
+    setEditingAsmId(null);
+    setEditDraft(null);
+    setEditError(null);
+  };
+
   const handleInlineDraftChange = (
     item: AssumptionItem,
     field: 'statement' | 'ifViolated' | 'guardOrMitigation',
@@ -358,19 +449,31 @@ export function AssumptionsTab({
       guardOrMitigation: prev?.guardOrMitigation ?? item.guardOrMitigation,
       [field]: nextValue,
     }));
-    if (nextValue.trim().length > 0) {
-      handlePatchAssumption(item.id, { [field]: nextValue });
+    if (field === 'statement' && nextValue.trim().length > 0) {
+      setEditError(null);
     }
   };
 
-  const handleInlineDraftBlur = (
-    item: AssumptionItem,
-    field: 'statement' | 'ifViolated' | 'guardOrMitigation'
-  ) => {
-    setEditDraft((prev) => {
-      if (!prev || prev[field].trim().length > 0) return prev;
-      return { ...prev, [field]: item[field] };
+  const handleSaveInlineEdit = (e: React.FormEvent, item: AssumptionItem) => {
+    e.preventDefault();
+    const draft = editDraft ?? {
+      statement: item.statement,
+      ifViolated: item.ifViolated,
+      guardOrMitigation: item.guardOrMitigation,
+    };
+    const trimmedStatement = draft.statement.trim();
+    if (!trimmedStatement) {
+      setEditError('Risk or assumption statement is required.');
+      editStatementInputRef.current?.focus();
+      return;
+    }
+
+    handlePatchAssumption(item.id, {
+      statement: trimmedStatement,
+      ifViolated: draft.ifViolated.trim() || item.ifViolated,
+      guardOrMitigation: draft.guardOrMitigation.trim() || item.guardOrMitigation,
     });
+    cancelInlineEdit();
   };
 
   const handleDeleteAssumption = (id: string) => {
@@ -381,9 +484,19 @@ export function AssumptionsTab({
     }));
   };
 
+  const closeAddAssumption = () => {
+    setShowAddAssumption(false);
+    setAddError(null);
+  };
+
   const handleAddAssumption = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newAsmStatement.trim()) return;
+    const trimmedStatement = newAsmStatement.trim();
+    if (!trimmedStatement) {
+      setAddError('Risk or assumption statement is required.');
+      newAsmStatementRef.current?.focus();
+      return;
+    }
 
     const selectedFile = newAsmFileId ? fileIndex.byId.get(newAsmFileId) : undefined;
     const parsedLine = isAuthorMode ? Number.parseInt(newAsmLine, 10) : Number.NaN;
@@ -401,7 +514,7 @@ export function AssumptionsTab({
     const item: AssumptionItem = isAuthorMode
       ? {
           id: createUniqueId('asm'),
-          statement: newAsmStatement.trim(),
+          statement: trimmedStatement,
           category: newAsmCategory,
           severity: newAsmSeverity,
           ifViolated: newAsmIfViolated.trim() || 'Potential runtime bug or unexpected behavior.',
@@ -411,7 +524,7 @@ export function AssumptionsTab({
         }
       : {
           id: createUniqueId('asm'),
-          statement: newAsmStatement.trim(),
+          statement: trimmedStatement,
           category: 'state',
           severity: newAsmSeverity,
           ifViolated: 'Flagged during review for follow-up.',
@@ -430,6 +543,7 @@ export function AssumptionsTab({
     setNewAsmIfViolated('');
     setNewAsmGuard('');
     setNewAsmLine('');
+    setAddError(null);
     setShowAddAssumption(false);
   };
 
@@ -470,7 +584,10 @@ export function AssumptionsTab({
             )}
             <button
               type="button"
-              onClick={() => setShowAddAssumption((v) => !v)}
+              onClick={() => {
+                setAddError(null);
+                setShowAddAssumption((v) => !v);
+              }}
               className="cc-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
             >
               {isAuthorMode ? (
@@ -554,6 +671,7 @@ export function AssumptionsTab({
       {/* Author Full Form vs. Reviewer Compact Quick-Flag Form */}
       {showAddAssumption && (
         <form
+          noValidate
           onSubmit={handleAddAssumption}
           className="rounded-xl border border-[var(--cc-accent-border)] bg-[var(--cc-bg-surface)] p-4 space-y-3"
         >
@@ -570,14 +688,31 @@ export function AssumptionsTab({
                   Risk or Assumption *
                 </label>
                 <input
+                  ref={newAsmStatementRef}
                   id={`${fieldPrefix}-statement`}
                   type="text"
-                  required
+                  aria-required="true"
+                  aria-invalid={Boolean(addError)}
+                  aria-describedby={addError ? `${fieldPrefix}-statement-error` : undefined}
                   value={newAsmStatement}
-                  onChange={(e) => setNewAsmStatement(e.target.value)}
+                  onChange={(e) => {
+                    setNewAsmStatement(e.target.value);
+                    if (addError && e.target.value.trim().length > 0) {
+                      setAddError(null);
+                    }
+                  }}
                   placeholder="e.g. Auth middleware always runs before route handlers"
                   className="cc-input w-full px-3 py-1.5 text-xs"
                 />
+                {addError && (
+                  <p
+                    id={`${fieldPrefix}-statement-error`}
+                    role="alert"
+                    className="mt-1 text-[11px] text-[var(--cc-danger)]"
+                  >
+                    {addError}
+                  </p>
+                )}
               </div>
               <div>
                 <label
@@ -729,14 +864,31 @@ export function AssumptionsTab({
                   Risk or Assumption *
                 </label>
                 <input
+                  ref={newAsmStatementRef}
                   id={`${fieldPrefix}-statement`}
                   type="text"
-                  required
+                  aria-required="true"
+                  aria-invalid={Boolean(addError)}
+                  aria-describedby={addError ? `${fieldPrefix}-statement-error` : undefined}
                   value={newAsmStatement}
-                  onChange={(e) => setNewAsmStatement(e.target.value)}
+                  onChange={(e) => {
+                    setNewAsmStatement(e.target.value);
+                    if (addError && e.target.value.trim().length > 0) {
+                      setAddError(null);
+                    }
+                  }}
                   placeholder="Describe the edge case or concern to flag…"
                   className="cc-input w-full px-3 py-1.5 text-xs"
                 />
+                {addError && (
+                  <p
+                    id={`${fieldPrefix}-statement-error`}
+                    role="alert"
+                    className="mt-1 text-[11px] text-[var(--cc-danger)]"
+                  >
+                    {addError}
+                  </p>
+                )}
               </div>
               <div>
                 <label
@@ -784,7 +936,7 @@ export function AssumptionsTab({
           <div className="flex items-center justify-end gap-2 pt-1">
             <button
               type="button"
-              onClick={() => setShowAddAssumption(false)}
+              onClick={closeAddAssumption}
               className="cc-btn-secondary px-3 py-1.5 text-xs"
             >
               Cancel
@@ -1016,7 +1168,10 @@ export function AssumptionsTab({
               <div className="flex flex-wrap items-center justify-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setShowAddAssumption(true)}
+                  onClick={() => {
+                    setAddError(null);
+                    setShowAddAssumption(true);
+                  }}
                   className="cc-btn-secondary cc-touch-pill inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
                 >
                   {isAuthorMode ? (
@@ -1142,17 +1297,12 @@ export function AssumptionsTab({
                   <>
                     <button
                       type="button"
+                      aria-expanded={editingAsmId === item.id}
                       onClick={() => {
                         if (editingAsmId === item.id) {
-                          setEditingAsmId(null);
-                          setEditDraft(null);
+                          cancelInlineEdit();
                         } else {
-                          setEditingAsmId(item.id);
-                          setEditDraft({
-                            statement: item.statement,
-                            ifViolated: item.ifViolated,
-                            guardOrMitigation: item.guardOrMitigation,
-                          });
+                          openInlineEdit(item);
                         }
                       }}
                       title="Edit risk"
@@ -1163,7 +1313,10 @@ export function AssumptionsTab({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setPendingDeleteAssumption(item)}
+                      onClick={() => {
+                        const index = assumptions.findIndex((a) => a.id === item.id);
+                        setPendingDeleteAssumption({ item, index: index >= 0 ? index : 0 });
+                      }}
                       title="Delete risk"
                       aria-label="Delete risk"
                       className="cc-touch-target p-2 sm:p-1.5 rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-code)] text-[var(--cc-text-muted)] hover:text-[var(--cc-danger)] hover:border-[var(--cc-danger-border)] transition-colors inline-flex items-center justify-center"
@@ -1175,13 +1328,24 @@ export function AssumptionsTab({
               </div>
             );
 
+            const isHighlighted = activeHighlightedId === item.id;
+
             if (!isCardExpanded) {
               return (
                 <article
                   key={item.id}
+                  ref={(node) => {
+                    if (node) cardRefs.current.set(item.id, node);
+                    else cardRefs.current.delete(item.id);
+                  }}
                   data-testid={`assumption-card-${item.id}`}
                   data-risk-status={item.status}
-                  className={`rounded-xl border px-3.5 py-2.5 transition-colors ${toneStyle.card}`}
+                  data-highlighted={isHighlighted ? 'true' : undefined}
+                  className={`rounded-xl border px-3.5 py-2.5 transition-all ${toneStyle.card} ${
+                    isHighlighted
+                      ? 'ring-2 ring-[var(--cc-accent)] ring-offset-1 ring-offset-[var(--cc-bg-canvas)]'
+                      : ''
+                  }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <button
@@ -1249,9 +1413,18 @@ export function AssumptionsTab({
             return (
               <article
                 key={item.id}
+                ref={(node) => {
+                  if (node) cardRefs.current.set(item.id, node);
+                  else cardRefs.current.delete(item.id);
+                }}
                 data-testid={`assumption-card-${item.id}`}
                 data-risk-status={item.status}
-                className={`rounded-xl border p-4 space-y-3 transition-colors ${toneStyle.card}`}
+                data-highlighted={isHighlighted ? 'true' : undefined}
+                className={`rounded-xl border p-4 space-y-3 transition-all ${toneStyle.card} ${
+                  isHighlighted
+                    ? 'ring-2 ring-[var(--cc-accent)] ring-offset-1 ring-offset-[var(--cc-bg-canvas)]'
+                    : ''
+                }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="space-y-1.5 flex-1 min-w-[240px]">
@@ -1331,70 +1504,74 @@ export function AssumptionsTab({
                   const statementVal = editDraft?.statement ?? item.statement;
                   const violatedVal = editDraft?.ifViolated ?? item.ifViolated;
                   const mitigationVal = editDraft?.guardOrMitigation ?? item.guardOrMitigation;
-                  const statementBlank = statementVal.trim().length === 0;
-                  const violatedBlank = violatedVal.trim().length === 0;
-                  const mitigationBlank = mitigationVal.trim().length === 0;
+                  const hasStatementError = Boolean(editError);
                   return (
-                    <div className="rounded-lg border border-[var(--cc-signal-border)] bg-[var(--cc-bg-code)] p-3 space-y-2 text-xs">
+                    <form
+                      noValidate
+                      onSubmit={(e) => handleSaveInlineEdit(e, item)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          cancelInlineEdit();
+                        }
+                      }}
+                      className="rounded-lg border border-[var(--cc-signal-border)] bg-[var(--cc-bg-code)] p-3 space-y-2.5 text-xs"
+                    >
                       <div>
                         <input
+                          ref={editStatementInputRef}
                           type="text"
                           aria-label="Risk or assumption statement"
-                          aria-invalid={statementBlank}
+                          aria-invalid={hasStatementError}
                           value={statementVal}
                           onChange={(e) =>
                             handleInlineDraftChange(item, 'statement', e.target.value)
                           }
-                          onBlur={() => handleInlineDraftBlur(item, 'statement')}
+                          placeholder="Risk or assumption statement…"
                           className="cc-input w-full px-2.5 py-1.5"
                         />
-                        {statementBlank && (
+                        {editError && (
                           <p role="alert" className="mt-1 text-[11px] text-[var(--cc-danger)]">
-                            Required — cannot be blank
+                            {editError}
                           </p>
                         )}
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <div>
-                          <input
-                            type="text"
-                            aria-label="Impact if violated"
-                            aria-invalid={violatedBlank}
-                            value={violatedVal}
-                            onChange={(e) =>
-                              handleInlineDraftChange(item, 'ifViolated', e.target.value)
-                            }
-                            onBlur={() => handleInlineDraftBlur(item, 'ifViolated')}
-                            placeholder="If violated..."
-                            className="cc-input w-full px-2.5 py-1.5"
-                          />
-                          {violatedBlank && (
-                            <p role="alert" className="mt-1 text-[11px] text-[var(--cc-danger)]">
-                              Required — cannot be blank
-                            </p>
-                          )}
-                        </div>
-                        <div>
-                          <input
-                            type="text"
-                            aria-label={statusMeta.mitigationHeading}
-                            aria-invalid={mitigationBlank}
-                            value={mitigationVal}
-                            onChange={(e) =>
-                              handleInlineDraftChange(item, 'guardOrMitigation', e.target.value)
-                            }
-                            onBlur={() => handleInlineDraftBlur(item, 'guardOrMitigation')}
-                            placeholder={statusMeta.mitigationHeading}
-                            className="cc-input w-full px-2.5 py-1.5"
-                          />
-                          {mitigationBlank && (
-                            <p role="alert" className="mt-1 text-[11px] text-[var(--cc-danger)]">
-                              Required — cannot be blank
-                            </p>
-                          )}
-                        </div>
+                        <input
+                          type="text"
+                          aria-label="Impact if violated"
+                          value={violatedVal}
+                          onChange={(e) =>
+                            handleInlineDraftChange(item, 'ifViolated', e.target.value)
+                          }
+                          placeholder="If violated..."
+                          className="cc-input w-full px-2.5 py-1.5"
+                        />
+                        <input
+                          type="text"
+                          aria-label={statusMeta.mitigationHeading}
+                          value={mitigationVal}
+                          onChange={(e) =>
+                            handleInlineDraftChange(item, 'guardOrMitigation', e.target.value)
+                          }
+                          placeholder={statusMeta.mitigationHeading}
+                          className="cc-input w-full px-2.5 py-1.5"
+                        />
                       </div>
-                    </div>
+                      <div className="flex items-center justify-end gap-2 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={cancelInlineEdit}
+                          className="cc-btn-ghost px-2.5 py-1 text-xs"
+                        >
+                          Cancel
+                        </button>
+                        <button type="submit" className="cc-btn-primary px-3 py-1 text-xs">
+                          Save Changes
+                        </button>
+                      </div>
+                    </form>
                   );
                 })()}
 
@@ -1483,11 +1660,11 @@ export function AssumptionsTab({
         title="Delete Risk"
         description={
           pendingDeleteAssumption
-            ? `Permanently delete the risk "${
-                pendingDeleteAssumption.statement.length > 120
-                  ? `${pendingDeleteAssumption.statement.slice(0, 117)}…`
-                  : pendingDeleteAssumption.statement
-              }"? This action cannot be undone.`
+            ? `Remove the risk "${
+                pendingDeleteAssumption.item.statement.length > 120
+                  ? `${pendingDeleteAssumption.item.statement.slice(0, 117)}…`
+                  : pendingDeleteAssumption.item.statement
+              }" from this briefing? You can restore it with Undo from the notification.`
             : ''
         }
         confirmLabel="Delete Risk"
@@ -1495,11 +1672,37 @@ export function AssumptionsTab({
         tone="danger"
         onConfirm={() => {
           if (pendingDeleteAssumption) {
-            handleDeleteAssumption(pendingDeleteAssumption.id);
-            if (editingAsmId === pendingDeleteAssumption.id) {
-              setEditingAsmId(null);
-              setEditDraft(null);
+            const { item: deleted, index: deletedIndex } = pendingDeleteAssumption;
+            handleDeleteAssumption(deleted.id);
+            if (editingAsmId === deleted.id) {
+              cancelInlineEdit();
             }
+            const label =
+              deleted.statement.length > 60
+                ? `${deleted.statement.slice(0, 57)}…`
+                : deleted.statement;
+            onShowToast?.(`Deleted risk "${label}"`, 'info', {
+              action: {
+                label: 'Undo',
+                onClick: () => {
+                  if (onUndo) {
+                    onUndo();
+                    return;
+                  }
+                  onUpdateDoc((prev) => {
+                    const existing = prev.assumptions ?? [];
+                    if (existing.some((a) => a.id === deleted.id)) return prev;
+                    const next = [...existing];
+                    next.splice(Math.min(Math.max(0, deletedIndex), next.length), 0, deleted);
+                    return {
+                      ...prev,
+                      updatedAt: new Date().toISOString(),
+                      assumptions: next,
+                    };
+                  });
+                },
+              },
+            });
           }
           setPendingDeleteAssumption(null);
         }}

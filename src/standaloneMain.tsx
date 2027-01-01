@@ -8,6 +8,11 @@ import { GlossaryProvider } from '@/lib/glossaryContext';
 import { useReadingDepth, type ReadingDepth } from '@/lib/readingDepth';
 import { useDocRecallSummary } from '@/lib/recallStore';
 import {
+  applyReviewFeedbackPatchToDocument,
+  formatReviewFeedbackMergeSummary,
+  importPatchRecallResults,
+} from '@/lib/reviewExporter';
+import {
   applyTheme,
   loadTheme,
   STANDALONE_THEME_STORAGE_KEY,
@@ -15,13 +20,15 @@ import {
 } from '@/lib/theme';
 import {
   loadReviewSession,
+  mergeReviewSessionFeedbackPatch,
   NAV_TABS,
   saveReviewSession,
   TAB_LABELS,
+  useTabScrollPreservation,
   useWorkspaceNavigation,
   type TabId,
 } from '@/lib/workspaceShell';
-import { ClarityTooltipProvider } from '@/components/ui/ClarityTooltip';
+import { ClarityTooltip, ClarityTooltipProvider } from '@/components/ui/ClarityTooltip';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { OverviewView } from '@/components/OverviewView';
 import { ConceptsView } from '@/components/ConceptsView';
@@ -43,6 +50,7 @@ import {
   getVcsDisplayMeta,
   hasStoredReviewerOverlay,
   JumpBackBar,
+  parseDroppedWorkspaceFile,
   saveReviewerOverlay,
   ShortcutsHelpModal,
   SkipToContentLink,
@@ -57,6 +65,7 @@ import {
   WorkspaceFooter,
   WorkspaceNavTabs,
 } from '@/components/shell';
+import { useShellOverlayToggles } from '@/components/shell/useShellOverlayToggles';
 import './index.css';
 
 export { STANDALONE_THEME_STORAGE_KEY };
@@ -128,6 +137,8 @@ function StandaloneViewer({ baseDoc, theme, onToggleTheme }: StandaloneViewerPro
     activeAuditSubtab,
     setActiveAuditSubtab,
     auditSubtabReq,
+    highlightedAssumptionId,
+    navHistory,
     lastNav,
     handleGoBack,
     clearNavHistory,
@@ -158,12 +169,17 @@ function StandaloneViewer({ baseDoc, theme, onToggleTheme }: StandaloneViewerPro
   const hasLocalProgress =
     hasLocalOverlay ||
     overlaySaveFailed ||
+    reviewSession.verdict !== 'comment' ||
     reviewSession.checkedFileIds.length > 0 ||
     (reviewSession.needsFollowUpFileIds?.length ?? 0) > 0 ||
     reviewSession.checkedConceptIds.length > 0 ||
     reviewSession.reviewerNotes.trim().length > 0 ||
     recallSummary.gotIt + recallSummary.needsReview > 0;
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteEverOpened, setPaletteEverOpened] = useState(false);
+  const [dirtyFeedbackSinceExport, setDirtyFeedbackSinceExport] = useState(
+    () => hasLocalProgress
+  );
   const [helpOpen, setHelpOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [aiEverOpened, setAiEverOpened] = useState(false);
@@ -186,13 +202,29 @@ function StandaloneViewer({ baseDoc, theme, onToggleTheme }: StandaloneViewerPro
       return;
     }
     lastSkippedSessionRef.current = null;
+    setDirtyFeedbackSinceExport(true);
     const saved = saveReviewSession(doc.id, reviewSession) !== false;
     setSessionSaveFailed(!saved);
   }, [doc.id, reviewSession]);
 
+  const recallCount = recallSummary.gotIt + recallSummary.needsReview;
+  const prevRecallCountRef = useRef(recallCount);
+  useEffect(() => {
+    if (recallCount !== prevRecallCountRef.current) {
+      prevRecallCountRef.current = recallCount;
+      if (recallCount > 0) {
+        setDirtyFeedbackSinceExport(true);
+      }
+    }
+  }, [recallCount]);
+
   useEffect(() => {
     if (aiOpen) setAiEverOpened(true);
   }, [aiOpen]);
+
+  useEffect(() => {
+    if (paletteOpen) setPaletteEverOpened(true);
+  }, [paletteOpen]);
 
   // Persist local reviewer Q&A, assumptions, and verification edits across reloads
   const isFirstOverlayMountRef = useRef(true);
@@ -206,6 +238,7 @@ function StandaloneViewer({ baseDoc, theme, onToggleTheme }: StandaloneViewerPro
       skipNextOverlaySaveRef.current = false;
       return;
     }
+    setDirtyFeedbackSinceExport(true);
     if (saveReviewerOverlay(doc)) {
       setHasLocalOverlay(true);
       setOverlaySaveFailed(false);
@@ -232,6 +265,23 @@ function StandaloneViewer({ baseDoc, theme, onToggleTheme }: StandaloneViewerPro
     handleChangeReadingDepth(readingDepth === 'skim' ? 'guided' : 'skim');
   }, [handleChangeReadingDepth, readingDepth]);
 
+  const dismissOtherOverlays = useCallback(() => {
+    setHelpOpen(false);
+    setPresentOpen(false);
+    setDisplayMenuOpen(false);
+    setExportMenuOpen(false);
+  }, []);
+
+  const { handleTogglePalette, handleToggleAi, handleOpenPalette, handleOpenAi } =
+    useShellOverlayToggles({
+      blockingConfirmOpen: resetNotesConfirmOpen,
+      paletteOpen,
+      aiOpen,
+      setPaletteOpen,
+      setAiOpen,
+      dismissOtherOverlays,
+    });
+
   useWorkspaceShortcuts({
     anyOverlayOpen:
       presentOpen ||
@@ -242,8 +292,13 @@ function StandaloneViewer({ baseDoc, theme, onToggleTheme }: StandaloneViewerPro
       displayMenuOpen ||
       exportMenuOpen ||
       resetNotesConfirmOpen,
-    onTogglePalette: useCallback(() => setPaletteOpen((v) => !v), []),
-    onToggleAi: useCallback(() => setAiOpen((v) => !v), []),
+    blockingOverlayOpen: resetNotesConfirmOpen,
+    paletteOpen,
+    aiOpen,
+    canGoBack: Boolean(lastNav),
+    onTogglePalette: handleTogglePalette,
+    onToggleAi: handleToggleAi,
+    onGoBack: handleGoBack,
     onOpenPresent: useCallback(() => setPresentOpen(true), []),
     onOpenHelp: useCallback(() => setHelpOpen(true), []),
   });
@@ -267,14 +322,49 @@ function StandaloneViewer({ baseDoc, theme, onToggleTheme }: StandaloneViewerPro
   };
 
   const openAiWithPrompt = (prompt?: string, contextLabel?: string) => {
-    setAiOpen(true);
+    if (resetNotesConfirmOpen) return;
+    handleOpenAi();
     if (prompt) setQueuedPrompt({ prompt, contextLabel, nonce: Date.now() });
   };
 
   const handleExportReviewPatch = useCallback(() => {
     const { summary } = exportStandaloneReviewFeedbackPatch(doc, baseDoc, reviewSession);
+    setDirtyFeedbackSinceExport(false);
     showToast(summary, 'success');
   }, [doc, baseDoc, reviewSession, showToast]);
+
+  const handleImportReviewPatch = useCallback(
+    async (file: File) => {
+      try {
+        const rawText = await file.text();
+        const outcome = parseDroppedWorkspaceFile(file.name, rawText);
+        if (outcome.kind === 'error') {
+          showToast(outcome.message, 'error');
+          return;
+        }
+        if (outcome.kind !== 'review-patch') {
+          showToast(
+            'Expected a .review.json review feedback file with notes, Q&A, risk, verification, or recall feedback.',
+            'error'
+          );
+          return;
+        }
+        const patch = outcome.patch;
+        const previewResult = applyReviewFeedbackPatchToDocument(doc, patch);
+        const recallResult = importPatchRecallResults(doc.id, patch);
+        const combinedResult = {
+          ...previewResult,
+          ...recallResult,
+        };
+        setDoc((prev) => applyReviewFeedbackPatchToDocument(prev, patch).document);
+        setReviewSession((prev) => mergeReviewSessionFeedbackPatch(prev, patch));
+        showToast(formatReviewFeedbackMergeSummary(combinedResult, patch), 'success');
+      } catch {
+        showToast('Could not read review feedback file.', 'error');
+      }
+    },
+    [doc, showToast]
+  );
 
   const handleRetrySave = useCallback(() => {
     const sessionOk = saveReviewSession(doc.id, reviewSession) !== false;
@@ -341,6 +431,7 @@ function StandaloneViewer({ baseDoc, theme, onToggleTheme }: StandaloneViewerPro
     setDoc(baseDoc);
     setReviewSession(resetSession);
     setHasLocalOverlay(false);
+    setDirtyFeedbackSinceExport(false);
     setSessionSaveFailed(false);
     setOverlaySaveFailed(false);
     showToast('Cleared local reviewer notes and restored original briefing.', 'info');
@@ -365,6 +456,8 @@ function StandaloneViewer({ baseDoc, theme, onToggleTheme }: StandaloneViewerPro
   const isActiveTabVisible = visibleTabIdSet.has(activeTab);
   const effectiveActiveTab: TabId = isActiveTabVisible ? activeTab : 'overview';
   const notifiedHiddenTabRef = useRef<TabId | null>(null);
+
+  useTabScrollPreservation(workspaceRef, effectiveActiveTab, doc.id, false);
 
   useEffect(() => {
     if (!isActiveTabVisible) {
@@ -423,18 +516,24 @@ function StandaloneViewer({ baseDoc, theme, onToggleTheme }: StandaloneViewerPro
         <div className="flex items-center gap-2.5 min-w-0">
           <BrandMark />
           <span className="hidden sm:inline text-[var(--cc-border-strong)] select-none">/</span>
-          <div
-            title={`${vcsMeta.label} · ${doc.vcs.changelistId} — ${doc.title}`}
-            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] text-xs text-[var(--cc-text-secondary)] min-w-0 max-w-[180px] sm:max-w-[240px] xl:max-w-[280px] overflow-hidden"
+          <ClarityTooltip
+            label={`${vcsMeta.label} · ${doc.vcs.changelistId} — ${doc.title}`}
           >
-            <VcsBadge type={doc.vcs.type} compact />
-            <span className="font-mono text-[var(--cc-text-primary)] font-medium min-w-0 truncate 2xl:shrink-0 2xl:max-w-[150px]">
-              {doc.vcs.changelistId}
-            </span>
-            <span className="truncate text-[var(--cc-text-muted)] hidden 2xl:inline">
-              {doc.title}
-            </span>
-          </div>
+            <div
+              role="group"
+              tabIndex={0}
+              aria-label={`Active briefing: ${vcsMeta.label} ${doc.vcs.changelistId} — ${doc.title}`}
+              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] text-xs text-[var(--cc-text-secondary)] min-w-0 max-w-[180px] sm:max-w-[240px] xl:max-w-[280px] overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cc-focus-ring)]"
+            >
+              <VcsBadge type={doc.vcs.type} compact />
+              <span className="font-mono text-[var(--cc-text-primary)] font-medium min-w-0 truncate 2xl:shrink-0 2xl:max-w-[150px]">
+                {doc.vcs.changelistId}
+              </span>
+              <span className="truncate text-[var(--cc-text-muted)] hidden 2xl:inline">
+                {doc.title}
+              </span>
+            </div>
+          </ClarityTooltip>
         </div>
 
         <WorkspaceNavTabs
@@ -452,18 +551,20 @@ function StandaloneViewer({ baseDoc, theme, onToggleTheme }: StandaloneViewerPro
           aiProviderLabel={aiProviderLabel}
           exportMenuOpen={exportMenuOpen}
           hasLocalOverlay={hasLocalProgress}
+          hasUnexportedFeedback={dirtyFeedbackSinceExport}
           onExportMenuOpenChange={setExportMenuOpen}
           displayMenuOpen={displayMenuOpen}
           onDisplayMenuOpenChange={setDisplayMenuOpen}
           readingDepth={readingDepth}
           onChangeReadingDepth={handleChangeReadingDepth}
-          onOpenPalette={() => setPaletteOpen(true)}
+          onOpenPalette={handleOpenPalette}
           onToggleTheme={onToggleTheme}
           onExportReviewPatch={handleExportReviewPatch}
+          onImportReviewPatch={(file) => void handleImportReviewPatch(file)}
           onDownloadClarityJson={handleDownloadClarityJson}
           onRequestResetLocalNotes={() => setResetNotesConfirmOpen(true)}
           onOpenPresent={() => setPresentOpen(true)}
-          onToggleAi={() => setAiOpen((v) => !v)}
+          onToggleAi={handleToggleAi}
         />
       </header>
 
@@ -476,7 +577,12 @@ function StandaloneViewer({ baseDoc, theme, onToggleTheme }: StandaloneViewerPro
         onSelectTab={handleSelectVisibleTab}
       />
 
-      <JumpBackBar lastNav={lastNav} onGoBack={handleGoBack} onDismiss={clearNavHistory} />
+      <JumpBackBar
+        lastNav={lastNav}
+        historyCount={navHistory.length}
+        onGoBack={handleGoBack}
+        onDismiss={clearNavHistory}
+      />
 
       <main
         id="main-content"
@@ -637,6 +743,9 @@ function StandaloneViewer({ baseDoc, theme, onToggleTheme }: StandaloneViewerPro
                 aiProviderLabel={aiProviderLabel}
                 reviewSession={reviewSession}
                 subtabRequest={auditSubtabReq}
+                highlightedAssumptionId={highlightedAssumptionId}
+                baseAssumptions={baseDoc.assumptions}
+                onFeedbackExported={() => setDirtyFeedbackSinceExport(false)}
                 onActiveSubtabChange={setActiveAuditSubtab}
                 onUpdateReviewSession={setReviewSession}
                 onUpdateDoc={(updater) => setDoc(updater)}
@@ -644,6 +753,7 @@ function StandaloneViewer({ baseDoc, theme, onToggleTheme }: StandaloneViewerPro
                 onJumpToFile={(fileId) => handleJumpToFile(fileId)}
                 onJumpToQa={handleOpenQa}
                 onJumpToTab={(tab) => handleSelectVisibleTab(tab === 'readiness' ? 'audit' : tab)}
+                onShowToast={showToast}
               />
             )}
 
@@ -710,11 +820,13 @@ function StandaloneViewer({ baseDoc, theme, onToggleTheme }: StandaloneViewerPro
             >
               Reset Local Notes
             </button>
+          ) : !persistenceError && dirtyFeedbackSinceExport ? (
+            <span className="text-[var(--cc-signal)]">Unexported feedback</span>
           ) : undefined
         }
       />
 
-      {paletteOpen && (
+      {(paletteOpen || paletteEverOpened) && (
         <CommandPalette
           open={paletteOpen}
           doc={doc}
@@ -730,7 +842,7 @@ function StandaloneViewer({ baseDoc, theme, onToggleTheme }: StandaloneViewerPro
           onOpenTab={handleSelectVisibleTab}
           onOpenAuditSubtab={handleOpenAudit}
           onOpenPresentation={() => setPresentOpen(true)}
-          onOpenAi={() => setAiOpen(true)}
+          onOpenAi={handleOpenAi}
           onToggleTheme={onToggleTheme}
           onToggleReadingDepth={toggleReadingDepth}
           onOpenHelp={() => setHelpOpen(true)}
@@ -748,7 +860,7 @@ function StandaloneViewer({ baseDoc, theme, onToggleTheme }: StandaloneViewerPro
             review.handleAddQa({
               question,
               askedBy,
-              role: 'reviewer',
+              role: 'local',
               status: 'unanswered',
               tags: ['live-presentation'],
               anchor,

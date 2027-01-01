@@ -1,5 +1,7 @@
-import type { RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import { Send, Square } from 'lucide-react';
+
+const MAX_COMPOSER_HEIGHT_PX = 144;
 
 interface AIChatComposerProps {
   input: string;
@@ -22,6 +24,22 @@ export function AIChatComposer({
   onSubmit,
   onStop,
 }: AIChatComposerProps) {
+  const internalRef = useRef<HTMLTextAreaElement | null>(null);
+  const activeRef = textareaRef ?? internalRef;
+
+  // Auto-grow textarea height smoothly up to ~6 rows and reset cleanly when cleared/submitted
+  useEffect(() => {
+    const el = activeRef.current;
+    if (!el) return;
+    if (!input) {
+      el.style.height = '';
+      return;
+    }
+    el.style.height = 'auto';
+    const nextHeight = Math.min(el.scrollHeight, MAX_COMPOSER_HEIGHT_PX);
+    el.style.height = nextHeight > 0 ? `${nextHeight}px` : '';
+  }, [input, activeRef]);
+
   return (
     <form
       onSubmit={(e) => {
@@ -45,19 +63,24 @@ export function AIChatComposer({
       )}
       <div className="flex items-end gap-2">
         <textarea
-          ref={textareaRef}
+          ref={activeRef}
           rows={2}
           aria-label="Ask AI prompt"
           value={input}
           onChange={(e) => onChangeInput(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
+            if (
+              e.key === 'Enter' &&
+              !e.shiftKey &&
+              !e.nativeEvent.isComposing &&
+              e.keyCode !== 229
+            ) {
               e.preventDefault();
               onSubmit();
             }
           }}
           placeholder="Ask about code lines, concepts, edge cases, or request a diagram…"
-          className="cc-input flex-1 px-3 py-2 text-[13px] leading-relaxed resize-none"
+          className="cc-input flex-1 px-3 py-2 text-[13px] leading-relaxed resize-none max-h-36 overflow-y-auto"
         />
         {busy ? (
           <button

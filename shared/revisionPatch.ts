@@ -25,6 +25,9 @@ export interface CreateReviewFeedbackPatchInput {
   checkedConceptIds?: string[];
   qa?: QAItem[];
   flaggedAssumptions?: ReviewFeedbackPatch['flaggedAssumptions'];
+  addedAssumptions?: AssumptionItem[];
+  baseAssumptionIds?: Iterable<string>;
+  baseAssumptions?: AssumptionItem[];
   verificationUpdates?: VerificationStatusUpdate[];
   addedVerificationCases?: VerificationCase[];
   verificationStatusUpdates?: Record<string, VerificationCase['status']>;
@@ -500,6 +503,306 @@ const VALID_VERIFICATION_STATUSES = new Set<VerificationCase['status']>([
   'pending',
 ]);
 
+const VALID_ASSUMPTION_CATEGORIES = new Set<AssumptionItem['category']>([
+  'networking',
+  'threading',
+  'lifetime',
+  'state',
+  'security',
+  'performance',
+]);
+
+const VALID_ASSUMPTION_SEVERITIES = new Set<AssumptionItem['severity']>([
+  'high',
+  'medium',
+  'low',
+]);
+
+const VALID_ASSUMPTION_STATUSES = new Set<AssumptionItem['status']>([
+  'verified',
+  'unverified',
+  'flagged',
+]);
+
+const VALID_CONTENT_ORIGINS = new Set<NonNullable<AssumptionItem['origin']>>([
+  'authored',
+  'ai',
+  'auto-draft',
+]);
+
+function cloneCodeAnchor(anchor: unknown): CodeAnchor | undefined {
+  if (!anchor || typeof anchor !== 'object' || Array.isArray(anchor)) return undefined;
+  const raw = anchor as Partial<CodeAnchor>;
+  const label = typeof raw.label === 'string' ? raw.label.trim() : '';
+  if (!label) return undefined;
+
+  const cloned: CodeAnchor = { label };
+  if (typeof raw.fileId === 'string' && raw.fileId.trim()) cloned.fileId = raw.fileId.trim();
+  if (typeof raw.filePath === 'string' && raw.filePath.trim()) {
+    cloned.filePath = raw.filePath.trim();
+  }
+  if (typeof raw.startLine === 'number' && Number.isFinite(raw.startLine) && raw.startLine > 0) {
+    cloned.startLine = Math.floor(raw.startLine);
+  }
+  if (
+    typeof raw.endLine === 'number' &&
+    Number.isFinite(raw.endLine) &&
+    raw.endLine > 0 &&
+    (cloned.startLine === undefined || Math.floor(raw.endLine) >= cloned.startLine)
+  ) {
+    cloned.endLine = Math.floor(raw.endLine);
+  }
+  if (typeof raw.traceId === 'string' && raw.traceId.trim()) cloned.traceId = raw.traceId.trim();
+  if (typeof raw.stepId === 'string' && raw.stepId.trim()) cloned.stepId = raw.stepId.trim();
+  if (typeof raw.conceptId === 'string' && raw.conceptId.trim()) {
+    cloned.conceptId = raw.conceptId.trim();
+  }
+  if (typeof raw.needsRecheck === 'boolean') cloned.needsRecheck = raw.needsRecheck;
+  if (typeof raw.recheckReason === 'string' && raw.recheckReason.trim()) {
+    cloned.recheckReason = raw.recheckReason.trim();
+  }
+  return cloned;
+}
+
+function isValidAssumptionCandidate(value: unknown): value is AssumptionItem {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const candidate = value as Partial<AssumptionItem>;
+  return (
+    typeof candidate.id === 'string' &&
+    candidate.id.trim().length > 0 &&
+    typeof candidate.statement === 'string' &&
+    candidate.statement.trim().length > 0
+  );
+}
+
+function cloneAssumptionItem(item: AssumptionItem): AssumptionItem {
+  const anchor = cloneCodeAnchor(item.anchor);
+  return {
+    id: item.id.trim(),
+    statement: item.statement.trim(),
+    category: VALID_ASSUMPTION_CATEGORIES.has(item.category) ? item.category : 'state',
+    severity: VALID_ASSUMPTION_SEVERITIES.has(item.severity) ? item.severity : 'medium',
+    ifViolated: typeof item.ifViolated === 'string' ? item.ifViolated.trim() : '',
+    guardOrMitigation:
+      typeof item.guardOrMitigation === 'string' ? item.guardOrMitigation.trim() : '',
+    status: VALID_ASSUMPTION_STATUSES.has(item.status) ? item.status : 'unverified',
+    ...(anchor ? { anchor } : {}),
+    ...(item.origin && VALID_CONTENT_ORIGINS.has(item.origin) ? { origin: item.origin } : {}),
+  };
+}
+
+export function normalizeAddedAssumptions(raw: unknown): AssumptionItem[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const normalized: AssumptionItem[] = [];
+  for (const item of raw) {
+    if (!isValidAssumptionCandidate(item)) continue;
+    const cloned = cloneAssumptionItem(item);
+    if (seen.has(cloned.id)) continue;
+    seen.add(cloned.id);
+    normalized.push(cloned);
+  }
+  return normalized;
+}
+
+export function normalizeFlaggedAssumptions(
+  raw: unknown
+): NonNullable<ReviewFeedbackPatch['flaggedAssumptions']> {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const normalized: NonNullable<ReviewFeedbackPatch['flaggedAssumptions']> = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const entry = item as {
+      id?: unknown;
+      status?: unknown;
+      note?: unknown;
+      guardOrMitigation?: unknown;
+    };
+    const id = typeof entry.id === 'string' ? entry.id.trim() : '';
+    if (!id || seen.has(id)) continue;
+    if (
+      typeof entry.status !== 'string' ||
+      !VALID_ASSUMPTION_STATUSES.has(entry.status as AssumptionItem['status'])
+    ) {
+      continue;
+    }
+    seen.add(id);
+    const note =
+      typeof entry.note === 'string' && entry.note.trim().length > 0
+        ? entry.note.trim()
+        : undefined;
+    const guardOrMitigation =
+      typeof entry.guardOrMitigation === 'string' && entry.guardOrMitigation.trim().length > 0
+        ? entry.guardOrMitigation.trim()
+        : undefined;
+    normalized.push({
+      id,
+      status: entry.status as AssumptionItem['status'],
+      ...(note ? { note } : {}),
+      ...(guardOrMitigation ? { guardOrMitigation } : {}),
+    });
+  }
+  return normalized;
+}
+
+/**
+ * Parses and validates a `.review.json` feedback patch payload (string or object),
+ * sanitizing `flaggedAssumptions` (including optional `guardOrMitigation`),
+ * `addedAssumptions`, verification updates/cases, and recall results.
+ */
+export function parseReviewFeedbackPatch(raw: unknown): ReviewFeedbackPatch | null {
+  let parsed: unknown = raw;
+  if (typeof raw === 'string') {
+    try {
+      parsed = JSON.parse(raw) as unknown;
+    } catch {
+      return null;
+    }
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+
+  const candidate = parsed as Record<string, unknown>;
+  const hasFilesArray = Array.isArray(candidate.files);
+  const looksLikePatch =
+    candidate.kind === 'review-feedback' ||
+    (!hasFilesArray &&
+      (Array.isArray(candidate.qa) ||
+        Array.isArray(candidate.flaggedAssumptions) ||
+        Array.isArray(candidate.addedAssumptions) ||
+        Array.isArray(candidate.verificationUpdates) ||
+        Array.isArray(candidate.addedVerificationCases) ||
+        Array.isArray(candidate.recallResults)));
+
+  if (!looksLikePatch) return null;
+
+  const checkedFileIds = Array.isArray(candidate.checkedFileIds)
+    ? Array.from(
+        new Set(candidate.checkedFileIds.filter((id): id is string => typeof id === 'string' && id.length > 0))
+      )
+    : [];
+  const checkedFileIdSet = new Set(checkedFileIds);
+  const needsFollowUpFileIds = Array.isArray(candidate.needsFollowUpFileIds)
+    ? Array.from(
+        new Set(
+          candidate.needsFollowUpFileIds.filter(
+            (id): id is string =>
+              typeof id === 'string' && id.length > 0 && !checkedFileIdSet.has(id)
+          )
+        )
+      )
+    : [];
+  const checkedConceptIds = Array.isArray(candidate.checkedConceptIds)
+    ? Array.from(
+        new Set(
+          candidate.checkedConceptIds.filter(
+            (id): id is string => typeof id === 'string' && id.length > 0
+          )
+        )
+      )
+    : [];
+
+  const flaggedAssumptions = Array.isArray(candidate.flaggedAssumptions)
+    ? normalizeFlaggedAssumptions(candidate.flaggedAssumptions)
+    : undefined;
+  const addedAssumptions = Array.isArray(candidate.addedAssumptions)
+    ? normalizeAddedAssumptions(candidate.addedAssumptions)
+    : undefined;
+  const recallResults = Array.isArray(candidate.recallResults)
+    ? normalizeRecallResultsForPatch(candidate.recallResults)
+    : undefined;
+
+  const verificationUpdates = Array.isArray(candidate.verificationUpdates)
+    ? candidate.verificationUpdates
+        .filter(
+          (entry): entry is VerificationStatusUpdate =>
+            Boolean(entry) &&
+            typeof entry === 'object' &&
+            typeof (entry as Partial<VerificationStatusUpdate>).id === 'string' &&
+            (entry as VerificationStatusUpdate).id.trim().length > 0 &&
+            VALID_VERIFICATION_STATUSES.has((entry as VerificationStatusUpdate).status)
+        )
+        .map((entry) => ({
+          id: entry.id.trim(),
+          status: entry.status,
+          ...(typeof entry.result === 'string' && entry.result.trim()
+            ? { result: entry.result.trim() }
+            : {}),
+        }))
+    : undefined;
+
+  const addedVerificationCases = Array.isArray(candidate.addedVerificationCases)
+    ? (() => {
+        const seen = new Set<string>();
+        const cases: VerificationCase[] = [];
+        for (const item of candidate.addedVerificationCases) {
+          if (!isValidVerificationCaseCandidate(item)) continue;
+          const cloned = cloneVerificationCase(item);
+          if (seen.has(cloned.id)) continue;
+          seen.add(cloned.id);
+          cases.push(cloned);
+        }
+        return cases;
+      })()
+    : undefined;
+
+  const verificationStatusUpdates =
+    candidate.verificationStatusUpdates &&
+    typeof candidate.verificationStatusUpdates === 'object' &&
+    !Array.isArray(candidate.verificationStatusUpdates)
+      ? (() => {
+          const map: Record<string, VerificationCase['status']> = {};
+          for (const [rawId, status] of Object.entries(
+            candidate.verificationStatusUpdates as Record<string, unknown>
+          )) {
+            const id = rawId.trim();
+            if (
+              id &&
+              typeof status === 'string' &&
+              VALID_VERIFICATION_STATUSES.has(status as VerificationCase['status'])
+            ) {
+              map[id] = status as VerificationCase['status'];
+            }
+          }
+          return map;
+        })()
+      : undefined;
+
+  return {
+    schemaVersion: '1.0',
+    kind: 'review-feedback',
+    documentId: typeof candidate.documentId === 'string' ? candidate.documentId : '',
+    changelistId: typeof candidate.changelistId === 'string' ? candidate.changelistId : '',
+    reviewer:
+      typeof candidate.reviewer === 'string' && candidate.reviewer.trim()
+        ? candidate.reviewer.trim()
+        : 'Reviewer',
+    createdAt:
+      typeof candidate.createdAt === 'string' && candidate.createdAt.trim()
+        ? candidate.createdAt.trim()
+        : new Date().toISOString(),
+    verdict:
+      candidate.verdict === 'approve' ||
+      candidate.verdict === 'needs-changes' ||
+      candidate.verdict === 'comment'
+        ? candidate.verdict
+        : 'comment',
+    reviewerNotes: typeof candidate.reviewerNotes === 'string' ? candidate.reviewerNotes : '',
+    checkedFileIds,
+    ...(needsFollowUpFileIds.length > 0 ? { needsFollowUpFileIds } : {}),
+    checkedConceptIds,
+    qa: Array.isArray(candidate.qa) ? (candidate.qa as QAItem[]) : [],
+    ...(flaggedAssumptions !== undefined ? { flaggedAssumptions } : {}),
+    ...(addedAssumptions !== undefined && addedAssumptions.length > 0
+      ? { addedAssumptions }
+      : {}),
+    ...(recallResults !== undefined && recallResults.length > 0 ? { recallResults } : {}),
+    ...(verificationUpdates !== undefined ? { verificationUpdates } : {}),
+    ...(addedVerificationCases !== undefined ? { addedVerificationCases } : {}),
+    ...(verificationStatusUpdates !== undefined ? { verificationStatusUpdates } : {}),
+  };
+}
+
 function isValidVerificationCaseCandidate(value: unknown): value is VerificationCase {
   if (!value || typeof value !== 'object') return false;
   const candidate = value as Partial<VerificationCase>;
@@ -537,20 +840,20 @@ function normalizeRecallResultsForPatch(raw: unknown): RecallResult[] {
     if (!item || typeof item !== 'object') continue;
     const candidate = item as Partial<RecallResult>;
     const id = typeof candidate.id === 'string' ? candidate.id.trim() : '';
-    if (!id) continue;
+    if (!id || byId.has(id)) continue;
     if (candidate.selfGrade !== 'got-it' && candidate.selfGrade !== 'review') continue;
 
     const selectedLine =
       typeof candidate.selectedLine === 'number' &&
-      Number.isFinite(candidate.selectedLine) &&
-      Math.floor(candidate.selectedLine) > 0
-        ? Math.floor(candidate.selectedLine)
+      Number.isInteger(candidate.selectedLine) &&
+      candidate.selectedLine >= 1
+        ? candidate.selectedLine
         : undefined;
     const attemptCount =
       typeof candidate.attemptCount === 'number' &&
-      Number.isFinite(candidate.attemptCount) &&
-      Math.floor(candidate.attemptCount) >= 0
-        ? Math.floor(candidate.attemptCount)
+      Number.isInteger(candidate.attemptCount) &&
+      candidate.attemptCount >= 0
+        ? candidate.attemptCount
         : undefined;
 
     byId.set(id, {
@@ -591,15 +894,56 @@ export function createReviewFeedbackPatch(
     anchor: item.anchor ? { ...item.anchor } : undefined,
   }));
 
+  const docAssumptions = document.assumptions ?? [];
+  const baseAssumptionsById = new Map<string, AssumptionItem>();
+  if (Array.isArray(input.baseAssumptions)) {
+    for (const a of input.baseAssumptions) {
+      if (a && typeof a.id === 'string' && a.id.trim()) {
+        baseAssumptionsById.set(a.id.trim(), a);
+      }
+    }
+  }
+  const baseAssumptionIdSet: Set<string> | null =
+    input.baseAssumptionIds !== undefined || input.baseAssumptions !== undefined
+      ? new Set<string>([
+          ...baseAssumptionsById.keys(),
+          ...(input.baseAssumptionIds ?? []),
+        ])
+      : null;
+
   const flaggedAssumptions =
     input.flaggedAssumptions !== undefined
-      ? input.flaggedAssumptions.map((entry) => ({ ...entry }))
-      : (document.assumptions ?? [])
+      ? normalizeFlaggedAssumptions(input.flaggedAssumptions)
+      : (baseAssumptionIdSet
+          ? docAssumptions.filter((a) => baseAssumptionIdSet.has(a.id))
+          : docAssumptions
+        )
           .filter(
             (a) =>
               a.status === 'flagged' || a.status === 'verified' || a.status === 'unverified'
           )
-          .map((a) => ({ id: a.id, status: a.status }));
+          .map((a) => {
+            const baseAsm = baseAssumptionsById.get(a.id);
+            const trimmedGuard = a.guardOrMitigation.trim();
+            const guardChanged =
+              baseAsm !== undefined &&
+              trimmedGuard.length > 0 &&
+              trimmedGuard !== baseAsm.guardOrMitigation.trim();
+            return {
+              id: a.id,
+              status: a.status,
+              ...(guardChanged ? { guardOrMitigation: trimmedGuard } : {}),
+            };
+          });
+
+  const addedAssumptions =
+    input.addedAssumptions !== undefined
+      ? normalizeAddedAssumptions(input.addedAssumptions)
+      : baseAssumptionIdSet !== null
+        ? normalizeAddedAssumptions(
+            docAssumptions.filter((a) => !baseAssumptionIdSet.has(a.id))
+          )
+        : undefined;
 
   const checkedFileIds = Array.from(new Set(input.checkedFileIds ?? []));
   const checkedFileIdSet = new Set(checkedFileIds);
@@ -624,6 +968,13 @@ export function createReviewFeedbackPatch(
 
   if (flaggedAssumptions.length > 0 || input.flaggedAssumptions !== undefined) {
     patch.flaggedAssumptions = flaggedAssumptions;
+  }
+
+  if (
+    addedAssumptions !== undefined &&
+    (addedAssumptions.length > 0 || input.addedAssumptions !== undefined)
+  ) {
+    patch.addedAssumptions = addedAssumptions;
   }
 
   if (input.verificationStatusUpdates !== undefined) {
@@ -688,6 +1039,7 @@ export function mergeReviewFeedbackPatch(
   document: ClarityDocument;
   addedQaCount: number;
   updatedAssumptionsCount: number;
+  addedAssumptionsCount: number;
   addedVerificationCount: number;
   updatedVerificationCount: number;
   recordedSignOff: boolean;
@@ -900,53 +1252,66 @@ export function mergeReviewFeedbackPatch(
     }
   }
 
-  const VALID_ASSUMPTION_STATUSES = new Set<AssumptionItem['status']>([
-    'verified',
-    'unverified',
-    'flagged',
-  ]);
   const flaggedMap = new Map<
     string,
-    { id: string; status: AssumptionItem['status']; note?: string }
+    { id: string; status: AssumptionItem['status']; note?: string; guardOrMitigation?: string }
   >();
-  for (const entry of patch.flaggedAssumptions ?? []) {
-    if (
-      typeof entry.id === 'string' &&
-      entry.id.trim().length > 0 &&
-      VALID_ASSUMPTION_STATUSES.has(entry.status)
-    ) {
-      flaggedMap.set(entry.id, entry);
-    }
+  for (const entry of normalizeFlaggedAssumptions(patch.flaggedAssumptions)) {
+    flaggedMap.set(entry.id, entry);
   }
 
   let updatedAssumptionsCount = 0;
-  const mergedAssumptions: AssumptionItem[] | undefined = doc.assumptions?.map((assumption) => {
+  const existingAssumptions = doc.assumptions ?? [];
+  const existingAssumptionIds = new Set(existingAssumptions.map((a) => a.id));
+
+  const updatedExistingAssumptions: AssumptionItem[] = existingAssumptions.map((assumption) => {
     const update = flaggedMap.get(assumption.id);
     if (!update) return assumption;
 
+    const statusChanged = assumption.status !== update.status;
+    const incomingGuard = update.guardOrMitigation?.trim();
+    const baseGuard = incomingGuard ? incomingGuard : assumption.guardOrMitigation;
+
     const note = update.note?.trim();
     const noteSuffix = note ? `[Reviewer note: ${note}]` : '';
-    const statusChanged = assumption.status !== update.status;
     const shouldAppendNote =
-      noteSuffix.length > 0 && !assumption.guardOrMitigation.includes(noteSuffix);
+      noteSuffix.length > 0 && !baseGuard.includes(noteSuffix);
 
-    if (!statusChanged && !shouldAppendNote) {
+    const nextGuard = shouldAppendNote
+      ? baseGuard.trim()
+        ? `${baseGuard.trim()} ${noteSuffix}`
+        : noteSuffix
+      : baseGuard;
+    const guardChanged = nextGuard.trim() !== assumption.guardOrMitigation.trim();
+
+    if (!statusChanged && !guardChanged) {
       return assumption;
     }
 
     updatedAssumptionsCount++;
-    const nextGuard = shouldAppendNote
-      ? assumption.guardOrMitigation.trim()
-        ? `${assumption.guardOrMitigation.trim()} ${noteSuffix}`
-        : noteSuffix
-      : assumption.guardOrMitigation;
-
     return {
       ...assumption,
       status: update.status,
       guardOrMitigation: nextGuard,
     };
   });
+
+  let addedAssumptionsCount = 0;
+  const addedCandidates = normalizeAddedAssumptions(patch.addedAssumptions);
+  const mergedAssumptionsList: AssumptionItem[] = [...updatedExistingAssumptions];
+  for (const candidate of addedCandidates) {
+    if (existingAssumptionIds.has(candidate.id)) {
+      continue;
+    }
+    existingAssumptionIds.add(candidate.id);
+    mergedAssumptionsList.push(candidate);
+    addedAssumptionsCount++;
+  }
+
+  const mergedAssumptions: AssumptionItem[] | undefined =
+    doc.assumptions !== undefined || addedAssumptionsCount > 0
+      ? mergedAssumptionsList
+      : undefined;
 
   const document: ClarityDocument = {
     ...doc,
@@ -960,6 +1325,7 @@ export function mergeReviewFeedbackPatch(
     document,
     addedQaCount,
     updatedAssumptionsCount,
+    addedAssumptionsCount,
     addedVerificationCount,
     updatedVerificationCount,
     recordedSignOff,

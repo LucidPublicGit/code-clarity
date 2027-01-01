@@ -178,7 +178,7 @@ export function FlowEdgeLayer({
           <g
             key={edge.id}
             role="button"
-            tabIndex={0}
+            tabIndex={-1}
             data-graph-interactive="true"
             data-causal-branch={isCausalBranch ? 'true' : undefined}
             aria-label={`Jump to branch target: ${edge.label} (${edge.to.trace.title}, Step ${edge.to.stepIndex + 1}: ${edge.to.step.title})`}

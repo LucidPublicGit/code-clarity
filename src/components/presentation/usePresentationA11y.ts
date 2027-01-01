@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { getStageFocusables, isInteractiveControl } from './presentationUtils';
 
+const NESTED_LIGHTBOX_SELECTOR = '[data-cc-nested-lightbox="true"]';
+
+function hasNestedLightboxOpen(): boolean {
+  return (
+    typeof document !== 'undefined' &&
+    Boolean(document.querySelector(NESTED_LIGHTBOX_SELECTOR))
+  );
+}
+
 export function useIsMobileViewport(): boolean {
   const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.matchMedia('(max-width: 1023px)').matches : false
@@ -37,7 +46,7 @@ export function useStageFocusTrap(
     const previouslyFocused = document.activeElement as HTMLElement | null;
 
     const raf = window.requestAnimationFrame(() => {
-      if (hasChildDialogOpenRef.current) return;
+      if (hasChildDialogOpenRef.current || hasNestedLightboxOpen()) return;
       const container = stageDialogRef.current;
       if (!container) return;
       if (container.contains(document.activeElement)) return;
@@ -50,7 +59,7 @@ export function useStageFocusTrap(
     });
 
     const handleStageTab = (e: KeyboardEvent) => {
-      if (e.key !== 'Tab' || hasChildDialogOpenRef.current) return;
+      if (e.key !== 'Tab' || hasChildDialogOpenRef.current || hasNestedLightboxOpen()) return;
       const container = stageDialogRef.current;
       if (!container) return;
       const focusables = getStageFocusables(container);
@@ -126,6 +135,8 @@ export function usePresentationKeyboard({
     if (!open) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (hasNestedLightboxOpen()) return;
+
       const target = e.target as HTMLElement | null;
       const activeEl = document.activeElement as HTMLElement | null;
       const isTyping =
@@ -152,7 +163,12 @@ export function usePresentationKeyboard({
 
       if (isTyping || showQuestionModal || hasBranchPeek || e.defaultPrevented) return;
 
-      if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+      if (
+        (e.key === 'ArrowRight' || e.key === 'PageDown') &&
+        !e.altKey &&
+        !e.metaKey &&
+        !e.ctrlKey
+      ) {
         e.preventDefault();
         onNext();
       } else if (e.key === ' ' && !e.metaKey && !e.ctrlKey && !e.altKey) {
@@ -161,7 +177,12 @@ export function usePresentationKeyboard({
         }
         e.preventDefault();
         onNext();
-      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+      } else if (
+        (e.key === 'ArrowLeft' || e.key === 'PageUp') &&
+        !e.altKey &&
+        !e.metaKey &&
+        !e.ctrlKey
+      ) {
         e.preventDefault();
         onPrev();
       } else if ((e.key === 'n' || e.key === 'N') && !e.metaKey && !e.ctrlKey) {

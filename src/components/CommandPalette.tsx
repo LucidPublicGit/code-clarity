@@ -644,6 +644,7 @@ export function CommandPalette({
           : `${visibleNeedsReviewCount} recall check${visibleNeedsReviewCount === 1 ? '' : 's'} flagged for review`,
         badge: `${visibleNeedsReviewCount} to review`,
         badgeTone: 'signal',
+        featuredInEmpty: true,
         keywords: 'recall needs review re-check self check quiz practice revisit',
         icon: <RotateCcw className="w-4 h-4 shrink-0" style={{ color: 'var(--cc-signal)' }} />,
         onSelect: () => {
@@ -719,6 +720,7 @@ export function CommandPalette({
         title: 'Undo Last Change',
         subtitle: 'Revert the most recent edit to this review brief',
         shortcut: formatShortcut('⌘Z'),
+        featuredInEmpty: true,
         keywords: 'undo revert history back',
         icon: <Undo2 className="w-4 h-4 shrink-0" style={{ color: 'var(--cc-text-secondary)' }} />,
         onSelect: () => {
@@ -816,7 +818,7 @@ export function CommandPalette({
 
     const groupOrder = hasQuery || isLineSearch ? SEARCH_GROUP_ORDER : EMPTY_GROUP_ORDER;
     const emptyLimits: Partial<Record<ItemGroup, number>> = {
-      actions: 5,
+      actions: 7,
       files: 4,
       concepts: 3,
     };
@@ -847,6 +849,11 @@ export function CommandPalette({
     return groups;
   }, [allItems, query, textQuery, lineNumber]);
 
+  const totalVisibleResults = useMemo(
+    () => groupedResults.reduce((sum, section) => sum + section.items.length, 0),
+    [groupedResults]
+  );
+
   return (
     <Dialog.Root
       open={open}
@@ -861,9 +868,10 @@ export function CommandPalette({
         />
         <Dialog.Popup
           initialFocus={inputRef}
+          data-command-palette="true"
           className={cn(
-            'cc-animate-modal fixed inset-x-0 mx-auto top-[10vh] sm:top-[12vh] z-50',
-            'w-[calc(100%-1.5rem)] max-w-2xl max-h-[76vh] overflow-hidden rounded-xl shadow-2xl flex flex-col outline-none'
+            'cc-animate-modal fixed inset-x-0 mx-auto top-[max(1rem,6dvh)] sm:top-[10dvh] z-50',
+            'w-[calc(100%-1.5rem)] max-w-2xl max-h-[80dvh] overflow-hidden rounded-xl shadow-2xl flex flex-col outline-none'
           )}
           style={{
             backgroundColor: 'var(--cc-bg-elevated)',
@@ -927,6 +935,13 @@ export function CommandPalette({
             </div>
 
             {/* Results List */}
+            <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+              {query.trim()
+                ? totalVisibleResults === 0
+                  ? 'No matching results.'
+                  : `${totalVisibleResults} ${totalVisibleResults === 1 ? 'result' : 'results'} available.`
+                : `${totalVisibleResults} suggested ${totalVisibleResults === 1 ? 'item' : 'items'}.`}
+            </div>
             <Command.List
               label="Command palette results"
               className="flex-1 overflow-y-auto cc-scroll-thin cc-overscroll-contain py-2"

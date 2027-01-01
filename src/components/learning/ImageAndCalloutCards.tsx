@@ -788,6 +788,27 @@ export function CalloutCard({
   );
 }
 
+const IMAGE_LIGHTBOX_FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
+function getImageLightboxFocusables(container: HTMLElement): HTMLElement[] {
+  return Array.from(
+    container.querySelectorAll<HTMLElement>(IMAGE_LIGHTBOX_FOCUSABLE_SELECTOR)
+  ).filter(
+    (el) =>
+      !el.hidden &&
+      el.style.display !== 'none' &&
+      !el.hasAttribute('data-base-ui-focus-guard') &&
+      !el.closest('[aria-hidden="true"]')
+  );
+}
+
 export function ImageCard({
   title,
   src,
@@ -798,12 +819,95 @@ export function ImageCard({
   const safeSrc = useMemo(() => sanitizeImageSrc(src), [src]);
   const [loadError, setLoadError] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const popupRef = useRef<HTMLDivElement | null>(null);
+  const invokerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     setLoadError(false);
   }, [safeSrc]);
 
   const canRenderImage = Boolean(safeSrc) && !loadError;
+  const isLightboxOpen = expanded && canRenderImage && Boolean(safeSrc);
+
+  const openLightbox = useCallback((triggerEl?: HTMLElement | null) => {
+    invokerRef.current = triggerEl ?? (document.activeElement as HTMLElement | null);
+    setExpanded(true);
+  }, []);
+
+  const focusLightbox = useCallback((container: HTMLDivElement | null) => {
+    if (!container) return;
+    if (container.contains(document.activeElement)) return;
+    const focusables = getImageLightboxFocusables(container);
+    if (focusables.length > 0) {
+      focusables[0].focus();
+    } else {
+      container.focus();
+    }
+  }, []);
+
+  const handlePopupRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      popupRef.current = node;
+      focusLightbox(node);
+    },
+    [focusLightbox]
+  );
+
+  useEffect(() => {
+    if (!isLightboxOpen) return;
+
+    const previouslyFocused =
+      invokerRef.current ?? (document.activeElement as HTMLElement | null);
+    invokerRef.current = previouslyFocused;
+
+    focusLightbox(popupRef.current);
+    const raf = window.requestAnimationFrame(() => focusLightbox(popupRef.current));
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setExpanded(false);
+        return;
+      }
+
+      if (e.key === 'Tab') {
+        const container = popupRef.current;
+        if (!container) return;
+        const focusables = getImageLightboxFocusables(container);
+        if (focusables.length === 0) {
+          e.preventDefault();
+          e.stopPropagation();
+          container.focus();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+
+        if (e.shiftKey) {
+          if (!active || active === first || !container.contains(active)) {
+            e.preventDefault();
+            e.stopPropagation();
+            last.focus();
+          }
+        } else if (!active || active === last || !container.contains(active)) {
+          e.preventDefault();
+          e.stopPropagation();
+          first.focus();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener('keydown', handleKeyDown, true);
+      if (previouslyFocused && previouslyFocused.isConnected) {
+        previouslyFocused.focus();
+      }
+    };
+  }, [isLightboxOpen, focusLightbox]);
 
   return (
     <>
@@ -816,7 +920,7 @@ export function ImageCard({
             {canRenderImage && (
               <button
                 type="button"
-                onClick={() => setExpanded(true)}
+                onClick={(e) => openLightbox(e.currentTarget)}
                 aria-label={`Expand ${title} image`}
                 title="Expand image full screen"
                 className="cc-btn-secondary cc-touch-target p-1.5 inline-flex items-center justify-center shrink-0"
@@ -830,7 +934,7 @@ export function ImageCard({
           {canRenderImage && safeSrc ? (
             <button
               type="button"
-              onClick={() => setExpanded(true)}
+              onClick={(e) => openLightbox(e.currentTarget)}
               aria-label={`Open ${title} in lightbox`}
               className="group relative rounded-lg overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--cc-bg-code)] cursor-zoom-in"
             >
@@ -865,16 +969,23 @@ export function ImageCard({
       </figure>
 
       <Dialog.Root
-        open={expanded && canRenderImage && Boolean(safeSrc)}
+        open={isLightboxOpen}
         onOpenChange={(nextOpen) => {
           if (!nextOpen) setExpanded(false);
         }}
       >
-        {expanded && canRenderImage && safeSrc && (
+        {isLightboxOpen && safeSrc && (
           <Dialog.Portal>
-            <Dialog.Backdrop className="cc-animate-fade fixed inset-0 z-50 bg-[var(--cc-scrim)] backdrop-blur-sm" />
-            <Dialog.Viewport className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-8">
-              <Dialog.Popup className="cc-animate-modal w-full max-w-5xl max-h-[88dvh] rounded-2xl border border-[var(--cc-border-default)] bg-[var(--cc-bg-surface)] shadow-2xl flex flex-col overflow-hidden">
+            <Dialog.Backdrop className="cc-animate-fade fixed inset-0 z-[65] bg-[var(--cc-scrim)] backdrop-blur-sm" />
+            <Dialog.Viewport className="fixed inset-0 z-[65] flex items-center justify-center p-3 sm:p-8">
+              <Dialog.Popup
+                ref={handlePopupRef}
+                tabIndex={-1}
+                aria-modal="true"
+                data-cc-nested-lightbox="true"
+                finalFocus={invokerRef}
+                className="cc-animate-modal w-full max-w-5xl max-h-[88dvh] rounded-2xl border border-[var(--cc-border-default)] bg-[var(--cc-bg-surface)] shadow-2xl flex flex-col overflow-hidden outline-none"
+              >
                 <div className="shrink-0 px-4 sm:px-5 py-3 border-b border-[var(--cc-border-subtle)] bg-[var(--cc-bg-shell)] flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <Dialog.Title className="text-sm font-semibold text-[var(--cc-text-primary)] truncate">

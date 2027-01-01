@@ -27,6 +27,7 @@ export type { ReadinessTab, ReviewSessionState } from './readiness/types';
 export type { ReadinessNavigationTab } from './readiness/RevisionsTab';
 
 export interface ReviewReadinessViewProps extends BaseReviewReadinessViewProps {
+  highlightedAssumptionId?: string | null;
   onJumpToTab?: (tab: ReadinessNavigationTab) => void;
 }
 
@@ -37,6 +38,7 @@ export function ReviewReadinessView({
   aiProviderLabel,
   reviewSession,
   subtabRequest,
+  highlightedAssumptionId,
   onActiveSubtabChange,
   onUpdateReviewSession,
   onUpdateDoc,
@@ -46,6 +48,10 @@ export function ReviewReadinessView({
   onJumpToQa,
   onJumpToTab,
   onRequestRevisionUpload,
+  onShowToast,
+  onUndo,
+  baseAssumptions,
+  onFeedbackExported,
 }: ReviewReadinessViewProps) {
   const [activeTab, setActiveTab] = useState<ReadinessTab>(subtabRequest?.subtab ?? 'change-map');
   const tabButtonRefs = useRef<Partial<Record<ReadinessTab, HTMLButtonElement | null>>>({});
@@ -291,6 +297,8 @@ export function ReviewReadinessView({
               needsFollowUpFileIds={needsFollowUpFileIds}
               onUpdateDoc={onUpdateDoc}
               onJumpToFile={onJumpToFile}
+              onShowToast={onShowToast}
+              onUndo={onUndo}
             />
           )}
 
@@ -301,14 +309,24 @@ export function ReviewReadinessView({
               auditingRisks={auditingRisks}
               aiProviderLabel={aiProviderLabel}
               fileIndex={fileIndex}
+              highlightedAssumptionId={highlightedAssumptionId}
+              highlightNonce={subtabRequest?.nonce}
               onUpdateDoc={onUpdateDoc}
               onRunAiRiskAudit={onRunAiRiskAudit}
               onJumpToAnchor={onJumpToAnchor}
+              onShowToast={onShowToast}
+              onUndo={onUndo}
             />
           )}
 
           {activeTab === 'decisions' && (
-            <DecisionsTab doc={doc} isAuthorMode={isAuthorMode} onUpdateDoc={onUpdateDoc} />
+            <DecisionsTab
+              doc={doc}
+              isAuthorMode={isAuthorMode}
+              onUpdateDoc={onUpdateDoc}
+              onShowToast={onShowToast}
+              onUndo={onUndo}
+            />
           )}
 
           {activeTab === 'verification' && (
@@ -319,6 +337,8 @@ export function ReviewReadinessView({
               failCount={summaryStats.failCount}
               pendingVerCount={summaryStats.pendingVerCount}
               onUpdateDoc={onUpdateDoc}
+              onShowToast={onShowToast}
+              onUndo={onUndo}
             />
           )}
 
@@ -337,6 +357,8 @@ export function ReviewReadinessView({
               onSelectSubtab={selectTab}
               onJumpToTab={onJumpToTab}
               onRequestRevisionUpload={onRequestRevisionUpload}
+              baseAssumptions={baseAssumptions}
+              onFeedbackExported={onFeedbackExported}
             />
           )}
         </div>

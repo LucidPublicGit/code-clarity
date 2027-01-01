@@ -13,7 +13,7 @@ import { generateConceptBreakdown, proposeConceptsFromCL } from '@/lib/aiClient'
 import { generateTracesFromCL } from '@/lib/traceGenerator';
 import { auditAssumptionsWithAI } from '@/lib/reviewExporter';
 import type { TabId } from '@/lib/workspaceShell';
-import type { ToastTone } from './ToastBanner';
+import type { ShowToastOptions, ToastTone } from './ToastBanner';
 import { formatAutoDraftSummaryToast } from './reviewPatchImport';
 
 export interface UseAuthorActionsParams {
@@ -27,7 +27,8 @@ export interface UseAuthorActionsParams {
   setSelectedConceptId: (id: string | null) => void;
   handleSelectTrace: (traceId: string) => void;
   setDirtySinceExport: (dirty: boolean) => void;
-  showToast: (message: string, tone?: ToastTone) => void;
+  onUndo?: () => void;
+  showToast: (message: string, tone?: ToastTone, options?: ShowToastOptions) => void;
 }
 
 export function useAuthorActions({
@@ -41,6 +42,7 @@ export function useAuthorActions({
   setSelectedConceptId,
   handleSelectTrace,
   setDirtySinceExport,
+  onUndo,
   showToast,
 }: UseAuthorActionsParams) {
   const [generatingProposalId, setGeneratingProposalId] = useState<string | null>(null);
@@ -146,6 +148,8 @@ export function useAuthorActions({
 
   const handleDeleteConcept = useCallback(
     (conceptId: string) => {
+      const deletedIndex = doc.concepts.findIndex((c) => c.id === conceptId);
+      const deleted = deletedIndex >= 0 ? doc.concepts[deletedIndex] : undefined;
       const remaining = doc.concepts.filter((c) => c.id !== conceptId);
       setDoc((prev) => ({
         ...prev,
@@ -155,9 +159,36 @@ export function useAuthorActions({
       if (selectedConceptId === conceptId || !remaining.some((c) => c.id === selectedConceptId)) {
         setSelectedConceptId(remaining[0]?.id ?? null);
       }
-      showToast('Deleted concept');
+      showToast(
+        deleted ? `Deleted concept "${deleted.title}"` : 'Deleted concept',
+        'info',
+        deleted
+          ? {
+              action: {
+                label: 'Undo',
+                onClick: () => {
+                  if (onUndo) {
+                    onUndo();
+                  } else {
+                    setDoc((prev) => {
+                      if (prev.concepts.some((c) => c.id === deleted.id)) return prev;
+                      const next = [...prev.concepts];
+                      next.splice(Math.min(deletedIndex, next.length), 0, deleted);
+                      return {
+                        ...prev,
+                        updatedAt: new Date().toISOString(),
+                        concepts: next,
+                      };
+                    });
+                  }
+                  setSelectedConceptId(deleted.id);
+                },
+              },
+            }
+          : undefined
+      );
     },
-    [doc.concepts, selectedConceptId, setDoc, setSelectedConceptId, showToast]
+    [doc.concepts, onUndo, selectedConceptId, setDoc, setSelectedConceptId, showToast]
   );
 
   const handleScanProposals = useCallback(async () => {
@@ -226,6 +257,8 @@ export function useAuthorActions({
 
   const handleDeleteTrace = useCallback(
     (traceId: string) => {
+      const deletedIndex = doc.traces.findIndex((t) => t.id === traceId);
+      const deleted = deletedIndex >= 0 ? doc.traces[deletedIndex] : undefined;
       const remaining = doc.traces.filter((t) => t.id !== traceId);
       setDoc((prev) => ({
         ...prev,
@@ -235,9 +268,36 @@ export function useAuthorActions({
       if (activeTraceId === traceId || !remaining.some((t) => t.id === activeTraceId)) {
         handleSelectTrace(remaining[0]?.id ?? '');
       }
-      showToast('Deleted trace scenario');
+      showToast(
+        deleted ? `Deleted trace "${deleted.title}"` : 'Deleted trace scenario',
+        'info',
+        deleted
+          ? {
+              action: {
+                label: 'Undo',
+                onClick: () => {
+                  if (onUndo) {
+                    onUndo();
+                  } else {
+                    setDoc((prev) => {
+                      if (prev.traces.some((t) => t.id === deleted.id)) return prev;
+                      const next = [...prev.traces];
+                      next.splice(Math.min(deletedIndex, next.length), 0, deleted);
+                      return {
+                        ...prev,
+                        updatedAt: new Date().toISOString(),
+                        traces: next,
+                      };
+                    });
+                  }
+                  handleSelectTrace(deleted.id);
+                },
+              },
+            }
+          : undefined
+      );
     },
-    [activeTraceId, doc.traces, handleSelectTrace, setDoc, showToast]
+    [activeTraceId, doc.traces, handleSelectTrace, onUndo, setDoc, showToast]
   );
 
   const handleRunAiRiskAudit = useCallback(async () => {

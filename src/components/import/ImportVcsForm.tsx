@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowRight,
   Check,
+  CheckCircle2,
   ChevronRight,
   Copy,
   Loader2,
@@ -28,6 +29,7 @@ interface ImportVcsFormProps {
   bridgeTools: BridgeTools;
   probingBridge?: boolean;
   onRefreshBridge?: () => void | Promise<boolean | void>;
+  showInlineRetryFeedback?: boolean;
   onSwitchToPasteDiff?: () => void;
   loading: boolean;
   autoDraftEnabled: boolean;
@@ -90,6 +92,7 @@ export function ImportVcsForm({
   bridgeTools,
   probingBridge = false,
   onRefreshBridge,
+  showInlineRetryFeedback = true,
   onSwitchToPasteDiff,
   loading,
   autoDraftEnabled,
@@ -133,15 +136,60 @@ export function ImportVcsForm({
     tone: 'success' | 'error';
     message: string;
   } | null>(null);
+  const [retryFeedback, setRetryFeedback] = useState<{
+    tone: 'connected' | 'offline';
+    message: string;
+  } | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isMountedRef = useRef(true);
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       if (copyTimerRef.current !== null) {
         clearTimeout(copyTimerRef.current);
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (bridgeOnline) {
+      setRetryFeedback((prev) => (prev?.tone === 'offline' ? null : prev));
+    }
+  }, [bridgeOnline]);
+
+  useEffect(() => {
+    setRetryFeedback(null);
+  }, [tab]);
+
+  const handleRetryConnection = async () => {
+    if (!onRefreshBridge || probingBridge) return;
+    if (showInlineRetryFeedback) {
+      setRetryFeedback(null);
+    }
+    try {
+      const connected = await onRefreshBridge();
+      if (!isMountedRef.current || !showInlineRetryFeedback) return;
+      if (connected === true) {
+        setRetryFeedback({
+          tone: 'connected',
+          message: 'Connected to local tools server.',
+        });
+      } else if (connected === false) {
+        setRetryFeedback({
+          tone: 'offline',
+          message: 'Still offline — start the local tools server with npm run dev.',
+        });
+      }
+    } catch {
+      if (!isMountedRef.current || !showInlineRetryFeedback) return;
+      setRetryFeedback({
+        tone: 'offline',
+        message: 'Still offline — start the local tools server with npm run dev.',
+      });
+    }
+  };
 
   const handleCopyCommand = async (command: string) => {
     const result = await copyTextToClipboard(command);
@@ -195,7 +243,7 @@ export function ImportVcsForm({
           <button
             type="button"
             disabled={probingBridge}
-            onClick={() => void onRefreshBridge()}
+            onClick={() => void handleRetryConnection()}
             className="inline-flex items-center gap-1.5 rounded-md border border-[var(--cc-signal-border)] bg-[var(--cc-bg-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--cc-text-primary)] hover:bg-[var(--cc-bg-elevated)] disabled:opacity-50 transition-colors shrink-0 cursor-pointer"
           >
             <RefreshCw
@@ -207,36 +255,59 @@ export function ImportVcsForm({
         )}
       </div>
 
-      <div className="rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] p-2.5 space-y-2">
+      {showInlineRetryFeedback && retryFeedback && (
         <div
           role="status"
           aria-live="polite"
           aria-atomic="true"
-          className={
-            copyStatus?.tone === 'error'
-              ? 'rounded-md border border-[var(--cc-danger-border)] bg-[var(--cc-danger-soft)] px-2.5 py-1.5 text-[11px] text-[var(--cc-danger)] flex items-center justify-between gap-2'
-              : 'sr-only'
-          }
-        >
-          {copyStatus?.tone === 'error' ? (
-            <>
-              <span className="inline-flex items-center gap-1.5">
-                <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>{copyStatus.message}</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setCopyStatus(null)}
-                aria-label="Dismiss clipboard error"
-                className="text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)] px-1 cursor-pointer"
-              >
-                ×
-              </button>
-            </>
-          ) : (
-            copyStatus?.message ?? ''
+          className={cn(
+            'rounded-md border px-2.5 py-1.5 text-[11px] flex items-center gap-1.5',
+            retryFeedback.tone === 'connected'
+              ? 'border-[var(--cc-positive-border)] bg-[var(--cc-positive-soft)] text-[var(--cc-positive)]'
+              : 'border-[var(--cc-signal-border)] bg-[var(--cc-bg-surface)] text-[var(--cc-signal)]'
           )}
+        >
+          {retryFeedback.tone === 'connected' ? (
+            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          ) : (
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          )}
+          <span>{retryFeedback.message}</span>
         </div>
+      )}
+
+      <div className="rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] p-2.5 space-y-2">
+        {copyStatus && (
+          <div
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            className={
+              copyStatus.tone === 'error'
+                ? 'rounded-md border border-[var(--cc-danger-border)] bg-[var(--cc-danger-soft)] px-2.5 py-1.5 text-[11px] text-[var(--cc-danger)] flex items-center justify-between gap-2'
+                : 'sr-only'
+            }
+          >
+            {copyStatus.tone === 'error' ? (
+              <>
+                <span className="inline-flex items-center gap-1.5">
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>{copyStatus.message}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCopyStatus(null)}
+                  aria-label="Dismiss clipboard error"
+                  className="text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)] px-1 cursor-pointer"
+                >
+                  ×
+                </button>
+              </>
+            ) : (
+              copyStatus.message
+            )}
+          </div>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--cc-text-primary)]">
             <Terminal className="w-3.5 h-3.5 text-[var(--cc-accent)] shrink-0" aria-hidden="true" />
@@ -854,7 +925,7 @@ export function ImportVcsForm({
 
   return (
     <div className="space-y-3">
-      <label className="flex flex-col items-center justify-center gap-2.5 rounded-xl border-2 border-dashed border-[var(--cc-border-default)] hover:border-[var(--cc-accent)] bg-[var(--cc-bg-code)] p-10 cursor-pointer transition-colors text-center">
+      <label className="flex flex-col items-center justify-center gap-2.5 rounded-xl border-2 border-dashed border-[var(--cc-border-default)] hover:border-[var(--cc-accent)] focus-within:border-[var(--cc-accent)] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--cc-focus-ring)] bg-[var(--cc-bg-code)] p-10 cursor-pointer transition-colors text-center">
         <Upload aria-hidden="true" className="w-8 h-8 text-[var(--cc-accent)]" />
         <span className="text-sm font-medium text-[var(--cc-text-primary)]">
           {isRevision ? (
@@ -887,8 +958,12 @@ export function ImportVcsForm({
         <input
           type="file"
           accept=".json,.diff,.patch,.txt"
-          onChange={(e) => onFileUpload(e.target.files?.[0])}
-          className="hidden"
+          onChange={(e) => {
+            const file = e.currentTarget.files?.[0];
+            e.currentTarget.value = '';
+            onFileUpload(file);
+          }}
+          className="sr-only"
         />
       </label>
       {autoDraftStrip}

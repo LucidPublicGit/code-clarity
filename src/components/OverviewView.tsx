@@ -38,6 +38,7 @@ import type { ReviewSessionState } from '@/components/ReviewReadinessView';
 import { BLAST_RADIUS_STYLES } from '@/components/readiness/shared';
 import { ClarityTooltip } from '@/components/ui/ClarityTooltip';
 import { VcsBadge } from '@/components/shell';
+import type { ShowToastFn } from '@/components/shell/ToastBanner';
 import { OverviewGlossarySection } from '@/components/overview/OverviewGlossarySection';
 import { OverviewFootprintCard } from '@/components/overview/OverviewFootprintCard';
 import { DIFFICULTY_DOT } from '@/components/concepts/conceptHelpers';
@@ -65,7 +66,7 @@ export interface OverviewViewProps {
   onOpenConcepts: (conceptId?: string, options?: { openProposals?: boolean }) => void;
   onOpenFlowGraph: () => void;
   onOpenDiff?: (fileId?: string) => void;
-  onOpenAudit: (subtab?: AuditSubtabId) => void;
+  onOpenAudit: (subtab?: AuditSubtabId, targetRiskId?: string) => void;
   onOpenPresentation?: () => void;
   onOpenExport?: () => void;
   onOpenQa: (qaId?: string) => void;
@@ -73,6 +74,7 @@ export interface OverviewViewProps {
   onOpenImport?: () => void;
   onUpdateDocMeta?: (patch: { title?: string; summary?: string; author?: string }) => void;
   onUpdateDoc?: (updater: (prev: ClarityDocument) => ClarityDocument) => void;
+  onShowToast?: ShowToastFn;
 }
 
 const INITIAL_ATTENTION_LIMIT = 4;
@@ -102,6 +104,7 @@ export function OverviewView({
   onOpenImport,
   onUpdateDocMeta,
   onUpdateDoc,
+  onShowToast,
 }: OverviewViewProps) {
   const nextActionHintId = useId();
   const [editingMeta, setEditingMeta] = useState(false);
@@ -635,7 +638,7 @@ export function OverviewView({
             )}
 
             {!editingMeta && (
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[var(--cc-border-subtle)] pt-4">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-[var(--cc-border-subtle)] pt-4">
                 <button
                   type="button"
                   data-testid="overview-primary-next-action"
@@ -647,6 +650,19 @@ export function OverviewView({
                   <span>{primaryNextAction.label}</span>
                   <ArrowRight aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
                 </button>
+                {preTrainingTargetConcept && doc.files.length > 0 && isTabVisible('concepts') && (
+                  <button
+                    type="button"
+                    data-testid="overview-preread-concept-btn"
+                    onClick={() => onOpenConcepts(preTrainingTargetConcept.id)}
+                    className="cc-btn-secondary cc-touch-pill inline-flex min-h-10 max-w-full items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[var(--cc-text-secondary)] hover:text-[var(--cc-text-primary)]"
+                  >
+                    <BookOpen aria-hidden="true" className="w-3.5 h-3.5 text-[var(--cc-accent)] shrink-0" />
+                    <span className="truncate max-w-[18rem]">
+                      Pre-read: {preTrainingTargetConcept.title}
+                    </span>
+                  </button>
+                )}
                 <p
                   id={nextActionHintId}
                   data-testid="overview-next-action-hint"
@@ -937,7 +953,7 @@ export function OverviewView({
                           >
                             <button
                               type="button"
-                              onClick={() => onOpenAudit('assumptions')}
+                              onClick={() => onOpenAudit('assumptions', risk.id)}
                               className="flex min-w-0 basis-[16rem] flex-1 items-start justify-between gap-3 px-4 py-3 text-left focus-visible:-outline-offset-2"
                             >
                               <div className="min-w-0 space-y-1.5 [overflow-wrap:anywhere]">
@@ -1308,6 +1324,7 @@ export function OverviewView({
                 onOpenFile={onOpenFile}
                 onJumpToAnchor={onJumpToAnchor}
                 onUpdateDoc={onUpdateDoc}
+                onShowToast={onShowToast}
               />
             </section>
           ) : null;

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import {
+  AlertTriangle,
+  CheckCircle2,
   FileJson,
   FileText,
   FolderOpen,
@@ -99,6 +101,10 @@ export function ImportModal({
   );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [bridgeRetryFeedback, setBridgeRetryFeedback] = useState<{
+    tone: 'connected' | 'offline';
+    message: string;
+  } | null>(null);
   const [autoDraftEnabled, setAutoDraftEnabled] = useState(true);
 
   // Perforce fields (read initial profile lazily on mount via ref to avoid render-body localStorage reads)
@@ -150,12 +156,28 @@ export function ImportModal({
 
   const tabRefs = useRef<Partial<Record<ImportTab, HTMLButtonElement | null>>>({});
   const wasOpenRef = useRef(false);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (bridgeOnline) {
+      setBridgeRetryFeedback((prev) => (prev?.tone === 'offline' ? null : prev));
+    }
+  }, [bridgeOnline]);
 
   // Only initialize defaults on the false -> true open transition so live bridgeTools polls
   // never wipe user-entered form fields while the modal is open.
   useEffect(() => {
     if (!open) {
       wasOpenRef.current = false;
+      setError(null);
+      setBridgeRetryFeedback(null);
       return;
     }
     if (wasOpenRef.current) return;
@@ -188,6 +210,7 @@ export function ImportModal({
     }
 
     setError(null);
+    setBridgeRetryFeedback(null);
     setRawDiff('');
     setDiffTitle('');
     setPrUrlOrNumber('');
@@ -243,13 +266,48 @@ export function ImportModal({
     setP4User('');
   };
 
+  const handleManualRefreshBridge = async (): Promise<boolean | void> => {
+    if (!onRefreshBridge || probingBridge) return;
+    setBridgeRetryFeedback(null);
+    try {
+      const connected = await onRefreshBridge();
+      if (!isMountedRef.current) return connected;
+      if (connected === true) {
+        setBridgeRetryFeedback({
+          tone: 'connected',
+          message: 'Connected to local tools server.',
+        });
+      } else if (connected === false) {
+        setBridgeRetryFeedback({
+          tone: 'offline',
+          message: 'Still offline — start the local tools server with npm run dev.',
+        });
+      }
+      return connected;
+    } catch {
+      if (isMountedRef.current) {
+        setBridgeRetryFeedback({
+          tone: 'offline',
+          message: 'Still offline — start the local tools server with npm run dev.',
+        });
+      }
+      return false;
+    }
+  };
+
+  const commitLoadedDocument = (nextDoc: ClarityDocument) => {
+    const accepted = onLoadedDocument(nextDoc);
+    if (accepted !== false) {
+      onClose();
+    }
+  };
+
   const openSavedBundle = async (filename: string) => {
     setError(null);
     setLoading(true);
     try {
       const doc = await fetchSavedBundleDoc(filename);
-      onLoadedDocument(doc);
-      onClose();
+      commitLoadedDocument(doc);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to open bundle');
     } finally {
@@ -309,19 +367,17 @@ export function ImportModal({
   };
 
   const applyRevisionOrLoad = (imported: ClarityDocument, allowAutoDraft: boolean) => {
-    if (isRevision && baseDoc) {
-      const merged = applyRevisionDiff(baseDoc, imported, {
-        roundLabel: roundLabel.trim() || `Round ${nextRoundNum}`,
-        summary: revisionSummary.trim() || undefined,
-        resolvedQaIds,
-      });
-      onLoadedDocument(merged);
-    } else {
-      onLoadedDocument(
-        allowAutoDraft ? maybeAutoDraftImport(imported, autoDraftEnabled) : imported
-      );
-    }
-    onClose();
+    const nextDoc =
+      isRevision && baseDoc
+        ? applyRevisionDiff(baseDoc, imported, {
+            roundLabel: roundLabel.trim() || `Round ${nextRoundNum}`,
+            summary: revisionSummary.trim() || undefined,
+            resolvedQaIds,
+          })
+        : allowAutoDraft
+          ? maybeAutoDraftImport(imported, autoDraftEnabled)
+          : imported;
+    commitLoadedDocument(nextDoc);
   };
 
   const runPerforceImportRequest = async (opts: {
@@ -367,8 +423,7 @@ export function ImportModal({
         Boolean(p4Cwd.trim() || p4Port.trim() || p4Client.trim() || p4User.trim())
       );
       savePreferredVcs('perforce');
-      onLoadedDocument(isRevision ? doc : maybeAutoDraftImport(doc, autoDraftEnabled));
-      onClose();
+      commitLoadedDocument(isRevision ? doc : maybeAutoDraftImport(doc, autoDraftEnabled));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Perforce import failed');
     } finally {
@@ -412,8 +467,7 @@ export function ImportModal({
       saveLastGitRepo(gitRepo);
       setRecentGitRepos(loadRecentGitRepos());
       savePreferredVcs('git');
-      onLoadedDocument(isRevision ? doc : maybeAutoDraftImport(doc, autoDraftEnabled));
-      onClose();
+      commitLoadedDocument(isRevision ? doc : maybeAutoDraftImport(doc, autoDraftEnabled));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Git import failed');
     } finally {
@@ -449,8 +503,7 @@ export function ImportModal({
         setRecentGitRepos(loadRecentGitRepos());
       }
       savePreferredVcs('github-pr');
-      onLoadedDocument(isRevision ? doc : maybeAutoDraftImport(doc, autoDraftEnabled));
-      onClose();
+      commitLoadedDocument(isRevision ? doc : maybeAutoDraftImport(doc, autoDraftEnabled));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'GitHub PR import failed');
     } finally {
@@ -531,10 +584,25 @@ export function ImportModal({
     }
   }, [open, activeTab, tab]);
 
-  const groupedSourceTabs = SOURCE_GROUP_META.map((groupMeta) => ({
-    ...groupMeta,
-    tabs: sourceTabs.filter((source) => source.group === groupMeta.group),
-  })).filter((cluster) => cluster.tabs.length > 0);
+  const groupOrder: ImportSourceGroup[] = [];
+  for (const source of sourceTabs) {
+    if (!groupOrder.includes(source.group)) {
+      groupOrder.push(source.group);
+    }
+  }
+  const groupMetaById = new Map(SOURCE_GROUP_META.map((meta) => [meta.group, meta]));
+  const groupedSourceTabs = groupOrder
+    .map((group) => {
+      const groupMeta = groupMetaById.get(group);
+      if (!groupMeta) return null;
+      return {
+        ...groupMeta,
+        tabs: sourceTabs.filter((source) => source.group === group),
+      };
+    })
+    .filter((cluster): cluster is NonNullable<typeof cluster> =>
+      Boolean(cluster && cluster.tabs.length > 0)
+    );
 
   const selectTab = (nextId: ImportTab) => {
     setTab(nextId);
@@ -739,7 +807,10 @@ export function ImportModal({
                       bridgeOnline={bridgeOnline}
                       bridgeTools={bridgeTools}
                       probingBridge={probingBridge}
-                      onRefreshBridge={onRefreshBridge}
+                      onRefreshBridge={
+                        onRefreshBridge ? () => handleManualRefreshBridge() : undefined
+                      }
+                      showInlineRetryFeedback={false}
                       onSwitchToPasteDiff={() => selectTab('diff')}
                       loading={loading}
                       autoDraftEnabled={autoDraftEnabled}
@@ -781,72 +852,94 @@ export function ImportModal({
               </div>
 
               {/* Compact live local-tools status footer */}
-              <div className="shrink-0 px-4 sm:px-5 py-2.5 border-t border-[var(--cc-border-subtle)] bg-[var(--cc-bg-shell)] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--cc-text-muted)]">
-                <div className="flex items-center gap-2 min-w-0 flex-1">
-                  <span
-                    aria-hidden="true"
+              <div className="shrink-0 px-4 sm:px-5 py-2.5 border-t border-[var(--cc-border-subtle)] bg-[var(--cc-bg-shell)] space-y-2 text-[11px] text-[var(--cc-text-muted)]">
+                {bridgeRetryFeedback && (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    aria-atomic="true"
                     className={cn(
-                      'w-2 h-2 rounded-full shrink-0',
-                      bridgeOnline ? 'bg-[var(--cc-positive)]' : 'bg-[var(--cc-signal)]'
+                      'rounded-lg border px-2.5 py-1.5 text-[11px] flex items-center gap-1.5',
+                      bridgeRetryFeedback.tone === 'connected'
+                        ? 'border-[var(--cc-positive-border)] bg-[var(--cc-positive-soft)] text-[var(--cc-positive)]'
+                        : 'border-[var(--cc-signal-border)] bg-[var(--cc-signal-soft)] text-[var(--cc-signal)]'
                     )}
-                  />
-                  {!bridgeOnline ? (
-                    <span className="leading-snug">
-                      Local tools server offline — run{' '}
-                      <code className="cc-inline-code">npm run dev</code> to pull directly from Git,
-                      GitHub, or Perforce, or pick a source above for copy-ready diff commands.
-                    </span>
-                  ) : (
-                    <span className="leading-snug">
-                      Git:{' '}
-                      <span
-                        className={
-                          bridgeTools.git
-                            ? 'text-[var(--cc-positive)] font-medium'
-                            : 'text-[var(--cc-text-muted)]'
-                        }
-                      >
-                        {bridgeTools.git ? 'Ready' : 'Not installed'}
+                  >
+                    {bridgeRetryFeedback.tone === 'connected' ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>{bridgeRetryFeedback.message}</span>
+                  </div>
+                )}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'w-2 h-2 rounded-full shrink-0',
+                        bridgeOnline ? 'bg-[var(--cc-positive)]' : 'bg-[var(--cc-signal)]'
+                      )}
+                    />
+                    {!bridgeOnline ? (
+                      <span className="leading-snug">
+                        Local tools server offline — run{' '}
+                        <code className="cc-inline-code">npm run dev</code> to pull directly from Git,
+                        GitHub, or Perforce, or pick a source above for copy-ready diff commands.
                       </span>
-                      {' · '}
-                      GitHub:{' '}
-                      <span
-                        className={
-                          bridgeTools.gh
-                            ? 'text-[var(--cc-positive)] font-medium'
-                            : 'text-[var(--cc-signal)] font-medium'
-                        }
-                      >
-                        {bridgeTools.gh ? 'Ready' : 'URL only'}
+                    ) : (
+                      <span className="leading-snug">
+                        Git:{' '}
+                        <span
+                          className={
+                            bridgeTools.git
+                              ? 'text-[var(--cc-positive)] font-medium'
+                              : 'text-[var(--cc-text-muted)]'
+                          }
+                        >
+                          {bridgeTools.git ? 'Ready' : 'Not installed'}
+                        </span>
+                        {' · '}
+                        GitHub:{' '}
+                        <span
+                          className={
+                            bridgeTools.gh
+                              ? 'text-[var(--cc-positive)] font-medium'
+                              : 'text-[var(--cc-signal)] font-medium'
+                          }
+                        >
+                          {bridgeTools.gh ? 'Ready' : 'URL only'}
+                        </span>
+                        {' · '}
+                        Perforce:{' '}
+                        <span
+                          className={
+                            bridgeTools.p4
+                              ? 'text-[var(--cc-positive)] font-medium'
+                              : 'text-[var(--cc-text-muted)]'
+                          }
+                        >
+                          {bridgeTools.p4 ? 'Ready' : 'Not installed'}
+                        </span>
                       </span>
-                      {' · '}
-                      Perforce:{' '}
-                      <span
-                        className={
-                          bridgeTools.p4
-                            ? 'text-[var(--cc-positive)] font-medium'
-                            : 'text-[var(--cc-text-muted)]'
-                        }
-                      >
-                        {bridgeTools.p4 ? 'Ready' : 'Not installed'}
-                      </span>
-                    </span>
+                    )}
+                  </div>
+                  {onRefreshBridge && (
+                    <button
+                      type="button"
+                      disabled={probingBridge}
+                      onClick={() => void handleManualRefreshBridge()}
+                      className="inline-flex items-center gap-1.5 text-[var(--cc-accent)] hover:underline disabled:opacity-50 font-medium shrink-0 cursor-pointer"
+                    >
+                      <RefreshCw
+                        className={cn('w-3 h-3 shrink-0', probingBridge && 'animate-spin')}
+                        aria-hidden="true"
+                      />
+                      <span>{bridgeOnline ? 'Recheck' : 'Retry connection'}</span>
+                    </button>
                   )}
                 </div>
-                {onRefreshBridge && (
-                  <button
-                    type="button"
-                    disabled={probingBridge}
-                    onClick={() => void onRefreshBridge()}
-                    className="inline-flex items-center gap-1.5 text-[var(--cc-accent)] hover:underline disabled:opacity-50 font-medium shrink-0 cursor-pointer"
-                  >
-                    <RefreshCw
-                      className={cn('w-3 h-3 shrink-0', probingBridge && 'animate-spin')}
-                      aria-hidden="true"
-                    />
-                    <span>{bridgeOnline ? 'Recheck' : 'Retry connection'}</span>
-                  </button>
-                )}
               </div>
             </Dialog.Popup>
           </Dialog.Viewport>

@@ -443,7 +443,7 @@ export function DiffBrowserView({
     [searchOpen]
   );
 
-  // Keyboard shortcuts: [ / ] prev/next file, ⌘F / Ctrl+F find in file, Esc close search
+  // Keyboard shortcuts: [ / ] prev/next file, v/f triage, c add note, ⌘F / Ctrl+F find in file, Esc close search
   useEffect(() => {
     if (
       shortcutsDisabled ||
@@ -473,6 +473,7 @@ export function DiffBrowserView({
         return;
       }
 
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
       const target = e.target as HTMLElement | null;
@@ -486,12 +487,31 @@ export function DiffBrowserView({
         return;
       }
 
+      const lowerKey = e.key.toLowerCase();
       if (e.key === '[') {
         e.preventDefault();
         handlePrevFile();
       } else if (e.key === ']') {
         e.preventDefault();
         handleNextFile();
+      } else if (lowerKey === 'v' && activeFile && onToggleFileReviewed) {
+        e.preventDefault();
+        onToggleFileReviewed(activeFile.id);
+      } else if (lowerKey === 'f' && activeFile && onToggleNeedsFollowUp) {
+        e.preventDefault();
+        onToggleNeedsFollowUp(activeFile.id);
+      } else if (lowerKey === 'c' && activeFile) {
+        const targetLine =
+          selectedLineNumber ??
+          (focusedLine && focusedLine.fileId === activeFile.id ? focusedLine.line : null) ??
+          getDefaultNoteLine(activeFile, selectedLineNumber);
+        e.preventDefault();
+        setInlineQaDraft({
+          file: activeFile,
+          lineNumber: targetLine,
+          question: '',
+          answer: '',
+        });
       }
     };
 
@@ -506,6 +526,11 @@ export function DiffBrowserView({
     searchOpen,
     handlePrevFile,
     handleNextFile,
+    activeFile,
+    onToggleFileReviewed,
+    onToggleNeedsFollowUp,
+    selectedLineNumber,
+    focusedLine,
   ]);
 
   // Locality data for active file (strictly diff-focused: currentStep = null)

@@ -317,21 +317,30 @@ export function useCodeViewportScroll({
     activeSearchLineRef,
   ]);
 
+  const findFocusableCodeRow = (root: HTMLElement, targetRowIdx: number): HTMLElement | null =>
+    root.querySelector<HTMLElement>(`[data-code-row-idx="${targetRowIdx}"]`) ??
+    root.querySelector<HTMLElement>(`[data-removed-row-idx="${targetRowIdx}"]`);
+
   const focusCodeRowByIdx = useCallback(
     (targetRowIdx: number) => {
       onSetRovingRowIdx(targetRowIdx);
-      if (
+      const container = codeScrollRef.current;
+      const needsVirtualScroll =
         isVirtualized &&
-        (targetRowIdx < virtualWindow.startIdx + 2 || targetRowIdx >= virtualWindow.endIdx - 2)
-      ) {
+        (targetRowIdx < virtualWindow.startIdx + 2 || targetRowIdx >= virtualWindow.endIdx - 2);
+      if (needsVirtualScroll) {
         scrollToRowIndex(targetRowIdx, 'auto');
+      } else if (container) {
+        const immediateEl = findFocusableCodeRow(container, targetRowIdx);
+        if (immediateEl) {
+          immediateEl.focus({ preventScroll: false });
+          return;
+        }
       }
       window.requestAnimationFrame(() => {
-        const container = codeScrollRef.current;
-        if (!container) return;
-        const targetEl = container.querySelector<HTMLElement>(
-          `[data-code-row-idx="${targetRowIdx}"]`
-        );
+        const el = codeScrollRef.current;
+        if (!el) return;
+        const targetEl = findFocusableCodeRow(el, targetRowIdx);
         if (targetEl) {
           targetEl.focus({ preventScroll: false });
         }

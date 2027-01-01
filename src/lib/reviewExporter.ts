@@ -14,6 +14,7 @@ import {
   mergeReviewFeedbackPatch as mergeBaseReviewFeedbackPatch,
   type CreateReviewFeedbackPatchInput as BaseCreateReviewFeedbackPatchInput,
 } from '@shared/revisionDiff';
+import { parseReviewFeedbackPatch } from '@shared/revisionPatch';
 import {
   buildReviewSummaryJson,
   evaluateMergeReadiness,
@@ -42,6 +43,7 @@ export {
   buildReviewSummaryJson,
   evaluateMergeReadiness,
   normalizeSummaryFormat,
+  parseReviewFeedbackPatch,
   type CliSummaryFormat,
   type FormatReviewSummaryParams,
   type MergeReadinessBlocker,
@@ -340,6 +342,7 @@ export interface MergeReviewFeedbackResult {
   document: ClarityDocument;
   addedQaCount: number;
   updatedAssumptionsCount: number;
+  addedAssumptionsCount: number;
   addedVerificationCount: number;
   updatedVerificationCount: number;
   importedRecallCount: number;
@@ -360,7 +363,10 @@ export type ReviewFeedbackMergeCounts = Pick<
   Partial<
     Pick<
       MergeReviewFeedbackResult,
-      'importedRecallCount' | 'recallVerifiedCount' | 'recallNeedsReviewCount'
+      | 'addedAssumptionsCount'
+      | 'importedRecallCount'
+      | 'recallVerifiedCount'
+      | 'recallNeedsReviewCount'
     >
   >;
 
@@ -540,9 +546,17 @@ export function formatReviewFeedbackMergeSummary(
   result: ReviewFeedbackMergeCounts,
   patch: Pick<ReviewFeedbackPatch, 'verdict' | 'reviewer'>
 ): string {
+  const addedAssumptions = result.addedAssumptionsCount ?? 0;
+  const assumptionSummary =
+    addedAssumptions > 0 && result.updatedAssumptionsCount > 0
+      ? `${addedAssumptions} added / ${result.updatedAssumptionsCount} updated assumption(s)`
+      : addedAssumptions > 0
+        ? `${addedAssumptions} added assumption(s)`
+        : `${result.updatedAssumptionsCount} assumption update(s)`;
+
   const parts: string[] = [
     `${result.addedQaCount} Q&A item(s)`,
-    `${result.updatedAssumptionsCount} assumption update(s)`,
+    assumptionSummary,
   ];
 
   if (result.addedVerificationCount > 0 && result.updatedVerificationCount > 0) {
@@ -661,6 +675,7 @@ export function mergeReviewFeedbackPatch(
   const counts = {
     addedQaCount: baseResult.addedQaCount,
     updatedAssumptionsCount: baseResult.updatedAssumptionsCount,
+    addedAssumptionsCount: baseResult.addedAssumptionsCount,
     addedVerificationCount: baseResult.addedVerificationCount,
     updatedVerificationCount: baseResult.updatedVerificationCount,
     importedRecallCount,

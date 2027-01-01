@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { Menu } from '@base-ui/react/menu';
 import {
   BookOpen,
@@ -13,6 +13,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Sun,
+  Upload,
   Zap,
 } from 'lucide-react';
 import { cn } from '@/lib/cn';
@@ -29,6 +30,7 @@ interface HeaderMenuShellProps {
   menuId: string;
   buttonLabel: string;
   buttonTitle: string;
+  buttonDescription?: string;
   menuAriaLabel: string;
   triggerContent: ReactNode;
   children: ReactNode;
@@ -40,6 +42,7 @@ function HeaderMenuShell({
   menuId,
   buttonLabel,
   buttonTitle,
+  buttonDescription,
   menuAriaLabel,
   triggerContent,
   children,
@@ -49,6 +52,7 @@ function HeaderMenuShell({
       <ClarityTooltip label={buttonTitle}>
         <Menu.Trigger
           aria-label={buttonLabel}
+          aria-description={buttonDescription}
           className="cc-btn-secondary cc-touch-pill inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs"
         >
           {triggerContent}
@@ -84,6 +88,7 @@ export interface ShareExportMenuProps {
   onOpenChange: (open: boolean) => void;
   bridgeOnline: boolean;
   isAuthorMode: boolean;
+  dirtySinceExport?: boolean;
   onExportJson: () => void;
   onExportStandaloneHtml: () => void;
   onSaveToLocalBundles: () => void;
@@ -96,6 +101,7 @@ export function ShareExportMenu({
   onOpenChange,
   bridgeOnline,
   isAuthorMode,
+  dirtySinceExport = false,
   onExportJson,
   onExportStandaloneHtml,
   onSaveToLocalBundles,
@@ -108,12 +114,26 @@ export function ShareExportMenu({
       onOpenChange={onOpenChange}
       menuId="cc-share-menu"
       buttonLabel="Share or export briefing"
-      buttonTitle="Download briefing files (.html or .clarity.json) — nothing is sent automatically"
+      buttonTitle={
+        dirtySinceExport
+          ? 'Unexported edits — download briefing files (.html or .clarity.json)'
+          : 'Download briefing files (.html or .clarity.json) — nothing is sent automatically'
+      }
       menuAriaLabel="Share and export options"
       triggerContent={
         <>
-          <Share2 className="w-3.5 h-3.5 text-[var(--cc-text-muted)]" />
+          <span className="relative inline-flex items-center">
+            <Share2 className="w-3.5 h-3.5 text-[var(--cc-text-muted)]" />
+            {dirtySinceExport && (
+              <span
+                data-testid="share-dirty-indicator"
+                aria-hidden="true"
+                className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-[var(--cc-signal)] ring-1 ring-[var(--cc-bg-surface)]"
+              />
+            )}
+          </span>
           <span className="hidden md:inline">Share</span>
+          {dirtySinceExport && <span className="sr-only"> (unexported edits)</span>}
         </>
       }
     >
@@ -241,10 +261,15 @@ export function DisplayPreferencesMenu({
           <SlidersHorizontal
             className={cn(
               'w-3.5 h-3.5',
-              isSkim ? 'text-[var(--cc-accent)]' : 'text-[var(--cc-text-muted)]'
+              isSkim ? 'text-[var(--cc-signal)]' : 'text-[var(--cc-text-muted)]'
             )}
           />
           <span className="hidden md:inline">View</span>
+          {isSkim && (
+            <span className="px-1.5 py-0.5 rounded bg-[var(--cc-signal-soft)] border border-[var(--cc-signal-border)] text-[10px] font-mono font-semibold leading-none text-[var(--cc-signal)]">
+              Skim
+            </span>
+          )}
         </>
       }
     >
@@ -357,7 +382,9 @@ export interface StandaloneExportMenuProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   hasLocalOverlay: boolean;
+  hasUnexportedFeedback?: boolean;
   onExportReviewPatch: () => void;
+  onImportReviewPatch?: (file: File) => void;
   onDownloadClarityJson: () => void;
   onRequestResetLocalNotes: () => void;
 }
@@ -366,87 +393,152 @@ export function StandaloneExportMenu({
   open,
   onOpenChange,
   hasLocalOverlay,
+  hasUnexportedFeedback = false,
   onExportReviewPatch,
+  onImportReviewPatch,
   onDownloadClarityJson,
   onRequestResetLocalNotes,
 }: StandaloneExportMenuProps) {
+  const reviewFileInputRef = useRef<HTMLInputElement | null>(null);
+
   return (
-    <HeaderMenuShell
-      open={open}
-      onOpenChange={onOpenChange}
-      menuId="cc-standalone-export-menu"
-      buttonLabel="Export briefing or reviewer feedback"
-      buttonTitle="Save review feedback (.review.json), download original briefing (.clarity.json), or reset local notes"
-      menuAriaLabel="Standalone export and local notes options"
-      triggerContent={
-        <>
-          <Download className="w-3.5 h-3.5 text-[var(--cc-text-muted)]" />
-          <span className="hidden md:inline">Export</span>
-        </>
-      }
-    >
-      <Menu.Item
-        nativeButton
-        render={<button type="button" />}
-        onClick={onExportReviewPatch}
-        className={cn(menuItemBaseClass, 'flex items-start gap-2.5')}
+    <>
+      {onImportReviewPatch && (
+        <input
+          ref={reviewFileInputRef}
+          type="file"
+          accept=".review.json,.json,application/json"
+          aria-label="Import feedback file (.review.json)"
+          className="hidden"
+          tabIndex={-1}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) {
+              onImportReviewPatch(file);
+            }
+            e.target.value = '';
+          }}
+        />
+      )}
+      <HeaderMenuShell
+        open={open}
+        onOpenChange={onOpenChange}
+        menuId="cc-standalone-export-menu"
+        buttonLabel="Export briefing or reviewer feedback"
+        buttonTitle={
+          hasUnexportedFeedback
+            ? 'Unexported feedback — save review feedback (.review.json), download original briefing (.clarity.json), or reset local notes'
+            : 'Save review feedback (.review.json), download original briefing (.clarity.json), or reset local notes'
+        }
+        buttonDescription={
+          hasUnexportedFeedback
+            ? 'Unexported feedback waiting to be saved (.review.json)'
+            : undefined
+        }
+        menuAriaLabel="Standalone export and local notes options"
+        triggerContent={
+          <>
+            <span className="relative inline-flex items-center">
+              <Download className="w-3.5 h-3.5 text-[var(--cc-text-muted)]" />
+              {hasUnexportedFeedback && (
+                <span
+                  data-testid="standalone-export-dirty-indicator"
+                  aria-hidden="true"
+                  className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-[var(--cc-signal)] ring-1 ring-[var(--cc-bg-surface)]"
+                />
+              )}
+            </span>
+            <span className="hidden md:inline">Export</span>
+            {hasUnexportedFeedback && <span className="sr-only"> (unexported feedback)</span>}
+          </>
+        }
       >
-        <FileJson className="w-4 h-4 text-[var(--cc-positive)] shrink-0 mt-0.5" />
-        <div>
-          <div className="text-xs font-semibold text-[var(--cc-text-primary)]">
-            Save Review Feedback{' '}
-            <span className="font-mono font-normal text-[var(--cc-text-muted)]">(.review.json)</span>
+        <Menu.Item
+          nativeButton
+          render={<button type="button" />}
+          onClick={onExportReviewPatch}
+          className={cn(menuItemBaseClass, 'flex items-start gap-2.5')}
+        >
+          <FileJson className="w-4 h-4 text-[var(--cc-positive)] shrink-0 mt-0.5" />
+          <div>
+            <div className="text-xs font-semibold text-[var(--cc-text-primary)]">
+              Save Review Feedback{' '}
+              <span className="font-mono font-normal text-[var(--cc-text-muted)]">(.review.json)</span>
+            </div>
+            <div className="text-xs text-[var(--cc-text-muted)] mt-0.5">
+              Saves your notes, file checks, Q&amp;A, and verdict to send back to the author. Nothing
+              is sent automatically.
+            </div>
           </div>
-          <div className="text-xs text-[var(--cc-text-muted)] mt-0.5">
-            Saves your notes, file checks, Q&amp;A, and verdict to send back to the author. Nothing
-            is sent automatically.
-          </div>
-        </div>
-      </Menu.Item>
+        </Menu.Item>
 
-      <Menu.Item
-        nativeButton
-        render={<button type="button" />}
-        onClick={onDownloadClarityJson}
-        className={cn(menuItemBaseClass, 'flex items-start gap-2.5')}
-      >
-        <Download className="w-4 h-4 text-[var(--cc-accent)] shrink-0 mt-0.5" />
-        <div>
-          <div className="text-xs font-semibold text-[var(--cc-text-primary)]">
-            Download original briefing{' '}
-            <span className="font-mono font-normal text-[var(--cc-text-muted)]">(.clarity.json)</span>
-          </div>
-          <div className="text-xs text-[var(--cc-text-muted)] mt-0.5">
-            Downloads the base briefing file (without local review notes) to open elsewhere.
-          </div>
-        </div>
-      </Menu.Item>
-
-      <Menu.Separator className="my-1 border-t border-[var(--cc-border-subtle)]" />
-
-      <Menu.Item
-        nativeButton
-        render={(props) => (
-          <button
-            {...props}
-            type="button"
-            disabled={!hasLocalOverlay}
-            aria-disabled={!hasLocalOverlay || undefined}
-          />
+        {onImportReviewPatch && (
+          <Menu.Item
+            nativeButton
+            render={<button type="button" />}
+            onClick={() => reviewFileInputRef.current?.click()}
+            className={cn(menuItemBaseClass, 'flex items-start gap-2.5')}
+          >
+            <Upload className="w-4 h-4 text-[var(--cc-accent)] shrink-0 mt-0.5" />
+            <div>
+              <div className="text-xs font-semibold text-[var(--cc-text-primary)]">
+                Import Feedback{' '}
+                <span className="font-mono font-normal text-[var(--cc-text-muted)]">
+                  (.review.json)
+                </span>
+              </div>
+              <div className="text-xs text-[var(--cc-text-muted)] mt-0.5">
+                Merges a teammate&apos;s exported review notes, checks, and Q&amp;A into this
+                briefing.
+              </div>
+            </div>
+          </Menu.Item>
         )}
-        onClick={() => {
-          if (!hasLocalOverlay) return;
-          onRequestResetLocalNotes();
-        }}
-        className={cn(
-          menuItemBaseClass,
-          'flex items-center gap-2.5 text-xs text-[var(--cc-text-secondary)]',
-          'disabled:opacity-40 disabled:cursor-not-allowed'
-        )}
-      >
-        <RotateCcw className="w-3.5 h-3.5 text-[var(--cc-danger)] shrink-0" />
-        Reset Local Notes
-      </Menu.Item>
-    </HeaderMenuShell>
+
+        <Menu.Item
+          nativeButton
+          render={<button type="button" />}
+          onClick={onDownloadClarityJson}
+          className={cn(menuItemBaseClass, 'flex items-start gap-2.5')}
+        >
+          <Download className="w-4 h-4 text-[var(--cc-accent)] shrink-0 mt-0.5" />
+          <div>
+            <div className="text-xs font-semibold text-[var(--cc-text-primary)]">
+              Download original briefing{' '}
+              <span className="font-mono font-normal text-[var(--cc-text-muted)]">(.clarity.json)</span>
+            </div>
+            <div className="text-xs text-[var(--cc-text-muted)] mt-0.5">
+              Downloads the base briefing file (without local review notes) to open elsewhere.
+            </div>
+          </div>
+        </Menu.Item>
+
+        <Menu.Separator className="my-1 border-t border-[var(--cc-border-subtle)]" />
+
+        <Menu.Item
+          nativeButton
+          render={(props) => (
+            <button
+              {...props}
+              type="button"
+              disabled={!hasLocalOverlay}
+              aria-disabled={!hasLocalOverlay || undefined}
+            />
+          )}
+          onClick={() => {
+            if (!hasLocalOverlay) return;
+            onRequestResetLocalNotes();
+          }}
+          className={cn(
+            menuItemBaseClass,
+            'flex items-center gap-2.5 text-xs text-[var(--cc-text-secondary)]',
+            'disabled:opacity-40 disabled:cursor-not-allowed'
+          )}
+        >
+          <RotateCcw className="w-3.5 h-3.5 text-[var(--cc-danger)] shrink-0" />
+          Reset Local Notes
+        </Menu.Item>
+      </HeaderMenuShell>
+    </>
   );
 }

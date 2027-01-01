@@ -12,6 +12,7 @@ export interface StandaloneHeaderToolbarProps {
   aiProviderLabel: string;
   exportMenuOpen: boolean;
   hasLocalOverlay: boolean;
+  hasUnexportedFeedback?: boolean;
   onExportMenuOpenChange: (open: boolean) => void;
   displayMenuOpen?: boolean;
   onDisplayMenuOpenChange?: (open: boolean) => void;
@@ -20,6 +21,7 @@ export interface StandaloneHeaderToolbarProps {
   onOpenPalette: () => void;
   onToggleTheme: () => void;
   onExportReviewPatch: () => void;
+  onImportReviewPatch?: (file: File) => void;
   onDownloadClarityJson: () => void;
   onRequestResetLocalNotes: () => void;
   onOpenPresent: () => void;
@@ -32,6 +34,7 @@ export function StandaloneHeaderToolbar({
   aiProviderLabel,
   exportMenuOpen,
   hasLocalOverlay,
+  hasUnexportedFeedback = false,
   onExportMenuOpenChange,
   displayMenuOpen,
   onDisplayMenuOpenChange,
@@ -40,6 +43,7 @@ export function StandaloneHeaderToolbar({
   onOpenPalette,
   onToggleTheme,
   onExportReviewPatch,
+  onImportReviewPatch,
   onDownloadClarityJson,
   onRequestResetLocalNotes,
   onOpenPresent,
@@ -104,7 +108,9 @@ export function StandaloneHeaderToolbar({
           open={exportMenuOpen}
           onOpenChange={onExportMenuOpenChange}
           hasLocalOverlay={hasLocalOverlay}
+          hasUnexportedFeedback={hasUnexportedFeedback}
           onExportReviewPatch={onExportReviewPatch}
+          onImportReviewPatch={onImportReviewPatch}
           onDownloadClarityJson={onDownloadClarityJson}
           onRequestResetLocalNotes={onRequestResetLocalNotes}
         />

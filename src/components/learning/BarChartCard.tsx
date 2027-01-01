@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { LearningBlock } from '@shared/schema';
 import { renderInlineMarkdown } from '@/lib/markdown';
 import {
@@ -30,8 +30,25 @@ export function BarChartCard({
   items,
   hideCardTitle = false,
 }: Extract<LearningBlock, { type: 'bar-chart' }> & { hideCardTitle?: boolean }) {
-  const [activeRowIdx, setActiveRowIdx] = useState<number | null>(null);
+  const [rovingIdx, setRovingIdx] = useState<number>(0);
+  const [hoveredRowIdx, setHoveredRowIdx] = useState<number | null>(null);
+  const [selectedRowIdx, setSelectedRowIdx] = useState<number | null>(null);
   const [focusedBarIndex, setFocusedBarIndex] = useState<number | null>(null);
+  const [focusDismissed, setFocusDismissed] = useState<boolean>(false);
+  const barGroupRefs = useRef<Map<number, SVGGElement>>(new Map());
+
+  const safeRovingIdx = items.length > 0 ? Math.min(rovingIdx, items.length - 1) : 0;
+  const safeSelectedRowIdx =
+    selectedRowIdx !== null && selectedRowIdx < items.length ? selectedRowIdx : null;
+  const safeHoveredRowIdx =
+    hoveredRowIdx !== null && hoveredRowIdx < items.length ? hoveredRowIdx : null;
+  const safeFocusedBarIndex =
+    focusedBarIndex !== null && focusedBarIndex < items.length ? focusedBarIndex : null;
+
+  const activeRowIdx =
+    safeHoveredRowIdx ??
+    safeSelectedRowIdx ??
+    (safeFocusedBarIndex !== null && !focusDismissed ? safeFocusedBarIndex : null);
 
   const domain = useMemo(
     () =>
@@ -255,6 +272,7 @@ export function BarChartCard({
               const { y, h } = rowLayouts[itemIdx];
               const geom = computeBarGeometry(item.value, domain);
               const tone = getBarTone(item.tone);
+              const isSelected = safeSelectedRowIdx === itemIdx;
               const isHovered = activeRowIdx === itemIdx;
               const isBaseline = hasValidBaseline && baselineIndex === itemIdx;
               const trackY = y + 22;
@@ -288,20 +306,85 @@ export function BarChartCard({
               return (
                 <g
                   key={`${item.label}-${itemIdx}`}
-                  tabIndex={0}
+                  ref={(el) => {
+                    if (el) barGroupRefs.current.set(itemIdx, el);
+                    else barGroupRefs.current.delete(itemIdx);
+                  }}
+                  tabIndex={itemIdx === safeRovingIdx ? 0 : -1}
                   role="graphics-symbol"
+                  data-selected={isSelected ? 'true' : undefined}
                   aria-label={`${item.label}: ${formatChartValue(item.value, unit)}${
                     isBaseline ? ' (Baseline)' : ''
                   }`}
-                  onMouseEnter={() => setActiveRowIdx(itemIdx)}
-                  onMouseLeave={() => setActiveRowIdx((prev) => (prev === itemIdx ? null : prev))}
+                  onMouseEnter={() => {
+                    setHoveredRowIdx(itemIdx);
+                    setFocusDismissed(false);
+                  }}
+                  onMouseLeave={() =>
+                    setHoveredRowIdx((prev) => (prev === itemIdx ? null : prev))
+                  }
+                  onClick={() => {
+                    setRovingIdx(itemIdx);
+                    if (safeSelectedRowIdx === itemIdx) {
+                      setSelectedRowIdx(null);
+                      setHoveredRowIdx(null);
+                      setFocusDismissed(true);
+                    } else {
+                      setSelectedRowIdx(itemIdx);
+                      setFocusDismissed(false);
+                    }
+                  }}
                   onFocus={() => {
-                    setActiveRowIdx(itemIdx);
+                    setRovingIdx(itemIdx);
                     setFocusedBarIndex(itemIdx);
+                    setFocusDismissed(false);
                   }}
                   onBlur={() => {
-                    setActiveRowIdx((prev) => (prev === itemIdx ? null : prev));
                     setFocusedBarIndex((prev) => (prev === itemIdx ? null : prev));
+                    setFocusDismissed(false);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'ArrowDown') {
+                      e.preventDefault();
+                      const nextIdx = Math.min(items.length - 1, itemIdx + 1);
+                      setRovingIdx(nextIdx);
+                      setFocusDismissed(false);
+                      barGroupRefs.current.get(nextIdx)?.focus();
+                    } else if (e.key === 'ArrowUp') {
+                      e.preventDefault();
+                      const prevIdx = Math.max(0, itemIdx - 1);
+                      setRovingIdx(prevIdx);
+                      setFocusDismissed(false);
+                      barGroupRefs.current.get(prevIdx)?.focus();
+                    } else if (e.key === 'Home') {
+                      e.preventDefault();
+                      setRovingIdx(0);
+                      setFocusDismissed(false);
+                      barGroupRefs.current.get(0)?.focus();
+                    } else if (e.key === 'End') {
+                      e.preventDefault();
+                      const lastIdx = items.length - 1;
+                      setRovingIdx(lastIdx);
+                      setFocusDismissed(false);
+                      barGroupRefs.current.get(lastIdx)?.focus();
+                    } else if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setRovingIdx(itemIdx);
+                      if (safeSelectedRowIdx === itemIdx) {
+                        setSelectedRowIdx(null);
+                        setHoveredRowIdx(null);
+                        setFocusDismissed(true);
+                      } else {
+                        setSelectedRowIdx(itemIdx);
+                        setFocusDismissed(false);
+                      }
+                    } else if (e.key === 'Escape') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setSelectedRowIdx(null);
+                      setHoveredRowIdx(null);
+                      setFocusDismissed(true);
+                    }
                   }}
                   style={{ cursor: 'pointer', outline: 'none' }}
                 >
@@ -313,11 +396,17 @@ export function BarChartCard({
                     height={h}
                     rx={8}
                     fill={isHovered ? 'var(--cc-bg-elevated)' : 'transparent'}
-                    stroke={isHovered ? 'var(--cc-border-default)' : 'transparent'}
+                    stroke={
+                      isSelected
+                        ? 'var(--cc-accent-border)'
+                        : isHovered
+                          ? 'var(--cc-border-default)'
+                          : 'transparent'
+                    }
                     strokeWidth={1}
                   />
                   {/* Explicit keyboard focus ring */}
-                  {focusedBarIndex === itemIdx && (
+                  {safeFocusedBarIndex === itemIdx && (
                     <rect
                       x={5}
                       y={y - 1}

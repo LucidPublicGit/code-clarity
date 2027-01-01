@@ -58,7 +58,7 @@ export function AIAgentDrawer({
   const [contextLabel, setContextLabel] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [streamingMsgId, setStreamingMsgId] = useState<string | null>(null);
-  const [showSettings, setShowSettings] = useState(false);
+  const [showSettings, setShowSettings] = useState(() => Boolean(open && openSettingsNonce));
   const [quickActionsOpen, setQuickActionsOpen] = useState(false);
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
   const [sessionOnlyKey, setSessionOnlyKey] = useState<boolean>(() => loadSessionOnlyKeyPref());
@@ -73,11 +73,13 @@ export function AIAgentDrawer({
     setQuickActionsOpen(false);
   }, [hasConversation, doc.id]);
 
-  const lastSettingsNonceRef = useRef<number>(0);
+  const lastSettingsNonceRef = useRef<number>(open && openSettingsNonce ? openSettingsNonce : 0);
+  const prevShowSettingsRef = useRef<boolean>(showSettings);
   const prevDocIdRef = useRef<string>(doc.id);
   const loadedDocIdRef = useRef<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  const dismissPromoteRef = useRef<(() => boolean) | null>(null);
   const clIdRef = useRef<string>(doc.vcs.changelistId);
   const isAuthorModeRef = useRef<boolean>(isAuthorMode);
   const bridgeOnlineRef = useRef<boolean>(bridgeOnline);
@@ -193,8 +195,20 @@ export function AIAgentDrawer({
   const lastNonceRef = useRef<number>(0);
 
   useEffect(() => {
-    if (!open) setClearConfirmOpen(false);
+    if (!open) {
+      setClearConfirmOpen(false);
+      setShowSettings(false);
+    }
   }, [open]);
+
+  // Return focus to the chat composer when leaving Settings back to Chat
+  useEffect(() => {
+    const wasShowingSettings = prevShowSettingsRef.current;
+    prevShowSettingsRef.current = showSettings;
+    if (open && wasShowingSettings && !showSettings) {
+      composerRef.current?.focus();
+    }
+  }, [open, showSettings]);
 
   const fetchProviderStatuses = useCallback(async () => {
     if (!bridgeOnline) return;
@@ -462,8 +476,21 @@ Ground every answer in the changelist below. Use a simple analogy or Mermaid dia
   return (
     <Drawer.Root
       open={open}
-      onOpenChange={(nextOpen) => {
-        if (!nextOpen) onClose();
+      onOpenChange={(nextOpen, eventDetails) => {
+        if (!nextOpen) {
+          const isEscapeDismiss =
+            eventDetails.reason === 'escape-key' || eventDetails.reason === 'close-watcher';
+          if (showSettings && isEscapeDismiss) {
+            eventDetails.cancel();
+            setShowSettings(false);
+            return;
+          }
+          if (!clearConfirmOpen && isEscapeDismiss && dismissPromoteRef.current?.()) {
+            eventDetails.cancel();
+            return;
+          }
+          onClose();
+        }
       }}
       swipeDirection="right"
     >
@@ -471,6 +498,21 @@ Ground every answer in the changelist below. Use a simple analogy or Mermaid dia
         <Drawer.Backdrop className="cc-animate-fade fixed inset-0 z-40 bg-[var(--cc-scrim)] backdrop-blur-[2px]" />
         <Drawer.Viewport className="fixed inset-0 z-40 flex justify-end">
           <Drawer.Popup
+            initialFocus={showSettings ? undefined : composerRef}
+            onKeyDownCapture={(e) => {
+              if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
+                if (showSettings) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setShowSettings(false);
+                  return;
+                }
+                if (!clearConfirmOpen && dismissPromoteRef.current?.()) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }
+              }
+            }}
             className={cn(
               'cc-animate-drawer w-full max-w-md h-full',
               'border-l border-[var(--cc-border-default)] bg-[var(--cc-bg-surface)] shadow-2xl',
@@ -670,6 +712,7 @@ Ground every answer in the changelist below. Use a simple analogy or Mermaid dia
                     streamingMsgId={streamingMsgId}
                     settings={settings}
                     isAuthorMode={isAuthorMode}
+                    dismissPromoteRef={dismissPromoteRef}
                     onSaveReplyToQa={onSaveReplyToQa}
                     onProposeConceptFromText={onProposeConceptFromText}
                     onPromoteRisk={onPromoteRisk}

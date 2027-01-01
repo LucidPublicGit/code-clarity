@@ -19,7 +19,7 @@ import {
   ShieldCheck,
   Upload,
 } from 'lucide-react';
-import type { ClarityDocument, QAItem } from '@shared/schema';
+import type { AssumptionItem, ClarityDocument, QAItem } from '@shared/schema';
 import { shortName } from '@shared/pathUtils';
 import { summarizeRiskDispositions } from '@shared/riskSemantics';
 import { copyTextToClipboard } from '@/lib/clipboard';
@@ -52,6 +52,8 @@ export interface RevisionsTabProps {
   qaMap: Map<string, QAItem>;
   openQaCount: number;
   baseVerificationCaseIds?: Iterable<string>;
+  baseAssumptions?: AssumptionItem[];
+  onFeedbackExported?: () => void;
   onUpdateReviewSession: (updater: (prev: ReviewSessionState) => ReviewSessionState) => void;
   onUpdateDoc: (updater: (prev: ClarityDocument) => ClarityDocument) => void;
   onJumpToFile: (fileId: string) => void;
@@ -98,6 +100,8 @@ export function RevisionsTab({
   qaMap,
   openQaCount,
   baseVerificationCaseIds,
+  baseAssumptions,
+  onFeedbackExported,
   onUpdateReviewSession,
   onUpdateDoc,
   onJumpToFile,
@@ -135,11 +139,18 @@ export function RevisionsTab({
   } | null>(null);
   const [pendingMergePatch, setPendingMergePatch] = useState<ReviewFeedbackPatch | null>(null);
   const baselineVerificationIdsByDocRef = useRef<Map<string, string[]>>(new Map());
+  const baselineAssumptionsByDocRef = useRef<Map<string, AssumptionItem[]>>(new Map());
 
   if (!baselineVerificationIdsByDocRef.current.has(doc.id)) {
     baselineVerificationIdsByDocRef.current.set(
       doc.id,
       (doc.verification?.cases ?? []).map((c) => c.id)
+    );
+  }
+  if (!baselineAssumptionsByDocRef.current.has(doc.id)) {
+    baselineAssumptionsByDocRef.current.set(
+      doc.id,
+      (doc.assumptions ?? []).map((a) => ({ ...a }))
     );
   }
 
@@ -204,19 +215,26 @@ export function RevisionsTab({
     [doc.concepts, checkedConceptIds]
   );
 
-  // Unified 5-signal Merge-Readiness Gate computation
+  const unreviewedFiles = useMemo(
+    () => doc.files.filter((f) => !checkedFileIds.has(f.id) && !needsFollowUpFileIds.has(f.id)),
+    [doc.files, checkedFileIds, needsFollowUpFileIds]
+  );
+
+  // Unified Merge-Readiness Gate computation (4 required gates; +1 when optional self-checks exist)
   const verificationCases = doc.verification?.cases ?? [];
   const passedChecks = verificationCases.filter((c) => c.status === 'pass').length;
   const failedChecks = verificationCases.filter((c) => c.status === 'fail').length;
   const totalChecks = verificationCases.length;
+  const unrunChecks = Math.max(0, totalChecks - passedChecks - failedChecks);
 
   const filesGateClear =
     (doc.files.length === 0 || filesCheckedCount >= doc.files.length) &&
     followUpFiles.length === 0;
   const conceptsGateClear =
     doc.concepts.length === 0 || conceptsCheckedCount >= doc.concepts.length;
+  const hasSelfChecks = recallSummary.total > 0;
   const recallGateClear =
-    recallSummary.total === 0 ||
+    !hasSelfChecks ||
     (recallSummary.gotIt === recallSummary.total && recallSummary.needsReview === 0);
   const risksGateClear = riskSummary.openCriticalCount === 0;
   const verificationAndQaGateClear =
@@ -224,14 +242,23 @@ export function RevisionsTab({
     (totalChecks === 0 || passedChecks === totalChecks) &&
     openQaCount === 0;
 
-  const clearedGateCount = [
-    filesGateClear,
-    conceptsGateClear,
-    recallGateClear,
-    risksGateClear,
-    verificationAndQaGateClear,
-  ].filter(Boolean).length;
-  const allGatesClear = clearedGateCount === 5;
+  const requiredGates = hasSelfChecks
+    ? [
+        filesGateClear,
+        conceptsGateClear,
+        recallGateClear,
+        risksGateClear,
+        verificationAndQaGateClear,
+      ]
+    : [
+        filesGateClear,
+        conceptsGateClear,
+        risksGateClear,
+        verificationAndQaGateClear,
+      ];
+  const totalRequiredGates = requiredGates.length;
+  const clearedGateCount = requiredGates.filter(Boolean).length;
+  const allGatesClear = clearedGateCount === totalRequiredGates;
 
   const verdict = reviewSession.verdict;
   const exportFormat = reviewSession.exportFormat;
@@ -344,28 +371,55 @@ export function RevisionsTab({
     const reviewerQa = doc.qa.filter((item) => item.role === 'reviewer' || item.role === 'local');
     const inferredReviewer =
       reviewerQa.find((item) => item.askedBy.trim().length > 0)?.askedBy.trim() || 'Reviewer';
-    const assumptionUpdates = (doc.assumptions ?? []).map((a) => ({
-      id: a.id,
-      status: a.status,
-    }));
 
     const resolvedBaseVerificationCaseIds =
       baseVerificationCaseIds ??
       baselineVerificationIdsByDocRef.current.get(doc.id) ??
       (doc.verification?.cases ?? []).map((c) => c.id);
 
-    const patch = createReviewFeedbackPatch({
-      document: doc,
-      reviewer: inferredReviewer,
-      verdict,
-      reviewerNotes,
-      checkedFileIds: reviewSession.checkedFileIds,
-      needsFollowUpFileIds: reviewSession.needsFollowUpFileIds ?? [],
-      checkedConceptIds: reviewSession.checkedConceptIds,
-      qa: reviewerQa,
-      flaggedAssumptions: assumptionUpdates,
-      baseVerificationCaseIds: resolvedBaseVerificationCaseIds,
-    });
+    const patch =
+      baseAssumptions !== undefined
+        ? createReviewFeedbackPatch({
+            document: doc,
+            reviewer: inferredReviewer,
+            verdict,
+            reviewerNotes,
+            checkedFileIds: reviewSession.checkedFileIds,
+            needsFollowUpFileIds: reviewSession.needsFollowUpFileIds ?? [],
+            checkedConceptIds: reviewSession.checkedConceptIds,
+            qa: reviewerQa,
+            baseAssumptions,
+            baseVerificationCaseIds: resolvedBaseVerificationCaseIds,
+          })
+        : (() => {
+            const fallbackBase = baselineAssumptionsByDocRef.current.get(doc.id) ?? [];
+            const fallbackBaseIds = new Set(fallbackBase.map((a) => a.id));
+            const docAssumptions = doc.assumptions ?? [];
+            const existingUpdates = docAssumptions
+              .filter((a) => fallbackBaseIds.has(a.id))
+              .map((a) => {
+                const trimmedGuard = a.guardOrMitigation.trim();
+                return {
+                  id: a.id,
+                  status: a.status,
+                  ...(trimmedGuard ? { guardOrMitigation: trimmedGuard } : {}),
+                };
+              });
+            const addedRisks = docAssumptions.filter((a) => !fallbackBaseIds.has(a.id));
+            return createReviewFeedbackPatch({
+              document: doc,
+              reviewer: inferredReviewer,
+              verdict,
+              reviewerNotes,
+              checkedFileIds: reviewSession.checkedFileIds,
+              needsFollowUpFileIds: reviewSession.needsFollowUpFileIds ?? [],
+              checkedConceptIds: reviewSession.checkedConceptIds,
+              qa: reviewerQa,
+              flaggedAssumptions: existingUpdates,
+              ...(addedRisks.length > 0 ? { addedAssumptions: addedRisks } : {}),
+              baseVerificationCaseIds: resolvedBaseVerificationCaseIds,
+            });
+          })();
 
     const blob = new Blob([JSON.stringify(patch, null, 2) + '\n'], {
       type: 'application/json',
@@ -378,7 +432,16 @@ export function RevisionsTab({
     a.click();
     a.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    onFeedbackExported?.();
 
+    const riskStatusCount = patch.flaggedAssumptions?.length ?? 0;
+    const addedRiskCount = patch.addedAssumptions?.length ?? 0;
+    const riskSummaryText =
+      addedRiskCount > 0 && riskStatusCount > 0
+        ? `${riskStatusCount} risk status(es), ${addedRiskCount} new risk(s)`
+        : addedRiskCount > 0
+          ? `${addedRiskCount} new risk(s)`
+          : `${riskStatusCount} risk status(es)`;
     const verificationUpdatedCount = patch.verificationUpdates?.length ?? 0;
     const verificationAddedCount = patch.addedVerificationCases?.length ?? 0;
     const verificationSummary =
@@ -395,7 +458,7 @@ export function RevisionsTab({
 
     setFeedbackBanner({
       tone: 'success',
-      message: `Exported ${slug}.review.json (${patch.qa.length} Q&A item(s), ${assumptionUpdates.length} risk status(es)${verificationSummary}${recallSummaryText}).`,
+      message: `Exported ${slug}.review.json (${patch.qa.length} Q&A item(s), ${riskSummaryText}${verificationSummary}${recallSummaryText}).`,
     });
   };
 
@@ -435,8 +498,8 @@ export function RevisionsTab({
         });
         return;
       }
-
       const patch = detected.patch;
+
       if (
         patch.documentId &&
         patch.documentId !== doc.id &&
@@ -485,12 +548,12 @@ export function RevisionsTab({
               {allGatesClear ? (
                 <>
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  All 5 Gates Clear
+                  {clearedGateCount}/{totalRequiredGates} Gates Clear
                 </>
               ) : (
                 <>
                   <AlertTriangle className="w-3.5 h-3.5" />
-                  {clearedGateCount}/5 Gates Clear
+                  {clearedGateCount}/{totalRequiredGates} Gates Clear
                 </>
               )}
             </span>
@@ -1228,7 +1291,7 @@ export function RevisionsTab({
               <div className="text-[11px] font-semibold text-[var(--cc-text-secondary)]">
                 Review Verdict
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div role="group" aria-label="Review verdict" className="flex flex-wrap gap-1.5">
                 {(
                   [
                     {
@@ -1275,7 +1338,7 @@ export function RevisionsTab({
               <div className="text-[11px] font-semibold text-[var(--cc-text-secondary)]">
                 Export Format
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div role="group" aria-label="Export format" className="flex flex-wrap gap-1.5">
                 {exportFormatOptions.map((fmt) => {
                   const isSelected = exportFormat === fmt.id;
                   return (
@@ -1299,23 +1362,120 @@ export function RevisionsTab({
           </div>
 
           {verdict === 'approve' &&
-            (riskSummary.openCriticalCount > 0 || openQaCount > 0) &&
+            (riskSummary.openCriticalCount > 0 ||
+              openQaCount > 0 ||
+              failedChecks > 0 ||
+              unrunChecks > 0 ||
+              followUpFiles.length > 0 ||
+              (doc.files.length > 0 && filesCheckedCount < doc.files.length)) &&
             (() => {
-              const warningParts: string[] = [];
+              const firstOpenQa = doc.qa.find((q) => q.status === 'unanswered');
+              const approveBlockers: Array<{
+                id: string;
+                label: string;
+                actionLabel?: string;
+                onAction?: () => void;
+              }> = [];
+
               if (riskSummary.openCriticalCount > 0) {
-                warningParts.push(`${riskSummary.openCriticalCount} open critical risk(s)`);
+                approveBlockers.push({
+                  id: 'risks',
+                  label: `${riskSummary.openCriticalCount} open critical risk(s)`,
+                  actionLabel: 'Review Risks',
+                  onAction: onSelectSubtab ? () => onSelectSubtab('assumptions') : undefined,
+                });
+              }
+              if (failedChecks > 0) {
+                approveBlockers.push({
+                  id: 'verification',
+                  label: `${failedChecks} failed verification check${failedChecks === 1 ? '' : 's'}`,
+                  actionLabel: 'View Verification',
+                  onAction: onSelectSubtab ? () => onSelectSubtab('verification') : undefined,
+                });
+              }
+              if (unrunChecks > 0) {
+                approveBlockers.push({
+                  id: 'verification-unrun',
+                  label: `${unrunChecks} verification check${unrunChecks === 1 ? '' : 's'} not run yet`,
+                  actionLabel: failedChecks > 0 ? undefined : 'View Verification',
+                  onAction:
+                    failedChecks > 0
+                      ? undefined
+                      : onSelectSubtab
+                        ? () => onSelectSubtab('verification')
+                        : undefined,
+                });
               }
               if (openQaCount > 0) {
-                warningParts.push(`${openQaCount} open Q&A item(s)`);
+                approveBlockers.push({
+                  id: 'qa',
+                  label: `${openQaCount} open Q&A item(s)`,
+                  actionLabel: 'Open Q&A',
+                  onAction:
+                    firstOpenQa && onJumpToQa
+                      ? () => onJumpToQa(firstOpenQa.id)
+                      : onJumpToTab
+                        ? () => onJumpToTab('qa')
+                        : undefined,
+                });
               }
+              if (followUpFiles.length > 0) {
+                approveBlockers.push({
+                  id: 'follow-up',
+                  label: `${followUpFiles.length} file${followUpFiles.length === 1 ? '' : 's'} flagged Needs Follow-Up`,
+                  actionLabel: 'Inspect Follow-Up',
+                  onAction: () => onJumpToFile(followUpFiles[0].id),
+                });
+              }
+              if (unreviewedFiles.length > 0) {
+                approveBlockers.push({
+                  id: 'unreviewed',
+                  label: `${unreviewedFiles.length} unreviewed file${unreviewedFiles.length === 1 ? '' : 's'}`,
+                  actionLabel: 'Review Files',
+                  onAction: () => onJumpToFile(unreviewedFiles[0].id),
+                });
+              }
+
+              const labels = approveBlockers.map((b) => b.label);
+              const formattedBlockers =
+                labels.length <= 1
+                  ? labels[0] ?? ''
+                  : labels.length === 2
+                    ? `${labels[0]} and ${labels[1]}`
+                    : `${labels.slice(0, -1).join(', ')}, and ${labels[labels.length - 1]}`;
+              const quickJumps = approveBlockers.filter(
+                (b): b is { id: string; label: string; actionLabel: string; onAction: () => void } =>
+                  Boolean(b.actionLabel && b.onAction)
+              );
+
               return (
-                <div className="rounded-lg border border-[var(--cc-signal-border)] bg-[var(--cc-signal-soft)] px-3 py-2 text-xs text-[var(--cc-text-primary)] flex items-center gap-2">
-                  <AlertTriangle className="w-4 h-4 text-[var(--cc-signal)] shrink-0" />
-                  <span>
-                    <strong className="text-[var(--cc-signal)]">Heads up:</strong>{' '}
-                    {warningParts.join(' and ')} are still unresolved. They will be cited in your
-                    exported comment.
-                  </span>
+                <div
+                  role="alert"
+                  data-testid="approve-verdict-warning"
+                  className="rounded-lg border border-[var(--cc-signal-border)] bg-[var(--cc-signal-soft)] px-3.5 py-2.5 text-xs text-[var(--cc-text-primary)] space-y-2"
+                >
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 text-[var(--cc-signal)] shrink-0 mt-0.5" />
+                    <span>
+                      <strong className="text-[var(--cc-signal)]">Heads up:</strong>{' '}
+                      {formattedBlockers} still need attention before approving. They will be cited
+                      in your exported comment.
+                    </span>
+                  </div>
+                  {quickJumps.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 pl-6">
+                      {quickJumps.map((blocker) => (
+                        <button
+                          key={blocker.id}
+                          type="button"
+                          onClick={blocker.onAction}
+                          className="cc-touch-pill inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border border-[var(--cc-signal-border)] bg-[var(--cc-bg-surface)] hover:bg-[var(--cc-bg-elevated)] text-[11px] font-medium text-[var(--cc-text-primary)] transition-colors"
+                        >
+                          {blocker.actionLabel}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               );
             })()}

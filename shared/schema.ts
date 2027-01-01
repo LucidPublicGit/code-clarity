@@ -475,7 +475,13 @@ export interface ReviewFeedbackPatch {
   needsFollowUpFileIds?: string[];
   checkedConceptIds: string[];
   qa: QAItem[];
-  flaggedAssumptions?: Array<{ id: string; status: AssumptionItem['status']; note?: string }>;
+  flaggedAssumptions?: Array<{
+    id: string;
+    status: AssumptionItem['status'];
+    note?: string;
+    guardOrMitigation?: string;
+  }>;
+  addedAssumptions?: AssumptionItem[];
   recallResults?: RecallResult[];
   verificationUpdates?: VerificationStatusUpdate[];
   addedVerificationCases?: VerificationCase[];

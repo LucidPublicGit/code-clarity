@@ -11,6 +11,22 @@ export type ToastTone =
   | 'danger'
   | 'signal';
 
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
+export interface ShowToastOptions {
+  action?: ToastAction;
+  duration?: number;
+}
+
+export type ShowToastFn = (
+  message: string,
+  tone?: ToastTone,
+  options?: ShowToastOptions
+) => void;
+
 export interface ToastState {
   message: string;
   tone: ToastTone;
@@ -22,8 +38,20 @@ export function useToast(durationMs = 3600) {
   }, []);
 
   const showToast = useCallback(
-    (message: string, tone: ToastTone = 'info') => {
-      const options = { duration: durationMs };
+    (message: string, tone: ToastTone = 'info', toastOptions?: ShowToastOptions) => {
+      const options = {
+        duration:
+          toastOptions?.duration ??
+          (toastOptions?.action ? Math.max(durationMs, 5000) : durationMs),
+        ...(toastOptions?.action
+          ? {
+              action: {
+                label: toastOptions.action.label,
+                onClick: toastOptions.action.onClick,
+              },
+            }
+          : {}),
+      };
       switch (tone) {
         case 'positive':
         case 'success':
@@ -79,6 +107,8 @@ export function ClarityToaster({ theme = 'dark' }: ToastBannerProps) {
           info: '!border-[var(--cc-accent-border)] !text-[var(--cc-text-primary)]',
           closeButton:
             '!bg-[var(--cc-bg-surface)] !border-[var(--cc-border-default)] !text-[var(--cc-text-muted)] hover:!text-[var(--cc-text-primary)] hover:!bg-[var(--cc-bg-hover)]',
+          actionButton:
+            '!bg-[var(--cc-accent-soft)] !text-[var(--cc-accent)] !border !border-[var(--cc-accent-border)] !rounded-md !font-semibold !text-[11px] !px-2 !py-1 hover:!opacity-90',
         },
       }}
     />
