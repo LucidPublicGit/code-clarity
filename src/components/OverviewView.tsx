@@ -13,7 +13,6 @@ import {
   FileCode2,
   FileDiff,
   Flag,
-  GitBranch,
   HelpCircle,
   Pencil,
   RotateCcw,
@@ -38,6 +37,7 @@ import type { TabId } from '@/lib/workspaceShell';
 import type { ReviewSessionState } from '@/components/ReviewReadinessView';
 import { BLAST_RADIUS_STYLES } from '@/components/readiness/shared';
 import { ClarityTooltip } from '@/components/ui/ClarityTooltip';
+import { VcsBadge } from '@/components/shell';
 import { OverviewGlossarySection } from '@/components/overview/OverviewGlossarySection';
 import { OverviewFootprintCard } from '@/components/overview/OverviewFootprintCard';
 import { DIFFICULTY_DOT } from '@/components/concepts/conceptHelpers';
@@ -339,7 +339,7 @@ export function OverviewView({
       }
       if (onOpenImport) {
         return {
-          label: 'Load a Changelist',
+          label: 'Import Changes',
           hint: 'No files in this briefing yet',
           icon: Upload,
           onClick: onOpenImport,
@@ -666,8 +666,8 @@ export function OverviewView({
             <div className="min-w-0 space-y-1.5 py-1 text-xs leading-relaxed text-[var(--cc-text-muted)] [overflow-wrap:anywhere]">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span className="inline-flex min-w-0 items-center gap-1.5 font-mono font-medium">
-                  <GitBranch aria-hidden="true" className="size-3.5 shrink-0" />
-                  <span>{doc.vcs.type.toUpperCase()} · {doc.vcs.changelistId}</span>
+                  <VcsBadge type={doc.vcs.type} />
+                  <span className="text-[var(--cc-text-primary)]">{doc.vcs.changelistId}</span>
                 </span>
                 {doc.vcs.branchOrStream && <span className="min-w-0 font-mono">{doc.vcs.branchOrStream}</span>}
                 {doc.author && <span className="min-w-0">By {doc.author}</span>}
@@ -712,7 +712,7 @@ export function OverviewView({
                   type="button"
                   onClick={() =>
                     onOpenAi(
-                      'Give me a plain-English 30-second summary I can read out loud to introduce this changelist to teammates.'
+                      'Give me a plain-English 30-second summary I can read out loud to introduce this change to teammates.'
                     )
                   }
                   className={OVERVIEW_LINK}

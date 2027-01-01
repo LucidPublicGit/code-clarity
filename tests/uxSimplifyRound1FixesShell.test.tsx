@@ -264,7 +264,7 @@ describe('Round 1 Fix Packet A — Shell, Standalone, CommandPalette, Shortcuts 
     expect(screen.getByRole('heading', { name: 'Debugger' })).toBeTruthy();
   });
 
-  it('ImportModal hides missing online CLIs behind Show unavailable sources, disables numeric PR submit without gh while allowing full PR URLs, and uses neutral P4 placeholders', () => {
+  it('ImportModal keeps Perforce visible with Not installed badge when p4 is missing, disables numeric PR submit without gh while allowing full PR URLs, and uses neutral P4 placeholders', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,
       json: async () => ({ items: [] }),
@@ -280,11 +280,9 @@ describe('Round 1 Fix Packet A — Shell, Standalone, CommandPalette, Shortcuts 
       />
     );
 
-    // Online with p4: false hides Perforce behind Show unavailable sources and shows honest online note
-    expect(screen.queryByRole('tab', { name: /Perforce \(p4\)/i })).toBeNull();
-    expect(
-      screen.getByText(/Some local VCS CLIs are not installed on this machine\./i)
-    ).toBeTruthy();
+    // Online with p4: false keeps Perforce immediately visible with Not installed badge
+    const p4Tab = screen.getByRole('tab', { name: /Perforce \(p4\)/i });
+    expect(p4Tab.textContent).toContain('Not installed');
 
     // GitHub PR tab: numeric PR is disabled without gh and shows inline helper note
     fireEvent.click(screen.getByRole('tab', { name: /GitHub PR/i }));
@@ -304,10 +302,8 @@ describe('Round 1 Fix Packet A — Shell, Standalone, CommandPalette, Shortcuts 
     expect(prSubmit.disabled).toBe(false);
     expect(screen.queryByText(/Numeric PR numbers require the GitHub CLI/i)).toBeNull();
 
-    // Expanding Show unavailable sources reveals Perforce with neutral placeholders
-    const unavailableToggle = screen.getByRole('button', { name: /Show unavailable sources/i });
-    fireEvent.click(unavailableToggle);
-    fireEvent.click(screen.getByRole('tab', { name: /Perforce \(p4\)/i }));
+    // Perforce connection overrides use neutral placeholders
+    fireEvent.click(p4Tab);
     fireEvent.click(screen.getByRole('button', { name: /Connection overrides \(optional\)/i }));
 
     const p4Port = screen.getByLabelText(/P4PORT/i) as HTMLInputElement;
@@ -318,13 +314,6 @@ describe('Round 1 Fix Packet A — Shell, Standalone, CommandPalette, Shortcuts 
     expect(p4Port.placeholder).not.toContain('studio.local');
     expect(p4Client.placeholder).toBe('my_workspace');
     expect(p4User.placeholder).toBe('your_username');
-
-    // Collapsing Hide unavailable sources while viewing Perforce resets back to ready Git Repo tab
-    fireEvent.click(screen.getByRole('button', { name: /Hide unavailable sources/i }));
-    expect(screen.queryByRole('tab', { name: /Perforce \(p4\)/i })).toBeNull();
-    expect(
-      screen.getByRole('tab', { name: /Git Repo/i }).getAttribute('aria-selected')
-    ).toBe('true');
   });
 
   it('CommandPalette enforces visibleTabIds across files, audit items, qa, and glossary', () => {

@@ -917,13 +917,13 @@ describe('QAView & AssumptionsTab', () => {
 });
 
 describe('ImportModal', () => {
-  it('renders Perforce -u user field & Auto-Draft checkbox and preserves user-typed fields across bridgeTools updates while open', async () => {
+  it('defaults to Git Repo when all CLIs are ready, renders Perforce -u user field & Auto-Draft checkbox, and preserves user-typed fields across bridgeTools updates while open', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,
       json: async () => ({ items: [] }),
     } as Response);
 
-    const initialTools = { p4: true, git: true, gh: true, claude: false, codex: false };
+    const initialTools = { p4: true, git: true, gh: true, claude: false, codex: false, gemini: false };
     const { rerender } = render(
       <ImportModal
         open={true}
@@ -935,8 +935,17 @@ describe('ImportModal', () => {
     );
 
     await waitFor(() => {
-      expect(fetchSpy).toHaveBeenCalledWith('/api/bundles');
+      expect(fetchSpy).toHaveBeenCalledWith(
+        '/api/bundles',
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      );
     });
+
+    // Git Repo is default-selected when all VCS CLIs are ready
+    expect(screen.getByRole('tab', { name: /Git Repo/i }).getAttribute('aria-selected')).toBe('true');
+
+    // Switch to Perforce (p4) tab
+    fireEvent.click(screen.getByRole('tab', { name: /Perforce \(p4\)/i }));
 
     // Perforce primary field and plain-language Auto-fill checkbox are rendered; overrides start collapsed
     const p4ClInput = screen.getByLabelText(/Changelist Number/i) as HTMLInputElement;
@@ -961,7 +970,7 @@ describe('ImportModal', () => {
       <ImportModal
         open={true}
         bridgeOnline={true}
-        bridgeTools={{ p4: false, git: true, gh: false, claude: true, codex: true }}
+        bridgeTools={{ p4: false, git: true, gh: false, claude: true, codex: true, gemini: false }}
         onClose={vi.fn()}
         onLoadedDocument={vi.fn()}
       />
@@ -989,7 +998,7 @@ describe('ImportModal', () => {
       <ImportModal
         open={true}
         bridgeOnline={true}
-        bridgeTools={{ p4: true, git: false, gh: true, claude: false, codex: false }}
+        bridgeTools={{ p4: true, git: false, gh: true, claude: false, codex: false, gemini: false }}
         onClose={vi.fn()}
         onLoadedDocument={vi.fn()}
       />

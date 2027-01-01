@@ -162,7 +162,7 @@ describe('Wave 1 UX Simplification — CommandPalette (AC-1)', () => {
 });
 
 describe('Wave 1 UX Simplification — ImportModal (AC-2)', () => {
-  it('hides offline dead-end VCS tabs by default, allows expanding them, and clarifies Open File auto-fill copy', () => {
+  it('keeps all Git, Perforce, and local tabs visible offline with Paste Diff selected, copyable Git fallback commands, and clarified Open File auto-fill copy', () => {
     render(
       <ImportModal
         open={true}
@@ -175,31 +175,34 @@ describe('Wave 1 UX Simplification — ImportModal (AC-2)', () => {
 
     expect(screen.getByText('Import Changes or Briefing')).toBeTruthy();
 
-    // Only working local tabs are shown by default when offline
-    const initialTabs = screen.getAllByRole('tab');
-    expect(initialTabs.map((t) => t.textContent)).toEqual(['Paste Diff / Patch', 'Open File']);
-    expect(screen.queryByRole('tab', { name: /Git Repo/i })).toBeNull();
-    expect(screen.queryByRole('tab', { name: /GitHub PR/i })).toBeNull();
-    expect(screen.queryByRole('tab', { name: /Perforce/i })).toBeNull();
+    // All 5 tabs are always visible offline, with Offline badges on VCS tabs and Paste Diff selected
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs).toHaveLength(5);
 
-    // Compact helper note with expandable toggle
-    expect(
-      screen.getByText(/to import directly from Git, GitHub PRs, or Perforce/i)
-    ).toBeTruthy();
-    const toggleBtn = screen.getByRole('button', { name: /Show unavailable sources/i });
-    fireEvent.click(toggleBtn);
+    const gitTab = screen.getByRole('tab', { name: /Git Repo/i });
+    const ghPrTab = screen.getByRole('tab', { name: /GitHub PR/i });
+    const p4Tab = screen.getByRole('tab', { name: /Perforce \(p4\)/i });
+    const diffTab = screen.getByRole('tab', { name: /Paste Diff \/ Patch/i });
+    const fileTab = screen.getByRole('tab', { name: /Open File/i });
 
-    // All 5 tabs are revealed on demand
-    expect(screen.getByRole('tab', { name: /Git Repo/i })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: /GitHub PR/i })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: /Perforce/i })).toBeTruthy();
+    expect(gitTab.textContent).toContain('Offline');
+    expect(ghPrTab.textContent).toContain('Offline');
+    expect(p4Tab.textContent).toContain('Offline');
+    expect(diffTab.getAttribute('aria-selected')).toBe('true');
+    expect(fileTab).toBeTruthy();
 
-    // Selecting Git then hiding unavailable sources resets safely back to Paste Diff / Patch
-    fireEvent.click(screen.getByRole('tab', { name: /Git Repo/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Hide unavailable sources/i }));
-    const collapsedTabs = screen.getAllByRole('tab');
-    expect(collapsedTabs.length).toBe(2);
-    expect(collapsedTabs[0].getAttribute('aria-selected')).toBe('true');
+    // Switching to Git Repo shows copyable fallback commands and a shortcut back to Paste Diff
+    fireEvent.click(gitTab);
+    expect(screen.getByText('git show HEAD')).toBeTruthy();
+    expect(screen.getByText('git diff main..HEAD')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Copy command: git show HEAD/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Copy command: git diff main\.\.HEAD/i })).toBeTruthy();
+    const pasteDiffShortcut = screen.getByRole('button', { name: /Paste output in Diff tab/i });
+    expect(pasteDiffShortcut).toBeTruthy();
+    fireEvent.click(pasteDiffShortcut);
+    expect(screen.getByRole('tab', { name: /Paste Diff \/ Patch/i }).getAttribute('aria-selected')).toBe(
+      'true'
+    );
 
     // Open File tab clarifies auto-fill only applies to .diff / .patch files
     fireEvent.click(screen.getByRole('tab', { name: /Open File/i }));
@@ -210,7 +213,7 @@ describe('Wave 1 UX Simplification — ImportModal (AC-2)', () => {
     ).toBeTruthy();
   });
 
-  it('disables Perforce and Git submit buttons online when their respective CLIs are missing, and cleans up revision & saved bundle copy', async () => {
+  it('shows Not installed badges and disables Perforce and Git submit buttons online when their CLIs are missing, and cleans up revision & saved bundle copy', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -243,16 +246,19 @@ describe('Wave 1 UX Simplification — ImportModal (AC-2)', () => {
       />
     );
 
-    // Online with missing p4 & git -> unavailable tabs are deferred behind "Show unavailable sources"
-    fireEvent.click(screen.getByRole('button', { name: /Show unavailable sources/i }));
+    // Online with missing p4 & git -> both tabs are immediately visible with "Not installed" badges
+    const p4Tab = screen.getByRole('tab', { name: /Perforce \(p4\)/i });
+    const gitTab = screen.getByRole('tab', { name: /Git Repo/i });
+    expect(p4Tab.textContent).toContain('Not installed');
+    expect(gitTab.textContent).toContain('Not installed');
 
     // Online with missing p4 -> Perforce submit is disabled
-    fireEvent.click(screen.getByRole('tab', { name: /Perforce/i }));
+    fireEvent.click(p4Tab);
     const p4Submit = screen.getByRole('button', { name: /Import Perforce CL/i }) as HTMLButtonElement;
     expect(p4Submit.disabled).toBe(true);
 
     // Online with missing git -> Git submit is disabled
-    fireEvent.click(screen.getByRole('tab', { name: /Git Repo/i }));
+    fireEvent.click(gitTab);
     const gitSubmit = screen.getByRole('button', { name: /Import Git Diff/i }) as HTMLButtonElement;
     expect(gitSubmit.disabled).toBe(true);
 

@@ -1,4 +1,10 @@
 export { BrandMark, type BrandMarkProps } from './BrandMark';
+export {
+  VcsBadge,
+  getVcsDisplayMeta,
+  type VcsBadgeProps,
+  type VcsDisplayMeta,
+} from './VcsBadge';
 export { SkipToContentLink, type SkipToContentLinkProps } from './SkipToContentLink';
 export { WorkspaceNavTabs, type WorkspaceNavTabsProps } from './WorkspaceNavTabs';
 export { JumpBackBar, type JumpBackBarProps } from './JumpBackBar';
@@ -42,7 +48,7 @@ export {
   type UseWorkspaceReviewActionsParams,
 } from './useWorkspaceReviewActions';
 export { useAuthorActions, type UseAuthorActionsParams } from './useAuthorActions';
-export { useBridgeProbe } from './useBridgeProbe';
+export { useBridgeProbe, type UseBridgeProbeResult } from './useBridgeProbe';
 export {
   useStudioPersistence,
   type UseStudioPersistenceParams,

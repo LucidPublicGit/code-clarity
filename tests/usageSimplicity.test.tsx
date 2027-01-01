@@ -286,7 +286,7 @@ describe('Usage Clarity & Simplicity — Navigation, Disclosure, Discoverability
     expect(screen.queryByText(/exploring the sample changelist/i)).toBeNull();
   });
 
-  it('ImportModal prioritizes available sources when offline, uses progressive disclosure for PR repo path, and offers Git quick-pick presets', () => {
+  it('ImportModal defaults to Paste Diff offline while keeping Git and Perforce tabs visible, uses progressive disclosure for PR repo path, and offers Git quick-pick presets', () => {
     render(
       <ImportModal
         open={true}
@@ -297,31 +297,25 @@ describe('Usage Clarity & Simplicity — Navigation, Disclosure, Discoverability
       />
     );
 
-    const tabs = screen.getAllByRole('tab');
-    // Offline: only available local sources appear initially; unavailable VCS tabs are hidden behind toggle
-    expect(tabs).toHaveLength(2);
-    expect(tabs[0].textContent).toMatch(/Paste Diff \/ Patch/i);
-    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
-    expect(screen.queryByRole('tab', { name: /Git Repo/i })).toBeNull();
-    expect(screen.queryByRole('tab', { name: /GitHub PR/i })).toBeNull();
-    expect(screen.queryByRole('tab', { name: /Perforce \(p4\)/i })).toBeNull();
-
-    // Clicking "Show unavailable sources" reveals Git Repo, GitHub PR, and Perforce (p4)
-    const unavailableToggle = screen.getByRole('button', { name: /Show unavailable sources/i });
-    expect(unavailableToggle.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(unavailableToggle);
-    expect(unavailableToggle.getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByRole('tab', { name: /Perforce \(p4\)/i })).toBeTruthy();
+    // Offline: Paste Diff / Patch is selected by default while VCS tabs remain immediately visible
+    const diffTab = screen.getByRole('tab', { name: /Paste Diff \/ Patch/i });
+    expect(diffTab.getAttribute('aria-selected')).toBe('true');
+    const gitTab = screen.getByRole('tab', { name: /Git Repo/i });
+    const ghPrTab = screen.getByRole('tab', { name: /GitHub PR/i });
+    const p4Tab = screen.getByRole('tab', { name: /Perforce \(p4\)/i });
+    expect(gitTab).toBeTruthy();
+    expect(ghPrTab).toBeTruthy();
+    expect(p4Tab).toBeTruthy();
 
     // Git tab has quick-pick target presets
-    fireEvent.click(screen.getByRole('tab', { name: /Git Repo/i }));
+    fireEvent.click(gitTab);
     fireEvent.click(screen.getByRole('button', { name: 'staged' }));
     expect((screen.getByLabelText(/Commit, Range, or Working Tree/i) as HTMLInputElement).value).toBe(
       'staged'
     );
 
     // GitHub PR hides local repo path by default and reveals it automatically for numeric PR input
-    fireEvent.click(screen.getByRole('tab', { name: /GitHub PR/i }));
+    fireEvent.click(ghPrTab);
     expect(screen.queryByLabelText(/Local Git Repository Path/i)).toBeNull();
     fireEvent.change(screen.getByLabelText(/GitHub PR URL or PR Number/i), {
       target: { value: '123' },
@@ -490,7 +484,7 @@ describe('Usage Clarity & Simplicity — Navigation, Disclosure, Discoverability
     expect(onOpenPresent).toHaveBeenCalledTimes(0);
   });
 
-  it('ImportModal defers uninstalled online CLIs behind Show unavailable sources and tracks Perforce override badge counts', () => {
+  it('ImportModal selects Git first online, keeps uninstalled Perforce visible with Not installed badge, and tracks Perforce override badge counts', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,
       json: async () => ({ items: [] }),
@@ -506,24 +500,15 @@ describe('Usage Clarity & Simplicity — Navigation, Disclosure, Discoverability
       />
     );
 
-    const initialTabs = screen.getAllByRole('tab');
-    // Ready Git tab comes first and is selected; uninstalled Perforce is deferred behind toggle
-    expect(initialTabs[0].textContent).toMatch(/Git Repo/i);
-    expect(initialTabs[0].getAttribute('aria-selected')).toBe('true');
-    expect(screen.queryByRole('tab', { name: /Perforce/i })).toBeNull();
-
-    // Expanding unavailable sources reveals Perforce after ready sources
-    const unavailableToggle = screen.getByRole('button', { name: /Show unavailable sources/i });
-    expect(unavailableToggle.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(unavailableToggle);
-    expect(unavailableToggle.getAttribute('aria-expanded')).toBe('true');
-
-    const expandedTabs = screen.getAllByRole('tab');
-    const p4TabIdx = expandedTabs.findIndex((t) => /Perforce/i.test(t.textContent ?? ''));
-    expect(p4TabIdx).toBeGreaterThan(2);
+    const tabs = screen.getAllByRole('tab');
+    // Ready Git tab comes first and is selected; uninstalled Perforce stays visible with Not installed badge
+    expect(tabs[0].textContent).toMatch(/Git Repo/i);
+    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+    const p4Tab = screen.getByRole('tab', { name: /Perforce \(p4\)/i });
+    expect(p4Tab.textContent).toContain('Not installed');
 
     // Expanding Perforce overrides & entering values shows the "2 set" badge even after collapsing
-    fireEvent.click(expandedTabs[p4TabIdx]);
+    fireEvent.click(p4Tab);
     const overridesBtn = screen.getByRole('button', { name: /Connection overrides \(optional\)/i });
     expect(overridesBtn.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(overridesBtn);

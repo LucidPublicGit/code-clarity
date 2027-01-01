@@ -1,5 +1,5 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { FolderOpen } from 'lucide-react';
+import { Upload } from 'lucide-react';
 import type { AISettings, ClarityDocument } from '@shared/schema';
 import { SAMPLE_UNREAL_CL } from '@/data/sampleUnrealCl';
 import { getProviderDisplayLabel, loadAISettings, saveAISettings } from '@/lib/aiClient';
@@ -33,6 +33,7 @@ import {
   BrandMark,
   DropOverlay,
   exportStandaloneReviewFeedbackPatch,
+  getVcsDisplayMeta,
   HydrationSkeleton,
   JumpBackBar,
   LazyViewFallback,
@@ -48,6 +49,7 @@ import {
   useToast,
   useWorkspaceReviewActions,
   useWorkspaceShortcuts,
+  VcsBadge,
   WorkspaceFooter,
   WorkspaceNavTabs,
 } from '@/components/shell';
@@ -216,9 +218,10 @@ export function App() {
     nonce: number;
   } | null>(null);
 
-  const { bridgeOnline, bridgeTools } = useBridgeProbe(setAiSettings);
+  const { bridgeOnline, bridgeTools, probingBridge, refreshBridge } = useBridgeProbe(setAiSettings);
   const isAuthorMode = mode === 'author';
   const aiProviderLabel = getProviderDisplayLabel(aiSettings);
+  const vcsMeta = getVcsDisplayMeta(doc.vcs.type);
 
   useEffect(() => {
     applyTheme(theme);
@@ -512,7 +515,7 @@ export function App() {
         loadBriefing(nextDoc, `Loaded ${nextDoc.vcs.changelistId} (${nextDoc.files.length} files)`);
       }
     } catch {
-      showToast('Could not parse dropped file. Try Load CL → Paste Diff.', 'error');
+      showToast('Could not parse dropped file. Try Import → Paste Diff / Patch.', 'error');
     }
   };
 
@@ -543,25 +546,39 @@ export function App() {
       <SkipToContentLink targetId="main-content" />
 
       <header className="shrink-0 min-h-12 cc-safe-pt-header border-b border-[var(--cc-border-subtle)] bg-[var(--cc-bg-shell)] px-2 sm:px-3 lg:px-4 flex items-center justify-between gap-1.5 sm:gap-2">
-        <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1 xl:flex-none xl:shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 xl:flex-none xl:shrink-0">
           <BrandMark />
           <span className="hidden sm:inline text-[var(--cc-border-strong)] select-none">/</span>
           <ClarityTooltip
-            label={`${doc.vcs.changelistId} — ${doc.title} (click to load or switch CL)`}
+            label={`${vcsMeta.label} · ${doc.vcs.changelistId} — ${doc.title}`}
           >
-            <button
-              type="button"
-              onClick={() => setImportState({ open: true, mode: 'load' })}
-              aria-label={`Load or switch changelist (current: ${doc.vcs.changelistId})`}
-              className="cc-touch-pill inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg border border-[var(--cc-border-default)] bg-[var(--cc-bg-surface)] hover:bg-[var(--cc-bg-elevated)] hover:border-[var(--cc-border-strong)] text-xs text-[var(--cc-text-secondary)] min-w-0 max-w-full sm:max-w-[180px] xl:max-w-none 2xl:max-w-[260px] overflow-hidden transition-colors"
+            <div
+              role="group"
+              tabIndex={0}
+              aria-label={`Active briefing: ${vcsMeta.label} ${doc.vcs.changelistId} — ${doc.title}`}
+              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] text-xs text-[var(--cc-text-secondary)] min-w-0 max-w-[115px] sm:max-w-[180px] lg:max-w-[220px] xl:max-w-[165px] 2xl:max-w-[260px] overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cc-focus-ring)]"
             >
-              <FolderOpen className="w-3.5 h-3.5 text-[var(--cc-text-muted)] shrink-0" />
-              <span className="font-mono text-[var(--cc-text-primary)] font-medium min-w-0 truncate xl:shrink-0">
+              <VcsBadge type={doc.vcs.type} compact />
+              <span className="font-mono text-[var(--cc-text-primary)] font-medium min-w-0 truncate 2xl:shrink-0 2xl:max-w-[140px]">
                 {doc.vcs.changelistId}
               </span>
               <span className="truncate text-[var(--cc-text-muted)] hidden 2xl:inline">
                 {doc.title}
               </span>
+            </div>
+          </ClarityTooltip>
+          <ClarityTooltip label="Import from Git, GitHub PR, Perforce, diff, or file">
+            <button
+              type="button"
+              onClick={() => setImportState({ open: true, mode: 'load' })}
+              aria-label="Import changes or briefing"
+              className="cc-btn-secondary cc-touch-pill inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium shrink-0 hover:shadow-xs"
+            >
+              <Upload
+                aria-hidden="true"
+                className="w-3.5 h-3.5 text-[var(--cc-accent)] shrink-0"
+              />
+              <span>Import</span>
             </button>
           </ClarityTooltip>
         </div>
@@ -957,6 +974,8 @@ export function App() {
             open={envOpen}
             bridgeOnline={bridgeOnline}
             bridgeTools={bridgeTools}
+            probingBridge={probingBridge}
+            onRefreshBridge={refreshBridge}
             onClose={() => setEnvOpen(false)}
             onOpenAiSettings={() => {
               if (aiEverOpened) {
@@ -979,6 +998,8 @@ export function App() {
             baseDoc={doc}
             bridgeOnline={bridgeOnline}
             bridgeTools={bridgeTools}
+            probingBridge={probingBridge}
+            onRefreshBridge={refreshBridge}
             onClose={() => setImportState((prev) => ({ ...prev, open: false }))}
             onLoadedDocument={handleLoadDocument}
           />

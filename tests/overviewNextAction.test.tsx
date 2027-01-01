@@ -281,7 +281,7 @@ describe('OverviewView — Single Primary Next Action', () => {
     expect(third.onOpenQa).toHaveBeenCalledWith('qa-open-1');
     third.unmount();
 
-    // 4. Completely empty in workspace/author mode (onOpenImport provided) -> Load a Changelist
+    // 4. Completely empty in workspace/author mode (onOpenImport provided) -> Import Changes
     const emptyDoc = makeDoc({ files: [], traces: [], concepts: [], qa: [] });
     const onOpenImport = vi.fn();
     const onUpdateDocMeta = vi.fn();
@@ -292,7 +292,7 @@ describe('OverviewView — Single Primary Next Action', () => {
       onUpdateDocMeta,
     });
     const importBtn = screen.getByTestId('overview-primary-next-action');
-    expect(importBtn.textContent).toMatch(/Load a Changelist/i);
+    expect(importBtn.textContent).toMatch(/Import Changes/i);
     expect(screen.getByRole('button', { name: /Edit Summary/i })).toBeTruthy();
     fireEvent.click(importBtn);
     expect(onOpenImport).toHaveBeenCalledTimes(1);

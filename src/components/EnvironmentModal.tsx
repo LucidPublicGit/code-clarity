@@ -42,6 +42,8 @@ interface EnvironmentModalProps {
   open: boolean;
   bridgeOnline: boolean;
   bridgeTools: BridgeTools;
+  probingBridge?: boolean;
+  onRefreshBridge?: () => void | Promise<boolean | void>;
   onClose: () => void;
   onOpenAiSettings: () => void;
 }
@@ -50,6 +52,8 @@ export function EnvironmentModal({
   open,
   bridgeOnline,
   bridgeTools,
+  probingBridge = false,
+  onRefreshBridge,
   onClose,
   onOpenAiSettings,
 }: EnvironmentModalProps) {
@@ -65,36 +69,83 @@ export function EnvironmentModal({
     message: string;
   } | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const providersAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     return () => {
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
       }
+      providersAbortRef.current?.abort();
     };
+  }, []);
+
+  const loadProviders = useCallback(async () => {
+    providersAbortRef.current?.abort();
+    const controller = new AbortController();
+    providersAbortRef.current = controller;
+    const res = await fetch('/api/ai/providers', { signal: controller.signal });
+    if (controller.signal.aborted) return;
+    if (res.ok) {
+      const data = (await res.json()) as {
+        providers?: Partial<Record<CLIProviderId, CLIProviderStatus>>;
+        gateways?: { truefoundry?: TrueFoundryGatewayStatus };
+      };
+      if (controller.signal.aborted) return;
+      if (data.providers) setProviders(data.providers);
+      if (data.gateways?.truefoundry) setTruefoundryEnv(data.gateways.truefoundry);
+    }
   }, []);
 
   const refresh = useCallback(async () => {
     if (!bridgeOnline) return;
     setLoading(true);
     try {
-      const res = await fetch('/api/ai/providers');
-      if (res.ok) {
-        const data = (await res.json()) as {
-          providers?: Partial<Record<CLIProviderId, CLIProviderStatus>>;
-          gateways?: { truefoundry?: TrueFoundryGatewayStatus };
-        };
-        if (data.providers) setProviders(data.providers);
-        if (data.gateways?.truefoundry) setTruefoundryEnv(data.gateways.truefoundry);
-      }
+      await loadProviders();
+    } catch {
+      // Preserve last known provider state on transient network or abort errors
     } finally {
-      setLoading(false);
+      if (!providersAbortRef.current?.signal.aborted) {
+        setLoading(false);
+      }
     }
-  }, [bridgeOnline]);
+  }, [bridgeOnline, loadProviders]);
 
   useEffect(() => {
-    if (open && bridgeOnline) void refresh();
+    if (open && bridgeOnline) {
+      void refresh();
+    } else {
+      providersAbortRef.current?.abort();
+      setLoading(false);
+    }
+    return () => {
+      providersAbortRef.current?.abort();
+    };
   }, [open, bridgeOnline, refresh]);
+
+  const handleRefreshStatus = async () => {
+    if (!bridgeOnline || loading || probingBridge) return;
+    setLoading(true);
+    try {
+      const bridgeProbe = (async () => {
+        await onRefreshBridge?.();
+      })();
+      await Promise.allSettled([bridgeProbe, loadProviders()]);
+    } finally {
+      if (!providersAbortRef.current?.signal.aborted) {
+        setLoading(false);
+      }
+    }
+  };
+
+  const handleRetryBridge = async () => {
+    if (!onRefreshBridge || probingBridge) return;
+    try {
+      await onRefreshBridge();
+    } catch {
+      // Caller owns bridge connection state and error feedback
+    }
+  };
 
   const triggerCliSetup = async (provider: CLIProviderId, action: 'install' | 'login') => {
     setBusyId(provider);
@@ -185,12 +236,17 @@ export function EnvironmentModal({
                 {bridgeOnline && (
                   <button
                     type="button"
-                    onClick={() => void refresh()}
+                    disabled={loading || probingBridge}
+                    aria-busy={loading || probingBridge}
+                    onClick={() => void handleRefreshStatus()}
                     aria-label="Refresh environment status"
                     title="Refresh status"
-                    className="cc-btn-secondary cc-touch-target p-2 sm:p-1.5 inline-flex items-center justify-center"
+                    className="cc-btn-secondary cc-touch-target p-2 sm:p-1.5 inline-flex items-center justify-center disabled:opacity-50"
                   >
-                    <RefreshCw className={cn('w-3.5 h-3.5', loading && 'animate-spin')} />
+                    <RefreshCw
+                      aria-hidden="true"
+                      className={cn('w-3.5 h-3.5', (loading || probingBridge) && 'animate-spin')}
+                    />
                   </button>
                 )}
                 <Dialog.Close
@@ -277,19 +333,36 @@ export function EnvironmentModal({
                 </ul>
 
                 <div className="pt-2 border-t border-[var(--cc-border-subtle)] flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] text-[var(--cc-text-muted)]">
-                    Want AI assistance in the browser?
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onOpenAiSettings();
-                    }}
-                    className="text-xs font-medium text-[var(--cc-accent)] hover:underline cursor-pointer"
-                  >
-                    AI Providers &amp; API Keys →
-                  </button>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="text-[11px] text-[var(--cc-text-muted)]">
+                      Want AI assistance in the browser?
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenAiSettings();
+                      }}
+                      className="text-xs font-medium text-[var(--cc-accent)] hover:underline cursor-pointer"
+                    >
+                      AI Providers &amp; API Keys →
+                    </button>
+                  </div>
+                  {onRefreshBridge && (
+                    <button
+                      type="button"
+                      disabled={probingBridge}
+                      aria-busy={probingBridge || undefined}
+                      onClick={() => void handleRetryBridge()}
+                      className="cc-btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1 text-xs shrink-0 disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        className={cn('w-3 h-3', probingBridge && 'animate-spin')}
+                        aria-hidden="true"
+                      />
+                      <span>Retry connection</span>
+                    </button>
+                  )}
                 </div>
               </section>
 
@@ -414,7 +487,7 @@ export function EnvironmentModal({
                           : 'text-[var(--cc-text-muted)]'
                       }
                     >
-                      {bridgeTools.git ? 'Ready' : 'Not found'}
+                      {bridgeTools.git ? 'Ready' : 'Not installed'}
                     </span>
                   </div>
                   <div className="rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] px-3 py-2 flex items-center justify-between gap-2">
@@ -423,10 +496,10 @@ export function EnvironmentModal({
                       className={
                         bridgeTools.p4
                           ? 'text-[var(--cc-positive)] font-semibold'
-                          : 'text-[var(--cc-signal)]'
+                          : 'text-[var(--cc-text-muted)]'
                       }
                     >
-                      {bridgeTools.p4 ? 'Ready' : 'Optional'}
+                      {bridgeTools.p4 ? 'Ready' : 'Not installed'}
                     </span>
                   </div>
                   <div className="rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] px-3 py-2 flex items-center justify-between gap-2">
@@ -438,7 +511,7 @@ export function EnvironmentModal({
                           : 'text-[var(--cc-signal)]'
                       }
                     >
-                      {bridgeTools.gh ? 'Ready' : 'Optional'}
+                      {bridgeTools.gh ? 'Ready' : 'URL only'}
                     </span>
                   </div>
                 </div>

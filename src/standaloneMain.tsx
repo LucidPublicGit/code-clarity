@@ -40,6 +40,7 @@ import {
   BrandMark,
   clearStoredReviewerOverlay,
   exportStandaloneReviewFeedbackPatch,
+  getVcsDisplayMeta,
   hasStoredReviewerOverlay,
   JumpBackBar,
   saveReviewerOverlay,
@@ -52,6 +53,7 @@ import {
   useToast,
   useWorkspaceReviewActions,
   useWorkspaceShortcuts,
+  VcsBadge,
   WorkspaceFooter,
   WorkspaceNavTabs,
 } from '@/components/shell';
@@ -345,6 +347,7 @@ function StandaloneViewer({ baseDoc, theme, onToggleTheme }: StandaloneViewerPro
   }, [baseDoc, doc.assumptions, doc.qa, doc.verification, showToast]);
 
   const aiProviderLabel = getProviderDisplayLabel(aiSettings);
+  const vcsMeta = getVcsDisplayMeta(doc.vcs.type);
 
   const hasConcepts = doc.concepts.length > 0 || (doc.conceptProposals?.length ?? 0) > 0;
   const hasTraces = doc.traces.length > 0;
@@ -421,10 +424,11 @@ function StandaloneViewer({ baseDoc, theme, onToggleTheme }: StandaloneViewerPro
           <BrandMark />
           <span className="hidden sm:inline text-[var(--cc-border-strong)] select-none">/</span>
           <div
-            title={`${doc.vcs.changelistId} — ${doc.title}`}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--cc-border-default)] bg-[var(--cc-bg-surface)] text-xs text-[var(--cc-text-secondary)] max-w-[160px] sm:max-w-[220px] xl:max-w-[280px] truncate"
+            title={`${vcsMeta.label} · ${doc.vcs.changelistId} — ${doc.title}`}
+            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] text-xs text-[var(--cc-text-secondary)] min-w-0 max-w-[180px] sm:max-w-[240px] xl:max-w-[280px] overflow-hidden"
           >
-            <span className="font-mono text-[var(--cc-text-primary)] font-medium shrink-0">
+            <VcsBadge type={doc.vcs.type} compact />
+            <span className="font-mono text-[var(--cc-text-primary)] font-medium min-w-0 truncate 2xl:shrink-0 2xl:max-w-[150px]">
               {doc.vcs.changelistId}
             </span>
             <span className="truncate text-[var(--cc-text-muted)] hidden 2xl:inline">
