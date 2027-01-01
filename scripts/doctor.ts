@@ -189,15 +189,27 @@ async function runDoctor(): Promise<void> {
         : 'Run `claude` once to sign in',
   });
 
-  // 8. TrueFoundry Gateway env (optional)
-  const hasTfyEnv = Boolean(process.env.TRUEFOUNDRY_BASE_URL || process.env.TRUEFOUNDRY_API_KEY);
+  // 8. TrueFoundry / Enterprise AI Gateway env (optional — no CLI subscription needed)
+  const tfyBase = process.env.TRUEFOUNDRY_BASE_URL?.trim();
+  const tfyHasKey = Boolean(process.env.TRUEFOUNDRY_API_KEY?.trim());
+  const tfyModel = process.env.TRUEFOUNDRY_MODEL?.trim();
+  const privateGw =
+    process.env.CLARITY_ALLOW_PRIVATE_GATEWAY?.trim().toLowerCase() === 'true' ||
+    process.env.CLARITY_ALLOW_PRIVATE_GATEWAY?.trim() === '1';
+  const hasTfyEnv = Boolean(tfyBase || tfyHasKey);
+  const tfyParts = [
+    tfyBase || 'default gateway',
+    tfyHasKey ? 'API key set' : 'no server API key',
+    ...(tfyModel ? [`model=${tfyModel}`] : []),
+    ...(privateGw ? ['private VPC allowed'] : []),
+  ];
   results.push({
     name: 'TrueFoundry AI Gateway',
     required: false,
     status: hasTfyEnv ? 'ok' : 'warn',
     detail: hasTfyEnv
-      ? `Configured via env (${process.env.TRUEFOUNDRY_BASE_URL || 'default gateway'})`
-      : 'Configure directly in Ask AI (⌘J) → TrueFoundry AI Gateway (with Fetch Models)',
+      ? `Configured via env (${tfyParts.join(' · ')})`
+      : 'No subscription needed — configure in Ask AI (⌘J) → Enterprise Gateway (TrueFoundry), or export TRUEFOUNDRY_BASE_URL + TRUEFOUNDRY_API_KEY',
   });
 
   // 9. Global coding-agent skill

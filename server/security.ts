@@ -361,6 +361,44 @@ export function isTrustedTrueFoundryUrl(baseUrl: string): boolean {
   return parsed.protocol === 'https:' && DEFAULT_TRUEFOUNDRY_ORIGINS.has(targetOrigin);
 }
 
+export function isPrivateGatewayEnvEnabled(): boolean {
+  const flag = process.env.CLARITY_ALLOW_PRIVATE_GATEWAY?.trim().toLowerCase();
+  return flag === 'true' || flag === '1';
+}
+
+/**
+ * Permits RFC1918 / CGNAT / IPv6 ULA private-network resolution ONLY when the operator
+ * explicitly sets `CLARITY_ALLOW_PRIVATE_GATEWAY=true` AND the target origin matches
+ * either `TRUEFOUNDRY_BASE_URL` (for TrueFoundry) or an entry in
+ * `CLARITY_ALLOWED_GATEWAY_ORIGINS`. Cloud metadata & link-local remain blocked.
+ */
+export function isExplicitPrivateGatewayOriginAllowed(
+  baseUrl: string,
+  isTrueFoundry: boolean
+): boolean {
+  if (!isPrivateGatewayEnvEnabled()) return false;
+  const targetOrigin = normalizeOrigin(baseUrl);
+  if (!targetOrigin) return false;
+
+  if (isTrueFoundry) {
+    const configuredBase = process.env.TRUEFOUNDRY_BASE_URL?.trim();
+    if (configuredBase) {
+      const configuredOrigin = normalizeOrigin(configuredBase);
+      if (configuredOrigin && configuredOrigin === targetOrigin) return true;
+    }
+  }
+
+  const rawAllowed = process.env.CLARITY_ALLOWED_GATEWAY_ORIGINS?.trim();
+  if (rawAllowed) {
+    for (const entry of rawAllowed.split(',')) {
+      const normalized = normalizeOrigin(entry);
+      if (normalized && normalized === targetOrigin) return true;
+    }
+  }
+
+  return false;
+}
+
 function resolveRealPathOrAncestorSync(targetPath: string): string {
   const abs = path.resolve(targetPath);
   const trailing: string[] = [];

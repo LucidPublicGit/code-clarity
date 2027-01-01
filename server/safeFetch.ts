@@ -34,6 +34,12 @@ export type DnsLookupFn = (
 
 export interface ExternalUrlOptions {
   allowLoopback?: boolean;
+  /**
+   * Explicitly permit RFC1918 / CGNAT / IPv6 ULA private-network addresses
+   * (e.g. corporate VPC/VPN gateways). Cloud metadata, link-local, unspecified,
+   * multicast, and reserved ranges remain strictly blocked even when true.
+   */
+  allowPrivateNetwork?: boolean;
   /** Optional custom DNS lookup implementation (defaults to node:dns/promises lookup). */
   dnsLookupImpl?: DnsLookupFn;
 }
@@ -79,16 +85,21 @@ function isLoopbackIpv4(octets: [number, number, number, number]): boolean {
   return octets[0] === 127;
 }
 
-function isBlockedNonLoopbackIpv4(octets: [number, number, number, number]): boolean {
+function isAlwaysBlockedIpv4(octets: [number, number, number, number]): boolean {
   const [a, b] = octets;
   if (a === 0) return true; // 0.0.0.0/8
+  if (a === 169 && b === 254) return true; // 169.254.0.0/16 (link-local & cloud metadata)
+  if (a >= 224 && a <= 239) return true; // 224.0.0.0/4 (multicast)
+  if (a >= 240) return true; // 240.0.0.0/4 (reserved/future & broadcast)
+  return false;
+}
+
+function isPrivateNetworkIpv4(octets: [number, number, number, number]): boolean {
+  const [a, b] = octets;
   if (a === 10) return true; // 10.0.0.0/8
   if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 (CGNAT / shared address space)
   if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
   if (a === 192 && b === 168) return true; // 192.168.0.0/16
-  if (a === 169 && b === 254) return true; // 169.254.0.0/16 (link-local & cloud metadata)
-  if (a >= 224 && a <= 239) return true; // 224.0.0.0/4 (multicast)
-  if (a >= 240) return true; // 240.0.0.0/4 (reserved/future & broadcast)
   return false;
 }
 
@@ -170,18 +181,23 @@ export function isLoopbackIp(rawIp: string): boolean {
   return false;
 }
 
-export function isPrivateOrLinkLocalIp(rawIp: string): boolean {
+function classifyIp(rawIp: string): 'public' | 'loopback' | 'private' | 'blocked' {
   const clean = stripIpv6Brackets(rawIp.trim()).toLowerCase();
-  if (!clean || clean.includes('%')) return true;
+  if (!clean || clean.includes('%')) return 'blocked';
 
   const ipv4 = parseIpv4Octets(clean);
-  if (ipv4) return isBlockedNonLoopbackIpv4(ipv4);
+  if (ipv4) {
+    if (isLoopbackIpv4(ipv4)) return 'loopback';
+    if (isAlwaysBlockedIpv4(ipv4)) return 'blocked';
+    if (isPrivateNetworkIpv4(ipv4)) return 'private';
+    return 'public';
+  }
 
   const ipv6 = parseIpv6Groups(clean);
-  if (!ipv6) return false;
+  if (!ipv6) return 'public';
 
-  if (ipv6.every((g) => g === 0)) return true; // :: unspecified
-  if (ipv6.slice(0, 7).every((g) => g === 0) && ipv6[7] === 1) return false; // ::1 is loopback
+  if (ipv6.every((g) => g === 0)) return 'blocked'; // :: unspecified
+  if (ipv6.slice(0, 7).every((g) => g === 0) && ipv6[7] === 1) return 'loopback'; // ::1
 
   const isIpv4Mapped = ipv6.slice(0, 5).every((g) => g === 0) && ipv6[5] === 0xffff;
   if (isIpv4Mapped) {
@@ -191,25 +207,33 @@ export function isPrivateOrLinkLocalIp(rawIp: string): boolean {
       (ipv6[7] >> 8) & 0xff,
       ipv6[7] & 0xff,
     ];
-    return isBlockedNonLoopbackIpv4(mapped);
+    if (isLoopbackIpv4(mapped)) return 'loopback';
+    if (isAlwaysBlockedIpv4(mapped)) return 'blocked';
+    if (isPrivateNetworkIpv4(mapped)) return 'private';
+    return 'public';
   }
 
   // Deprecated IPv4-compatible IPv6 (::a.b.c.d)
   if (ipv6.slice(0, 6).every((g) => g === 0)) {
-    return true;
+    return 'blocked';
   }
 
   // Unique local fc00::/7
-  if ((ipv6[0] & 0xfe00) === 0xfc00) return true;
+  if ((ipv6[0] & 0xfe00) === 0xfc00) return 'private';
   // Link-local fe80::/10
-  if ((ipv6[0] & 0xffc0) === 0xfe80) return true;
+  if ((ipv6[0] & 0xffc0) === 0xfe80) return 'blocked';
   // Multicast ff00::/8
-  if ((ipv6[0] & 0xff00) === 0xff00) return true;
+  if ((ipv6[0] & 0xff00) === 0xff00) return 'blocked';
 
-  return false;
+  return 'public';
 }
 
-function classifyHost(hostname: string): 'public' | 'loopback' | 'blocked' {
+export function isPrivateOrLinkLocalIp(rawIp: string): boolean {
+  const kind = classifyIp(rawIp);
+  return kind === 'blocked' || kind === 'private';
+}
+
+function classifyHost(hostname: string): 'public' | 'loopback' | 'private' | 'blocked' {
   const unbracketed = stripIpv6Brackets(hostname);
   const clean = unbracketed.toLowerCase().replace(/\.+$/, '');
 
@@ -219,9 +243,7 @@ function classifyHost(hostname: string): 'public' | 'loopback' | 'blocked' {
   if (LOOPBACK_HOSTS.has(clean) || clean.endsWith('.localhost')) return 'loopback';
 
   if (isIpLiteral(clean)) {
-    if (isLoopbackIp(clean)) return 'loopback';
-    if (isPrivateOrLinkLocalIp(clean)) return 'blocked';
-    return 'public';
+    return classifyIp(clean);
   }
 
   return 'public';
@@ -249,7 +271,7 @@ export function validateExternalBaseUrl(
   }
 
   const hostClass = classifyHost(parsed.hostname);
-  if (hostClass === 'blocked') {
+  if (hostClass === 'blocked' || (hostClass === 'private' && !options?.allowPrivateNetwork)) {
     throw new HttpError(
       400,
       `Blocked base URL host "${parsed.hostname}": private, link-local, and metadata addresses are not allowed.`
@@ -276,7 +298,7 @@ async function resolveAndValidateHost(
 ): Promise<{ isLiteral: boolean; addresses: ResolvedAddress[] }> {
   const rawHost = parsedUrl.hostname;
   const hostClass = classifyHost(rawHost);
-  if (hostClass === 'blocked') {
+  if (hostClass === 'blocked' || (hostClass === 'private' && !options?.allowPrivateNetwork)) {
     throw new HttpError(
       400,
       `Blocked base URL host "${rawHost}": private, link-local, and metadata addresses are not allowed.`
@@ -313,13 +335,14 @@ async function resolveAndValidateHost(
     if (typeof ip !== 'string' || !ip.trim()) {
       throw new HttpError(400, `Could not resolve base URL host "${rawHost}".`);
     }
-    if (isPrivateOrLinkLocalIp(ip)) {
+    const ipClass = classifyIp(ip);
+    if (ipClass === 'blocked' || (ipClass === 'private' && !options?.allowPrivateNetwork)) {
       throw new HttpError(
         400,
         `Blocked base URL host "${rawHost}": resolved to disallowed private, link-local, or metadata address.`
       );
     }
-    if (isLoopbackIp(ip) && !options?.allowLoopback) {
+    if (ipClass === 'loopback' && !options?.allowLoopback) {
       throw new HttpError(
         400,
         `Blocked base URL host "${rawHost}": resolved to a loopback address.`

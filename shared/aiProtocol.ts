@@ -12,6 +12,33 @@ export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
 export const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
 export const DEFAULT_TRUEFOUNDRY_MODEL = 'openai-main/gpt-4o-mini';
 
+/**
+ * Normalizes an OpenAI-compatible or TrueFoundry gateway base URL into a
+ * `/chat/completions` endpoint (tolerable if the user pasted `/chat/completions`
+ * or `/models` directly).
+ */
+export function buildOpenAIChatUrl(rawBaseUrl: string): string {
+  const clean = rawBaseUrl.trim().replace(/\/+$/, '');
+  if (/\/chat\/completions$/i.test(clean)) return clean;
+  const withoutModels = clean.replace(/\/models$/i, '');
+  return `${withoutModels}/chat/completions`;
+}
+
+/**
+ * Builds ordered candidate `/models` discovery URLs for an OpenAI-compatible
+ * or TrueFoundry gateway base URL without duplicating `/v1` or appending
+ * `/models` onto `/chat/completions`.
+ */
+export function buildGatewayModelsCandidateUrls(rawBaseUrl: string): string[] {
+  const clean = rawBaseUrl.trim().replace(/\/+$/, '');
+  if (/\/models$/i.test(clean)) return [clean];
+  const base = clean.replace(/\/chat\/completions$/i, '');
+  if (/\/v1(?:\/|$)/i.test(base)) {
+    return [`${base}/models`];
+  }
+  return [`${base}/models`, `${base}/v1/models`];
+}
+
 export interface AIChatMessage {
   role: 'user' | 'assistant';
   content: string;

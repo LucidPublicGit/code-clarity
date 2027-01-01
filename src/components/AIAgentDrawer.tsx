@@ -28,7 +28,9 @@ import {
   type ChatMessage,
   type CLIProviderId,
   type CLIProviderStatus,
+  type DiscoverNotice,
   type ModelOption,
+  type TrueFoundryGatewayStatus,
 } from './ai/aiDrawerTypes';
 
 export type { AIAgentDrawerProps, BridgeTools };
@@ -180,12 +182,13 @@ export function AIAgentDrawer({
     'cli-codex': { ...DEFAULT_CLI_STATUS['cli-codex'], installed: bridgeTools.codex },
     'cli-claude': { ...DEFAULT_CLI_STATUS['cli-claude'], installed: bridgeTools.claude },
   }));
+  const [truefoundryEnv, setTruefoundryEnv] = useState<TrueFoundryGatewayStatus | null>(null);
   const [setupBusy, setSetupBusy] = useState(false);
   const [setupNotice, setSetupNotice] = useState<string | null>(null);
   const [customModelMode, setCustomModelMode] = useState(false);
   const [discoveredModels, setDiscoveredModels] = useState<Record<string, ModelOption[]>>({});
   const [discoverBusy, setDiscoverBusy] = useState(false);
-  const [discoverNotice, setDiscoverNotice] = useState<string | null>(null);
+  const [discoverNotice, setDiscoverNotice] = useState<DiscoverNotice | null>(null);
 
   const lastNonceRef = useRef<number>(0);
 
@@ -200,6 +203,7 @@ export function AIAgentDrawer({
       if (!res.ok) return;
       const data = (await res.json()) as {
         providers?: Partial<Record<CLIProviderId, CLIProviderStatus>>;
+        gateways?: { truefoundry?: TrueFoundryGatewayStatus };
       };
       if (data.providers) {
         setCliProviders((prev) => ({
@@ -207,6 +211,9 @@ export function AIAgentDrawer({
           'cli-codex': data.providers?.['cli-codex'] ?? prev['cli-codex'],
           'cli-claude': data.providers?.['cli-claude'] ?? prev['cli-claude'],
         }));
+      }
+      if (data.gateways?.truefoundry) {
+        setTruefoundryEnv(data.gateways.truefoundry);
       }
     } catch {
       // ignore when bridge offline
@@ -238,7 +245,7 @@ export function AIAgentDrawer({
         baseUrl:
           settings.baseUrl ||
           (settings.provider === 'truefoundry'
-            ? 'https://gateway.truefoundry.ai'
+            ? truefoundryEnv?.baseUrl || 'https://gateway.truefoundry.ai'
             : 'https://api.openai.com/v1'),
         apiKey: settings.apiKey,
         provider: settings.provider,
@@ -248,9 +255,15 @@ export function AIAgentDrawer({
       if (models.length > 0 && !models.some((m) => m.id === settings.model)) {
         onUpdateSettings({ ...settings, model: models[0].id });
       }
-      setDiscoverNotice(`Loaded ${models.length} model(s) from gateway.`);
+      setDiscoverNotice({
+        tone: 'success',
+        message: `Connected — loaded ${models.length} model(s) from gateway.`,
+      });
     } catch (err) {
-      setDiscoverNotice(err instanceof Error ? err.message : 'Failed to fetch gateway models');
+      setDiscoverNotice({
+        tone: 'error',
+        message: err instanceof Error ? err.message : 'Failed to fetch gateway models',
+      });
     } finally {
       setDiscoverBusy(false);
     }
@@ -564,6 +577,7 @@ Ground every answer in the changelist below. Use a simple analogy or Mermaid dia
                   settings={settings}
                   bridgeOnline={bridgeOnline}
                   cliProviders={cliProviders}
+                  truefoundryEnv={truefoundryEnv}
                   activeModels={activeModels}
                   currentModelInPresets={currentModelInPresets}
                   customModelMode={customModelMode}

@@ -5,8 +5,10 @@ import {
   DEFAULT_OPENAI_MODEL,
   DEFAULT_TRUEFOUNDRY_MODEL,
   buildAnthropicMessagesPayload,
+  buildGatewayModelsCandidateUrls,
   buildGeminiGeneratePayload,
   buildOpenAIChatPayload,
+  buildOpenAIChatUrl,
   consumeSseReadableStream,
   extractSseDelta,
   type AIChatMessage,
@@ -340,7 +342,7 @@ function buildDirectProviderRequest(params: {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (settings.apiKey) headers['Authorization'] = `Bearer ${settings.apiKey}`;
   return {
-    url: base.endsWith('/chat/completions') ? base : `${base}/chat/completions`,
+    url: buildOpenAIChatUrl(base),
     headers,
     body: JSON.stringify(
       buildOpenAIChatPayload({
@@ -539,11 +541,7 @@ export async function discoverGatewayModels(params: {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (apiKey.trim()) headers['Authorization'] = `Bearer ${apiKey.trim()}`;
 
-  const candidateUrls = base.endsWith('/models')
-    ? [base]
-    : /\/v1(?:\/|$)/i.test(base)
-      ? [`${base}/models`]
-      : [`${base}/models`, `${base}/v1/models`];
+  const candidateUrls = buildGatewayModelsCandidateUrls(base);
 
   let lastError = 'Failed to fetch models from gateway.';
   let sawOkResponse = false;

@@ -26,6 +26,19 @@ export interface CLIProviderStatus {
   models: ModelOption[];
 }
 
+export interface TrueFoundryGatewayStatus {
+  configured: boolean;
+  hasApiKey: boolean;
+  baseUrl: string | null;
+  defaultModel: string | null;
+  allowPrivateGateway: boolean;
+}
+
+export interface DiscoverNotice {
+  tone: 'success' | 'error';
+  message: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant' | 'error';

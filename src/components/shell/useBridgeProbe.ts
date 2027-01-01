@@ -12,8 +12,9 @@ const EMPTY_BRIDGE_TOOLS: BridgeTools = {
 };
 
 /**
- * Probes the optional local bridge once on startup; only auto-switches to `cli-gemini`
- * when no user AI settings are stored and the local Gemini CLI reports signed-in.
+ * Probes the optional local bridge once on startup; when no user AI settings are stored yet,
+ * auto-connects TrueFoundry if `TRUEFOUNDRY_API_KEY` is configured on the local server, or
+ * falls back to local Gemini CLI when signed in.
  */
 export function useBridgeProbe(setAiSettings: Dispatch<SetStateAction<AISettings>>) {
   const [bridgeOnline, setBridgeOnline] = useState(false);
@@ -26,14 +27,41 @@ export function useBridgeProbe(setAiSettings: Dispatch<SetStateAction<AISettings
       .then((data: { ok?: boolean; tools?: BridgeTools } | null) => {
         if (!data?.ok) return;
         setBridgeOnline(true);
-        if (!data.tools) return;
-        setBridgeTools(data.tools);
-        if (data.tools.gemini && !localStorage.getItem('code-clarity.ai-settings.v1')) {
+        if (data.tools) {
+          setBridgeTools(data.tools);
+        }
+        if (!localStorage.getItem('code-clarity.ai-settings.v1')) {
           fetch('/api/ai/providers', { signal: controller.signal })
             .then((r) => (r.ok ? r.json() : null))
             .then(
-              (pData: { providers?: { 'cli-gemini'?: { signedIn?: boolean } } } | null) => {
-                if (pData?.providers?.['cli-gemini']?.signedIn) {
+              (
+                pData: {
+                  providers?: { 'cli-gemini'?: { signedIn?: boolean } };
+                  gateways?: {
+                    truefoundry?: {
+                      hasApiKey?: boolean;
+                      baseUrl?: string | null;
+                      defaultModel?: string | null;
+                    };
+                  };
+                } | null
+              ) => {
+                const tfy = pData?.gateways?.truefoundry;
+                if (tfy?.hasApiKey) {
+                  setAiSettings((prev) =>
+                    prev.provider === 'demo'
+                      ? {
+                          ...prev,
+                          provider: 'truefoundry',
+                          baseUrl: tfy.baseUrl || 'https://gateway.truefoundry.ai',
+                          model: tfy.defaultModel || 'openai-main/gpt-4o-mini',
+                          useLocalBridge: true,
+                        }
+                      : prev
+                  );
+                  return;
+                }
+                if (data.tools?.gemini && pData?.providers?.['cli-gemini']?.signedIn) {
                   setAiSettings((prev) =>
                     prev.provider === 'demo'
                       ? { ...prev, provider: 'cli-gemini', model: 'auto' }

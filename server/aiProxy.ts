@@ -31,6 +31,7 @@ import {
   executeUpstreamChat,
   executeUpstreamChatStream,
   executeUpstreamDiscoverModels,
+  getTrueFoundryEnvStatus,
   isTimeoutError,
   resolveChatDispatch,
   sanitizeChatHistory,
@@ -59,7 +60,10 @@ export async function handleAIProviders(
   allowedOrigins?: Set<string>
 ): Promise<void> {
   const providers = await getCliProvidersStatus();
-  sendJson(req, res, 200, { providers }, allowedOrigins);
+  const gateways = {
+    truefoundry: getTrueFoundryEnvStatus(),
+  };
+  sendJson(req, res, 200, { providers, gateways }, allowedOrigins);
 }
 
 export async function handleGeminiLogin(
@@ -264,6 +268,7 @@ export async function handleAIChatStream(
   if (dispatch.kind !== 'cli') {
     await assertResolvedHostSafe(new URL(dispatch.baseUrl), {
       allowLoopback: dispatch.kind === 'openai' ? dispatch.allowLoopback : false,
+      allowPrivateNetwork: dispatch.kind === 'openai' ? dispatch.allowPrivateNetwork : false,
     });
   }
 

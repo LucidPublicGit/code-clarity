@@ -30,6 +30,14 @@ interface CLIProviderStatus {
   loginCmd: string;
 }
 
+interface TrueFoundryGatewayStatus {
+  configured: boolean;
+  hasApiKey: boolean;
+  baseUrl: string | null;
+  defaultModel: string | null;
+  allowPrivateGateway: boolean;
+}
+
 interface EnvironmentModalProps {
   open: boolean;
   bridgeOnline: boolean;
@@ -46,6 +54,7 @@ export function EnvironmentModal({
   onOpenAiSettings,
 }: EnvironmentModalProps) {
   const [providers, setProviders] = useState<Partial<Record<CLIProviderId, CLIProviderStatus>>>({});
+  const [truefoundryEnv, setTruefoundryEnv] = useState<TrueFoundryGatewayStatus | null>(null);
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -73,8 +82,10 @@ export function EnvironmentModal({
       if (res.ok) {
         const data = (await res.json()) as {
           providers?: Partial<Record<CLIProviderId, CLIProviderStatus>>;
+          gateways?: { truefoundry?: TrueFoundryGatewayStatus };
         };
         if (data.providers) setProviders(data.providers);
+        if (data.gateways?.truefoundry) setTruefoundryEnv(data.gateways.truefoundry);
       }
     } finally {
       setLoading(false);
@@ -532,6 +543,31 @@ export function EnvironmentModal({
                 {notice && (
                   <div className="rounded-lg border border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] px-3 py-2 text-xs text-[var(--cc-accent)]">
                     {notice}
+                  </div>
+                )}
+
+                {truefoundryEnv?.configured && (
+                  <div className="rounded-lg border border-[var(--cc-positive-border)] bg-[var(--cc-positive-soft)] px-3 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="min-w-0">
+                      <div className="font-medium text-[var(--cc-text-primary)] flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[var(--cc-positive)] shrink-0" />
+                        <span>Enterprise Gateway (TrueFoundry)</span>
+                      </div>
+                      <div className="text-xs text-[var(--cc-text-secondary)] mt-0.5 truncate">
+                        {truefoundryEnv.baseUrl || 'Default gateway'}
+                        {truefoundryEnv.hasApiKey ? ' · Server API key active' : ''}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenAiSettings();
+                      }}
+                      className="cc-btn-secondary shrink-0 px-2.5 py-1 text-xs"
+                    >
+                      Configure
+                    </button>
                   </div>
                 )}
               </section>

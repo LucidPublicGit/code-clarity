@@ -7,8 +7,10 @@ import {
   DEFAULT_OPENAI_MODEL,
   DEFAULT_TRUEFOUNDRY_MODEL,
   buildAnthropicMessagesPayload,
+  buildGatewayModelsCandidateUrls,
   buildGeminiGeneratePayload,
   buildOpenAIChatPayload,
+  buildOpenAIChatUrl,
   consumeSseReadableStream,
   extractSseDelta,
   type AIChatMessage,
@@ -17,6 +19,8 @@ import {
   HttpError,
   ROOT_DIR,
   fetchSafeExternal,
+  isExplicitPrivateGatewayOriginAllowed,
+  isPrivateGatewayEnvEnabled,
   isTrustedTrueFoundryUrl,
   safeParseFetchJson,
   sanitizeUpstreamError,
@@ -62,11 +66,34 @@ export type UpstreamHttpDispatch =
       kind: 'openai';
       isTrueFoundry: boolean;
       allowLoopback: boolean;
+      allowPrivateNetwork: boolean;
       label: string;
       baseUrl: string;
       apiKey: string;
       model: string;
     };
+
+export interface TrueFoundryEnvStatus {
+  configured: boolean;
+  hasApiKey: boolean;
+  baseUrl: string | null;
+  defaultModel: string | null;
+  allowPrivateGateway: boolean;
+}
+
+export function getTrueFoundryEnvStatus(): TrueFoundryEnvStatus {
+  const baseUrl = process.env.TRUEFOUNDRY_BASE_URL?.trim() || null;
+  const hasApiKey = Boolean(process.env.TRUEFOUNDRY_API_KEY?.trim());
+  const defaultModel = process.env.TRUEFOUNDRY_MODEL?.trim() || null;
+  const allowPrivateGateway = isPrivateGatewayEnvEnabled();
+  return {
+    configured: hasApiKey || Boolean(baseUrl),
+    hasApiKey,
+    baseUrl,
+    defaultModel,
+    allowPrivateGateway,
+  };
+}
 
 export type ResolvedChatDispatch = CliChatDispatch | UpstreamHttpDispatch;
 
@@ -127,6 +154,7 @@ export function resolveOpenAICompatibleCredentials(options: {
 }): {
   isTrueFoundry: boolean;
   allowLoopback: boolean;
+  allowPrivateNetwork: boolean;
   baseUrl: string;
   apiKey: string;
   label: string;
@@ -144,8 +172,11 @@ export function resolveOpenAICompatibleCredentials(options: {
     ? process.env.TRUEFOUNDRY_BASE_URL?.trim() || 'https://gateway.truefoundry.ai'
     : 'https://api.openai.com/v1';
 
-  const baseUrl = validateExternalBaseUrl(options.baseUrl?.trim() || defaultBase, {
+  const rawBaseUrl = options.baseUrl?.trim() || defaultBase;
+  const allowPrivateNetwork = isExplicitPrivateGatewayOriginAllowed(rawBaseUrl, isTrueFoundry);
+  const baseUrl = validateExternalBaseUrl(rawBaseUrl, {
     allowLoopback,
+    allowPrivateNetwork,
   });
 
   const userKey = options.apiKey?.trim() || '';
@@ -165,6 +196,7 @@ export function resolveOpenAICompatibleCredentials(options: {
   return {
     isTrueFoundry,
     allowLoopback,
+    allowPrivateNetwork,
     baseUrl,
     apiKey,
     label: isTrueFoundry ? 'TrueFoundry Gateway' : 'OpenAI-compatible',
@@ -248,12 +280,15 @@ export async function resolveChatDispatch(
       kind: 'openai',
       isTrueFoundry: resolved.isTrueFoundry,
       allowLoopback: resolved.allowLoopback,
+      allowPrivateNetwork: resolved.allowPrivateNetwork,
       label: resolved.label,
       baseUrl: resolved.baseUrl,
       apiKey: resolved.apiKey,
       model:
         settings.model ||
-        (resolved.isTrueFoundry ? DEFAULT_TRUEFOUNDRY_MODEL : DEFAULT_OPENAI_MODEL),
+        (resolved.isTrueFoundry
+          ? process.env.TRUEFOUNDRY_MODEL?.trim() || DEFAULT_TRUEFOUNDRY_MODEL
+          : DEFAULT_OPENAI_MODEL),
     };
   }
 
@@ -278,9 +313,7 @@ export async function executeUpstreamDiscoverModels(options: {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (resolved.apiKey) headers['Authorization'] = `Bearer ${resolved.apiKey}`;
 
-  const candidateUrls = resolved.baseUrl.endsWith('/models')
-    ? [resolved.baseUrl]
-    : [`${resolved.baseUrl}/models`, `${resolved.baseUrl}/v1/models`];
+  const candidateUrls = buildGatewayModelsCandidateUrls(resolved.baseUrl);
 
   const { controller, cleanup } = createRequestAbortController(req, res);
 
@@ -292,7 +325,11 @@ export async function executeUpstreamDiscoverModels(options: {
         const response = await fetchSafeExternal(
           targetUrl,
           { headers, signal: controller.signal },
-          { allowLoopback: resolved.allowLoopback, timeoutMs: DISCOVER_MODELS_TIMEOUT_MS }
+          {
+            allowLoopback: resolved.allowLoopback,
+            allowPrivateNetwork: resolved.allowPrivateNetwork,
+            timeoutMs: DISCOVER_MODELS_TIMEOUT_MS,
+          }
         );
         if (!response.ok) {
           const text = await response.text().catch(() => '');
@@ -308,8 +345,8 @@ export async function executeUpstreamDiscoverModels(options: {
           continue;
         }
         const data = (await response.json()) as {
-          data?: Array<{ id?: string; name?: string }>;
-          models?: Array<{ id?: string; name?: string } | string>;
+          data?: Array<{ id?: string; model?: string; name?: string }>;
+          models?: Array<{ id?: string; model?: string; name?: string } | string>;
         };
         const rawList = Array.isArray(data.data)
           ? data.data
@@ -319,7 +356,9 @@ export async function executeUpstreamDiscoverModels(options: {
         const ids = Array.from(
           new Set(
             rawList
-              .map((item) => (typeof item === 'string' ? item : item?.id || item?.name || ''))
+              .map((item) =>
+                typeof item === 'string' ? item : item?.id || item?.model || item?.name || ''
+              )
               .filter(Boolean)
           )
         ).sort();
@@ -468,9 +507,7 @@ export async function executeUpstreamChat(options: {
   // OpenAI-compatible or TrueFoundry Gateway
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (dispatch.apiKey) headers['Authorization'] = `Bearer ${dispatch.apiKey}`;
-  const chatUrl = dispatch.baseUrl.endsWith('/chat/completions')
-    ? dispatch.baseUrl
-    : `${dispatch.baseUrl}/chat/completions`;
+  const chatUrl = buildOpenAIChatUrl(dispatch.baseUrl);
 
   const response = await fetchSafeExternal(
     chatUrl,
@@ -487,7 +524,11 @@ export async function executeUpstreamChat(options: {
         })
       ),
     },
-    { allowLoopback: dispatch.allowLoopback, timeoutMs: AI_CHAT_TIMEOUT_MS }
+    {
+      allowLoopback: dispatch.allowLoopback,
+      allowPrivateNetwork: dispatch.allowPrivateNetwork,
+      timeoutMs: AI_CHAT_TIMEOUT_MS,
+    }
   );
   const data =
     (await safeParseFetchJson<{
@@ -636,9 +677,7 @@ export async function executeUpstreamChatStream(options: {
   // OpenAI-compatible or TrueFoundry Gateway
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (dispatch.apiKey) headers['Authorization'] = `Bearer ${dispatch.apiKey}`;
-  const chatUrl = dispatch.baseUrl.endsWith('/chat/completions')
-    ? dispatch.baseUrl
-    : `${dispatch.baseUrl}/chat/completions`;
+  const chatUrl = buildOpenAIChatUrl(dispatch.baseUrl);
 
   const response = await fetchSafeExternal(
     chatUrl,
@@ -656,7 +695,12 @@ export async function executeUpstreamChatStream(options: {
         })
       ),
     },
-    { allowLoopback: dispatch.allowLoopback, timeoutMs: AI_CHAT_STREAM_TIMEOUT_MS, streaming: true }
+    {
+      allowLoopback: dispatch.allowLoopback,
+      allowPrivateNetwork: dispatch.allowPrivateNetwork,
+      timeoutMs: AI_CHAT_STREAM_TIMEOUT_MS,
+      streaming: true,
+    }
   );
   await relayUpstreamSse({
     provider: 'openai',

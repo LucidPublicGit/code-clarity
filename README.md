@@ -262,11 +262,38 @@ See [docs/AGENT-SKILL.md](docs/AGENT-SKILL.md) and [.agents/skills/code-clarity-
 ## Bring-Your-Own AI & Local-First Security
 
 - **Command Palette (`⌘K`):** Jump instantly to any file (`file:42`), concept, trace step, risk, Q&A item, or studio action.
-- **Optional AI Agent Drawer (`⌘J`):** Works offline in local **Demo Mode** out of the box, or connects to your preferred provider:
-  - Local CLI subscriptions (`gemini`, `codex`, `claude` — invoked in read-only plan/sandbox modes)
-  - OpenAI, Ollama, LM Studio, OpenRouter, Anthropic API, Gemini API, or TrueFoundry AI Gateway
+- **Optional AI Agent Drawer (`⌘J`):** Works offline in local **Demo Mode** out of the box (no subscription or API key needed), or connects to your preferred provider:
+  - **Enterprise Gateways & Pay-As-You-Go APIs (No CLI Subscription Needed):** **TrueFoundry AI Gateway** (with live `/models` discovery), **OpenAI / Ollama / LM Studio / OpenRouter / Custom Gateway** (LiteLLM, Azure OpenAI, Portkey, vLLM), **Anthropic API**, and **Gemini API**.
+  - **Local CLI Subscriptions (Optional):** `gemini`, `codex`, and `claude` — invoked in read-only plan/sandbox modes.
   - Browser API keys stay in `sessionStorage` by default (cleared when the tab closes) unless you opt into `localStorage`.
-- **Tight Local Security:** The local tools server binds to `127.0.0.1` by default and enforces strict `Host` / `Origin` / `Sec-Fetch-Site` checks, DNS-pinned SSRF protection, `shell: false` VCS execution, symlink-safe filesystem isolation, pure-React XSS-safe Markdown, and sanitized SVGs. See [SECURITY.md](SECURITY.md) for the full threat model.
+
+### Enterprise & Non-Subscription AI Setup (TrueFoundry / Gateways)
+
+**Option 1 — Configure in the UI (zero env vars):**
+1. Open **Ask AI (`⌘J`)** → click the **Settings** gear icon.
+2. Select **Enterprise Gateway (TrueFoundry)** (or **OpenAI / Local LLM / OpenRouter** → **Custom Gateway** for LiteLLM, Azure OpenAI, Portkey, vLLM, or Ollama).
+3. Enter your **Gateway URL** (e.g. `https://gateway.truefoundry.ai` or `https://<tenant>.truefoundry.cloud/api/llm`) and **Gateway API Token**, then click **Fetch Models** to verify and load your allowed workspace models.
+
+**Option 2 — Zero-click Server Environment Variables (Team / Shared Terminal):**
+
+Export these before running `npm run dev` or `npm start` — Code Clarity auto-detects TrueFoundry on startup without pasting keys into the browser:
+
+```bash
+export TRUEFOUNDRY_BASE_URL="https://<tenant>.truefoundry.cloud/api/llm"
+export TRUEFOUNDRY_API_KEY="tfy-..."
+export TRUEFOUNDRY_MODEL="openai-main/gpt-4o-mini"   # optional default model
+
+# Optional: only if your enterprise gateway runs inside a private VPC/VPN/Tailnet
+export CLARITY_ALLOW_PRIVATE_GATEWAY="true"
+# Optional: comma-separated private origins for non-TrueFoundry gateways (e.g. internal LiteLLM/vLLM)
+# export CLARITY_ALLOWED_GATEWAY_ORIGINS="https://litellm.corp.internal"
+
+npm run dev
+```
+
+Verify your setup anytime with `npm run doctor`.
+
+- **Tight Local Security:** The local tools server binds to `127.0.0.1` by default and enforces strict `Host` / `Origin` / `Sec-Fetch-Site` checks, DNS-pinned SSRF protection (with explicit origin-scoped opt-in for private VPC gateways), `shell: false` VCS execution, symlink-safe filesystem isolation, pure-React XSS-safe Markdown, and sanitized SVGs. See [SECURITY.md](SECURITY.md) for the full threat model.
 
 ---
 

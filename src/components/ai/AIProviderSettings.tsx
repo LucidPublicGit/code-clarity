@@ -21,7 +21,9 @@ import {
   PROVIDER_LABELS,
   type CLIProviderId,
   type CLIProviderStatus,
+  type DiscoverNotice,
   type ModelOption,
+  type TrueFoundryGatewayStatus,
 } from './aiDrawerTypes';
 
 const OPENAI_COMPAT_PRESETS: ReadonlyArray<{
@@ -38,10 +40,19 @@ function normalizeUrl(url: string): string {
   return url.trim().replace(/\/+$/, '');
 }
 
+function getUrlOrigin(url: string): string | null {
+  try {
+    return new URL(url.trim()).origin.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
 interface AIProviderSettingsProps {
   settings: AISettings;
   bridgeOnline: boolean;
   cliProviders: Record<CLIProviderId, CLIProviderStatus>;
+  truefoundryEnv?: TrueFoundryGatewayStatus | null;
   activeModels: ModelOption[];
   currentModelInPresets: boolean;
   customModelMode: boolean;
@@ -49,13 +60,13 @@ interface AIProviderSettingsProps {
   setupBusy: boolean;
   setupNotice: string | null;
   discoverBusy: boolean;
-  discoverNotice: string | null;
+  discoverNotice: DiscoverNotice | null;
   onCloseSettings: () => void;
   onUpdateSettings: (next: AISettings) => void;
   onSetCustomModelMode: (next: boolean) => void;
   onSetSessionOnlyKey: (next: boolean) => void;
   onSetSetupNotice: (next: string | null) => void;
-  onSetDiscoverNotice: (next: string | null) => void;
+  onSetDiscoverNotice: (next: DiscoverNotice | null) => void;
   onFetchProviderStatuses: () => void;
   onCliSetup: (provider: CLIProviderId, action: 'login' | 'install') => void;
   onDiscoverModels: () => void;
@@ -65,6 +76,7 @@ export function AIProviderSettings({
   settings,
   bridgeOnline,
   cliProviders,
+  truefoundryEnv = null,
   activeModels,
   currentModelInPresets,
   customModelMode,
@@ -85,6 +97,7 @@ export function AIProviderSettings({
 }: AIProviderSettingsProps) {
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>('idle');
   const [copyMessage, setCopyMessage] = useState<string>('');
+  const [customGatewayExpanded, setCustomGatewayExpanded] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -134,9 +147,10 @@ export function AIProviderSettings({
       baseUrl = 'https://generativelanguage.googleapis.com';
       model = 'gemini-2.5-flash';
     } else if (provider === 'truefoundry') {
-      baseUrl = 'https://gateway.truefoundry.ai';
-      model = 'openai-main/gpt-4o-mini';
+      baseUrl = truefoundryEnv?.baseUrl || 'https://gateway.truefoundry.ai';
+      model = truefoundryEnv?.defaultModel || 'openai-main/gpt-4o-mini';
     }
+    setCustomGatewayExpanded(false);
     onUpdateSettings({ ...settings, provider, baseUrl, model });
   };
 
@@ -159,7 +173,23 @@ export function AIProviderSettings({
     normalizedBaseUrl.length > 0 &&
     !matchedOpenAiPreset;
   const shouldOpenAdvancedInitially =
-    customModelMode || (isApiKeyProvider && !currentModelInPresets) || hasCustomOpenAiBaseUrl;
+    customGatewayExpanded ||
+    customModelMode ||
+    (isApiKeyProvider && !currentModelInPresets) ||
+    hasCustomOpenAiBaseUrl;
+
+  const tfyEnvActive = Boolean(bridgeOnline && isTrueFoundry && truefoundryEnv?.configured);
+  const tfyServerUrl = truefoundryEnv?.baseUrl ? normalizeUrl(truefoundryEnv.baseUrl) : null;
+  const tfyUrlMatchesServerEnv = Boolean(
+    tfyEnvActive &&
+      (tfyServerUrl
+        ? getUrlOrigin(normalizedBaseUrl) === getUrlOrigin(tfyServerUrl)
+        : normalizedBaseUrl === 'https://gateway.truefoundry.ai' ||
+          normalizedBaseUrl === 'https://llm-gateway.truefoundry.com')
+  );
+  const tfyServerUrlDiffers = Boolean(
+    tfyEnvActive && tfyServerUrl && normalizedBaseUrl !== tfyServerUrl
+  );
 
   const formatCliOptionLabel = (id: CLIProviderId, name: string) => {
     const st = cliProviders[id];
@@ -464,8 +494,9 @@ export function AIProviderSettings({
                       <button
                         key={preset.label}
                         type="button"
-                        aria-pressed={isActive}
+                        aria-pressed={isActive && !customGatewayExpanded}
                         onClick={() => {
+                          setCustomGatewayExpanded(false);
                           onSetCustomModelMode(false);
                           onUpdateSettings({
                             ...settings,
@@ -475,7 +506,7 @@ export function AIProviderSettings({
                         }}
                         className={cn(
                           'cc-touch-pill px-2.5 py-1 rounded-lg border text-xs font-medium transition-colors',
-                          isActive
+                          isActive && !customGatewayExpanded
                             ? 'border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] text-[var(--cc-accent)]'
                             : 'border-[var(--cc-border-default)] bg-[var(--cc-bg-surface)] text-[var(--cc-text-secondary)] hover:bg-[var(--cc-bg-elevated)] hover:text-[var(--cc-text-primary)]'
                         )}
@@ -484,20 +515,68 @@ export function AIProviderSettings({
                       </button>
                     );
                   })}
+                  <button
+                    type="button"
+                    aria-pressed={customGatewayExpanded || hasCustomOpenAiBaseUrl}
+                    onClick={() => {
+                      setCustomGatewayExpanded(true);
+                      if (matchedOpenAiPreset) {
+                        onUpdateSettings({ ...settings, baseUrl: '' });
+                      }
+                    }}
+                    className={cn(
+                      'cc-touch-pill px-2.5 py-1 rounded-lg border text-xs font-medium transition-colors',
+                      customGatewayExpanded || hasCustomOpenAiBaseUrl
+                        ? 'border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] text-[var(--cc-accent)]'
+                        : 'border-[var(--cc-border-default)] bg-[var(--cc-bg-surface)] text-[var(--cc-text-secondary)] hover:bg-[var(--cc-bg-elevated)] hover:text-[var(--cc-text-primary)]'
+                    )}
+                  >
+                    Custom Gateway
+                  </button>
                 </div>
               </div>
             )}
 
             {isTrueFoundry && (
-              <div className="rounded-xl border border-[var(--cc-border-default)] bg-[var(--cc-bg-surface)] p-3 text-xs text-[var(--cc-text-secondary)] space-y-1">
-                <div className="font-semibold text-[var(--cc-text-primary)]">
-                  Enterprise Gateway (TrueFoundry)
+              <div className="rounded-xl border border-[var(--cc-border-default)] bg-[var(--cc-bg-surface)] p-3 text-xs text-[var(--cc-text-secondary)] space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="font-semibold text-[var(--cc-text-primary)]">
+                    Enterprise Gateway (TrueFoundry)
+                  </div>
+                  {tfyEnvActive && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full border border-[var(--cc-positive-border)] bg-[var(--cc-positive-soft)] text-[var(--cc-positive)] shrink-0">
+                      <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                      Server env ready
+                    </span>
+                  )}
                 </div>
                 <p className="text-[var(--cc-text-muted)] leading-relaxed">
-                  Enter your Gateway URL and API token, then click{' '}
-                  <strong className="text-[var(--cc-text-primary)]">Fetch Models</strong> to load
-                  your workspace model list.
+                  {tfyEnvActive && truefoundryEnv?.hasApiKey && tfyUrlMatchesServerEnv
+                    ? 'Connected via local tools server environment. Click Fetch Models to load your workspace models, or start chatting right away.'
+                    : 'Enter your Gateway URL and API token, then click Fetch Models to verify and load your workspace model list.'}
                 </p>
+                {tfyServerUrlDiffers && tfyServerUrl && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] px-2.5 py-1.5 text-[11px]">
+                    <span className="text-[var(--cc-text-primary)] truncate">
+                      Server URL: <code className="cc-inline-code">{tfyServerUrl}</code>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateSettings({
+                          ...settings,
+                          baseUrl: tfyServerUrl,
+                          ...(truefoundryEnv?.defaultModel
+                            ? { model: truefoundryEnv.defaultModel }
+                            : {}),
+                        })
+                      }
+                      className="font-semibold text-[var(--cc-accent)] hover:underline shrink-0"
+                    >
+                      Use server URL
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 
@@ -513,7 +592,7 @@ export function AIProviderSettings({
                 <input
                   id="cc-ai-base-url"
                   type="text"
-                  placeholder="https://gateway.truefoundry.ai or self-hosted gateway URL"
+                  placeholder="https://gateway.truefoundry.ai or https://<tenant>.truefoundry.cloud/api/llm"
                   value={settings.baseUrl}
                   onChange={(e) => onUpdateSettings({ ...settings, baseUrl: e.target.value })}
                   className="cc-input w-full px-3 py-2 font-mono text-xs"
@@ -545,7 +624,24 @@ export function AIProviderSettings({
                   </button>
                 )}
               </div>
-              {discoverNotice && <p className="text-xs text-[var(--cc-accent)]">{discoverNotice}</p>}
+              {discoverNotice && (
+                <p
+                  role={discoverNotice.tone === 'error' ? 'alert' : 'status'}
+                  className={cn(
+                    'flex items-start gap-1.5 text-xs leading-relaxed',
+                    discoverNotice.tone === 'error'
+                      ? 'text-[var(--cc-danger)]'
+                      : 'text-[var(--cc-positive)]'
+                  )}
+                >
+                  {discoverNotice.tone === 'error' ? (
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                  ) : (
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                  )}
+                  <span>{discoverNotice.message}</span>
+                </p>
+              )}
               <select
                 id="cc-ai-api-model"
                 value={settings.model || activeModels[0]?.id || ''}
@@ -582,7 +678,9 @@ export function AIProviderSettings({
                 type="password"
                 placeholder={
                   isTrueFoundry
-                    ? 'tfy-...'
+                    ? tfyEnvActive && truefoundryEnv?.hasApiKey && tfyUrlMatchesServerEnv
+                      ? 'Using server TRUEFOUNDRY_API_KEY (optional override)'
+                      : 'tfy-...'
                     : settings.provider === 'anthropic'
                       ? 'sk-ant-...'
                       : settings.provider === 'gemini'
@@ -595,8 +693,17 @@ export function AIProviderSettings({
               />
               {isTrueFoundry && bridgeOnline && (
                 <p className="text-[11px] text-[var(--cc-text-muted)] leading-relaxed">
-                  Optional if <code className="cc-inline-code">TRUEFOUNDRY_API_KEY</code> is set in
-                  your local tools server environment.
+                  {tfyEnvActive && truefoundryEnv?.hasApiKey && tfyUrlMatchesServerEnv ? (
+                    <>
+                      <code className="cc-inline-code">TRUEFOUNDRY_API_KEY</code> is active in your
+                      local tools server environment — leave blank to use it.
+                    </>
+                  ) : (
+                    <>
+                      Optional if <code className="cc-inline-code">TRUEFOUNDRY_API_KEY</code> is set
+                      in your local tools server environment.
+                    </>
+                  )}
                 </p>
               )}
             </div>
@@ -618,7 +725,7 @@ export function AIProviderSettings({
 
             {/* Collapsible Advanced Connection Options */}
             <details
-              key={`adv-${settings.provider}`}
+              key={`adv-${settings.provider}-${customGatewayExpanded ? 'custom' : 'std'}`}
               open={shouldOpenAdvancedInitially || undefined}
               className="group rounded-xl border border-[var(--cc-border-default)] bg-[var(--cc-bg-surface)]"
             >
