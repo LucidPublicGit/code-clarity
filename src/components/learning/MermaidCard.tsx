@@ -25,7 +25,7 @@ export function getMermaidInitConfig(theme: DiagramTheme) {
     securityLevel: 'strict' as const,
     htmlLabels: false,
     flowchart: { htmlLabels: false },
-    fontFamily: 'Instrument Sans, -apple-system, BlinkMacSystemFont, sans-serif',
+    fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif',
     themeVariables: getMermaidThemeVariables(theme),
   };
 }

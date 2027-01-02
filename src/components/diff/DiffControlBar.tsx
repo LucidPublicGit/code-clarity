@@ -182,7 +182,7 @@ export function DiffControlBar({
               onClick={onToggleLeftRail}
               aria-label={showLeftRail ? 'Hide Files rail' : 'Show Files rail'}
               aria-pressed={showLeftRail}
-              className="hidden lg:inline-flex items-center justify-center cc-btn-ghost p-1 border border-[var(--cc-border-subtle)] shrink-0"
+              className="hidden lg:inline-flex items-center justify-center cc-btn-ghost p-1 text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)] shrink-0"
             >
               {showLeftRail ? (
                 <PanelLeftClose className="w-3.5 h-3.5" />
@@ -195,7 +195,7 @@ export function DiffControlBar({
           <div
             role="group"
             aria-label="File navigation"
-            className="inline-flex items-center rounded-md border border-[var(--cc-border-default)] bg-[var(--cc-bg-surface)] shrink-0"
+            className="inline-flex items-center rounded-md border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] shrink-0"
           >
             <ClarityTooltip label={prevButtonLabel} shortcut="[">
               <button
@@ -486,9 +486,9 @@ export function DiffControlBar({
                 type="button"
                 onClick={() => onStepInDebugger(traceTarget.traceId, traceTarget.stepIndex)}
                 aria-label="Step in Debugger"
-                className="cc-btn-secondary cc-touch-pill min-h-[24px] min-w-[24px] inline-flex items-center justify-center gap-1 px-1.5 py-0.5 text-[11px] whitespace-nowrap"
+                className="cc-btn-ghost cc-touch-pill min-h-[24px] min-w-[24px] inline-flex items-center justify-center gap-1 px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap"
               >
-                <BugPlay className="w-3.5 h-3.5 text-[var(--cc-signal)] shrink-0" />
+                <BugPlay className="w-3.5 h-3.5 text-[var(--cc-accent)] shrink-0" />
                 <span className="hidden 2xl:inline">Step in Debugger</span>
               </button>
             </ClarityTooltip>
@@ -501,7 +501,7 @@ export function DiffControlBar({
               <button
                 type="button"
                 onClick={onAskAboutActiveFile}
-                className={`cc-btn-primary cc-touch-pill min-h-[24px] ${
+                className={`cc-btn-ai cc-touch-pill min-h-[24px] ${
                   mobilePane === 'inspector'
                     ? 'hidden'
                     : showRightRail
@@ -525,7 +525,7 @@ export function DiffControlBar({
                 showRightRail ? 'Hide Notes & Critical rail' : 'Show Notes & Critical rail'
               }
               aria-pressed={showRightRail}
-              className="hidden lg:inline-flex items-center justify-center cc-btn-ghost p-1 border border-[var(--cc-border-subtle)]"
+              className="hidden lg:inline-flex items-center justify-center cc-btn-ghost p-1 text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)]"
             >
               {showRightRail ? (
                 <PanelRightClose className="w-3.5 h-3.5" />
@@ -538,7 +538,7 @@ export function DiffControlBar({
       </div>
 
       {/* Ultra-Compact Mobile (< lg) 3-Tab Switcher: Files | Diff | Notes */}
-      <div className="lg:hidden border-t border-[var(--cc-border-subtle)] px-2 py-1 flex items-center justify-between gap-2 bg-[var(--cc-bg-surface)]/70">
+      <div className="lg:hidden border-t border-[var(--cc-border-subtle)] px-2 py-1 flex items-center justify-between gap-2 bg-[var(--cc-bg-rail)]">
         <div
           role="tablist"
           aria-label="Diff browser panes"
@@ -580,7 +580,7 @@ export function DiffControlBar({
                 }}
                 className={`cc-touch-pill min-h-[26px] inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium transition-colors ${
                   active
-                    ? 'bg-[var(--cc-bg-elevated)] text-[var(--cc-text-primary)] border border-[var(--cc-border-default)]'
+                    ? 'bg-[var(--cc-accent-soft)] text-[var(--cc-accent)] border border-[var(--cc-accent-border)] font-semibold'
                     : 'border border-transparent text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)]'
                 }`}
               >

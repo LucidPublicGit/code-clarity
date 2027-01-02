@@ -307,7 +307,7 @@ export function DiffInspectorPane({
       data-scroll-label="Notes & Critical"
       className={`${
         mobilePane === 'inspector' ? 'flex' : 'hidden'
-      } ${showRightRail ? 'lg:flex' : 'lg:hidden'} flex-col min-h-0 bg-[var(--cc-bg-shell)] overflow-hidden`}
+      } ${showRightRail ? 'lg:flex' : 'lg:hidden'} flex-col min-h-0 bg-[var(--cc-bg-rail)] overflow-hidden`}
     >
       <div
         data-scroll-ignore="true"
@@ -382,9 +382,9 @@ export function DiffInspectorPane({
             </div>
 
             {/* Compact Ask AI Card */}
-            <div className="rounded-xl border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] p-2 space-y-2">
+            <div className="rounded-xl border border-[var(--cc-violet-border)] bg-[var(--cc-bg-surface)] p-2.5 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="cc-eyebrow flex items-center gap-1.5 text-[var(--cc-accent)]">
+                <span className="font-display text-xs font-semibold tracking-tight flex items-center gap-1.5 text-[var(--cc-violet)]">
                   <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   Ask AI
                 </span>
@@ -399,7 +399,7 @@ export function DiffInspectorPane({
                     onClick={() => setAiSuggestionsOpen((prev) => !prev)}
                     aria-expanded={aiSuggestionsOpen}
                     aria-controls="diff-inspector-ai-prompts"
-                    className="cc-touch-pill inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-code)] text-[10.5px] font-medium text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)] hover:border-[var(--cc-border-default)] transition-colors shrink-0"
+                    className="cc-btn-ghost cc-touch-pill inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)] shrink-0"
                   >
                     {aiSuggestionsOpen ? (
                       <ChevronDown className="w-3 h-3 shrink-0" aria-hidden="true" />
@@ -427,7 +427,7 @@ export function DiffInspectorPane({
                   type="submit"
                   disabled={!aiQuestion.trim()}
                   aria-label="Ask AI"
-                  className="cc-btn-primary cc-touch-pill shrink-0 inline-flex items-center justify-center p-1.5 disabled:opacity-40"
+                  className="cc-btn-ai cc-touch-pill shrink-0 inline-flex items-center justify-center p-1.5 disabled:opacity-40"
                 >
                   <Send className="w-3.5 h-3.5" />
                 </button>
@@ -440,7 +440,7 @@ export function DiffInspectorPane({
                       key={chip.label}
                       type="button"
                       onClick={() => onAskAboutCode(chip.prompt, fileName)}
-                      className="cc-touch-pill px-2 py-1 rounded-md border border-[var(--cc-border-default)] bg-[var(--cc-bg-code)] hover:border-[var(--cc-accent-border)] hover:bg-[var(--cc-accent-soft)] hover:text-[var(--cc-accent)] text-[11px] font-medium text-[var(--cc-text-secondary)] transition-colors"
+                      className="cc-touch-pill px-2 py-1 rounded-md border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-rail)] hover:border-[var(--cc-violet-border)] hover:bg-[var(--cc-violet-soft)] hover:text-[var(--cc-violet)] text-[11px] font-medium text-[var(--cc-text-secondary)] transition-colors"
                     >
                       {chip.label}
                     </button>
@@ -604,10 +604,16 @@ export function DiffInspectorPane({
                       meta.tone === 'danger' ? Flag : meta.tone === 'signal' ? Clock : CheckCircle2;
                     const cardToneClass =
                       meta.tone === 'danger'
-                        ? 'border-l-[var(--cc-danger)] bg-[var(--cc-bg-surface)] hover:bg-[var(--cc-bg-elevated)]'
+                        ? 'border-[var(--cc-danger-border)] bg-[var(--cc-danger-soft)] hover:border-[var(--cc-danger)]'
                         : meta.tone === 'signal'
-                          ? 'border-l-[var(--cc-signal)] bg-[var(--cc-bg-surface)] hover:bg-[var(--cc-bg-elevated)]'
-                          : 'border-l-[var(--cc-positive)]/60 bg-[var(--cc-bg-surface)]/70 hover:bg-[var(--cc-bg-elevated)] opacity-85 hover:opacity-100';
+                          ? 'border-[var(--cc-signal-border)] bg-[var(--cc-signal-soft)] hover:border-[var(--cc-signal)]'
+                          : 'border-[var(--cc-positive-border)] bg-[var(--cc-bg-surface)] hover:bg-[var(--cc-bg-elevated)] opacity-85 hover:opacity-100';
+                    const statusPillClass =
+                      meta.tone === 'danger'
+                        ? 'border-[var(--cc-danger-border)] bg-[var(--cc-bg-surface)] text-[var(--cc-danger)]'
+                        : meta.tone === 'signal'
+                          ? 'border-[var(--cc-signal-border)] bg-[var(--cc-bg-surface)] text-[var(--cc-signal)]'
+                          : 'border-[var(--cc-positive-border)] bg-[var(--cc-positive-soft)] text-[var(--cc-positive)]';
                     const statusTextClass =
                       meta.tone === 'danger'
                         ? 'text-[var(--cc-danger)]'
@@ -622,21 +628,21 @@ export function DiffInspectorPane({
                           data-risk-card="true"
                           data-risk-status={risk.status}
                           onClick={() => onSelectCriticalRisk(risk)}
-                          className={`w-full text-left rounded-lg border border-[var(--cc-border-subtle)] border-l-2 p-2.5 space-y-1 transition-colors ${cardToneClass}`}
+                          className={`w-full text-left rounded-lg border p-2.5 space-y-1.5 transition-colors ${cardToneClass}`}
                         >
                           <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
                             <span className="inline-flex items-center gap-1.5 min-w-0 flex-wrap">
                               <span
-                                className={`inline-flex items-center gap-1 uppercase font-semibold ${statusTextClass}`}
+                                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[10px] uppercase font-semibold leading-none ${statusPillClass}`}
                               >
-                                <StatusIcon className="w-3 h-3 shrink-0" aria-hidden="true" />
+                                <StatusIcon className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
                                 <span>
                                   {risk.severity} · {meta.shortLabel}
                                 </span>
                               </span>
                             </span>
                             {risk.anchor && (
-                              <span className="text-[var(--cc-text-muted)] shrink-0 truncate max-w-[130px]">
+                              <span className="text-[var(--cc-text-muted)] tabular-nums shrink-0 truncate max-w-[130px]">
                                 {risk.anchor.label}
                               </span>
                             )}
@@ -644,7 +650,7 @@ export function DiffInspectorPane({
                           {risk.anchor?.needsRecheck && (
                             <div
                               data-recheck-notice="true"
-                              className="rounded-md border border-[var(--cc-signal-border)]/70 bg-[var(--cc-signal-soft)] px-2 py-1 text-[11px] text-[var(--cc-text-secondary)] leading-snug flex items-start gap-1.5"
+                              className="pt-1.5 border-t border-[var(--cc-signal-border)]/60 text-[11px] text-[var(--cc-text-secondary)] leading-snug flex items-start gap-1.5"
                             >
                               <AlertTriangle
                                 className="w-3 h-3 text-[var(--cc-signal)] shrink-0 mt-0.5"
@@ -722,11 +728,11 @@ export function DiffInspectorPane({
                       key={boundary.id}
                       type="button"
                       onClick={() => onSelectBoundary(boundary)}
-                      className="w-full text-left rounded-lg border border-[var(--cc-border-subtle)] border-l-2 border-l-[var(--cc-signal)] bg-[var(--cc-bg-surface)] hover:bg-[var(--cc-bg-elevated)] p-2.5 space-y-1 transition-colors"
+                      className="w-full text-left rounded-lg border border-[var(--cc-signal-border)] bg-[var(--cc-signal-soft)] hover:border-[var(--cc-signal)] p-2.5 space-y-1.5 transition-colors"
                     >
                       <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
-                        <span className="inline-flex items-center gap-1 text-[var(--cc-signal)] font-semibold uppercase">
-                          <GitFork className="w-3 h-3 shrink-0" />
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border border-[var(--cc-signal-border)] bg-[var(--cc-bg-surface)] text-[var(--cc-signal)] text-[10px] font-semibold uppercase leading-none">
+                          <GitFork className="w-2.5 h-2.5 shrink-0" />
                           Boundary · {boundary.severity ?? 'high'}
                         </span>
                         <span className="text-[var(--cc-text-muted)] truncate max-w-[120px]">
@@ -820,7 +826,7 @@ export function DiffInspectorPane({
                             </span>
                           </span>
                           {qa.anchor && (
-                            <span className="text-[var(--cc-text-muted)] shrink-0 truncate max-w-[130px]">
+                            <span className="text-[var(--cc-text-muted)] tabular-nums shrink-0 truncate max-w-[130px]">
                               {qa.anchor.label}
                             </span>
                           )}
@@ -828,7 +834,7 @@ export function DiffInspectorPane({
                         {qa.anchor?.needsRecheck && (
                           <div
                             data-recheck-notice="true"
-                            className="rounded-md border border-[var(--cc-signal-border)]/70 bg-[var(--cc-signal-soft)] px-2 py-1 text-[11px] text-[var(--cc-text-secondary)] leading-snug flex items-start gap-1.5"
+                            className="pt-1.5 border-t border-[var(--cc-signal-border)]/60 text-[11px] text-[var(--cc-text-secondary)] leading-snug flex items-start gap-1.5"
                           >
                             <AlertTriangle
                               className="w-3 h-3 text-[var(--cc-signal)] shrink-0 mt-0.5"

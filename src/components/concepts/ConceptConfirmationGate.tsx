@@ -181,16 +181,16 @@ export function ConceptConfirmationGate({
         type="button"
         disabled={scanningProposals}
         onClick={onProposeMoreConcepts}
-        className="cc-btn-secondary cc-touch-pill min-h-8 w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs disabled:opacity-50"
+        className="cc-btn-ai cc-touch-pill min-h-8 w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs disabled:opacity-50"
       >
         {scanningProposals ? (
           <>
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--cc-accent)]" />
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
             Scanning for concepts…
           </>
         ) : (
           <>
-            <Sparkles className="w-3.5 h-3.5 text-[var(--cc-accent)]" />
+            <Sparkles className="w-3.5 h-3.5" />
             Scan for Concepts
           </>
         )}

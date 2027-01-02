@@ -19,7 +19,7 @@ export interface WorkspaceNavTabsProps {
   onSelectTab: (tab: TabId) => void;
 }
 
-function TabBadge({
+export function TabBadge({
   id,
   count,
   auditBadgeTone = 'danger',
@@ -95,7 +95,7 @@ export function WorkspaceNavTabs({
       <nav
         role="tablist"
         aria-label="Primary views"
-        className="hidden xl:flex items-center gap-0.5 bg-[var(--cc-bg-canvas)] p-1.5 rounded-lg border border-[var(--cc-border-subtle)] min-w-0"
+        className="hidden xl:flex items-center gap-0.5 bg-[var(--cc-bg-rail)] p-1 rounded-lg border border-[var(--cc-border-subtle)] min-w-0"
       >
         {tabs.map(({ id, label, fullLabel, description, icon: Icon }, idx) => {
           const active = activeTab === id;
@@ -120,13 +120,13 @@ export function WorkspaceNavTabs({
                 }
                 className={`relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors shrink-0 ${
                   active
-                    ? 'bg-[var(--cc-bg-elevated)] text-[var(--cc-text-primary)] border border-[var(--cc-border-default)] shadow-xs'
+                    ? 'bg-[var(--cc-accent-soft)] text-[var(--cc-text-primary)] border border-[var(--cc-accent-border)]'
                     : 'border border-transparent text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)] hover:bg-[var(--cc-bg-surface)]'
                 }`}
               >
                 <Icon
                   className={`w-3.5 h-3.5 ${
-                    active ? 'text-[var(--cc-text-primary)]' : 'text-[var(--cc-text-muted)]'
+                    active ? 'text-[var(--cc-accent)]' : 'text-[var(--cc-text-muted)]'
                   }`}
                 />
                 <span>{label}</span>
@@ -142,10 +142,10 @@ export function WorkspaceNavTabs({
   const depsKey = `${activeTab}:${tabIds.join(',')}:${tabBadges.concepts}:${tabBadges.audit}:${tabBadges.qa}`;
 
   return (
-    <div className="xl:hidden shrink-0 border-b border-[var(--cc-border-subtle)] bg-[var(--cc-bg-shell)]">
+    <div className="xl:hidden shrink-0 border-b border-[var(--cc-border-subtle)] bg-[var(--cc-bg-rail)]">
       <ScrollFadeRow
         scrollerClassName="px-2.5 py-1.5 flex items-center gap-1"
-        fadeFrom="from-[var(--cc-bg-shell)]"
+        fadeFrom="from-[var(--cc-bg-rail)]"
         role="tablist"
         ariaLabel="Primary views"
         showChevrons
@@ -175,11 +175,15 @@ export function WorkspaceNavTabs({
               }
               className={`cc-touch-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 transition-colors ${
                 active
-                  ? 'bg-[var(--cc-bg-elevated)] text-[var(--cc-text-primary)] border border-[var(--cc-border-default)]'
-                  : 'border border-transparent text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)]'
+                  ? 'bg-[var(--cc-accent-soft)] text-[var(--cc-text-primary)] border border-[var(--cc-accent-border)]'
+                  : 'border border-transparent text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)] hover:bg-[var(--cc-bg-surface)]'
               }`}
             >
-              <Icon className="w-3.5 h-3.5" />
+              <Icon
+                className={`w-3.5 h-3.5 ${
+                  active ? 'text-[var(--cc-accent)]' : 'text-[var(--cc-text-muted)]'
+                }`}
+              />
               <span>{label}</span>
               <TabBadge id={id} count={badge} auditBadgeTone={auditBadgeTone} />
             </button>

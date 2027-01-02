@@ -461,26 +461,13 @@ export function BlastRadiusGraph({
                 stroke={isSelected || isHovered ? style.accent : style.border}
                 strokeWidth={isSelected ? '2' : '1.25'}
               />
-              {(node.role === 'source' || node.role === 'hub') && (
-                <rect
-                  x={node.x}
-                  y={node.y}
-                  width={4}
-                  height={node.h}
-                  rx={2}
-                  fill={style.accent}
-                />
-              )}
-              {(node.role === 'target' || node.role === 'hub') && (
-                <rect
-                  x={node.x + node.w - 4}
-                  y={node.y}
-                  width={4}
-                  height={node.h}
-                  rx={2}
-                  fill={style.accent}
-                />
-              )}
+              <circle
+                cx={node.role === 'target' ? node.x + node.w - 11 : node.x + 11}
+                cy={node.y + 11}
+                r={3}
+                fill={style.accent}
+                aria-hidden="true"
+              />
               <text
                 x={node.x + node.w / 2}
                 y={node.role === 'hub' ? node.cy - 1 : node.cy + 4}

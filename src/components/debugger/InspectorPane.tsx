@@ -438,7 +438,7 @@ export function InspectorPane({
       data-reading-depth={readingDepth}
       className={`${
         mobilePane === 'inspector' ? 'flex' : 'hidden'
-      } ${showRightRail ? 'lg:flex' : 'lg:hidden'} flex-col min-h-0 bg-[var(--cc-bg-shell)] overflow-y-auto pb-16 lg:pb-6 lg:cc-overscroll-contain`}
+      } ${showRightRail ? 'lg:flex' : 'lg:hidden'} flex-col min-h-0 bg-[var(--cc-bg-rail)] overflow-y-auto pb-16 lg:pb-6 lg:cc-overscroll-contain`}
     >
       <div className="divide-y divide-[var(--cc-border-subtle)]">
         {/* External Callout Pinpoint Check Card */}
@@ -458,7 +458,7 @@ export function InspectorPane({
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                  <span className="cc-eyebrow text-[var(--cc-violet)] inline-flex items-center gap-1">
+                  <span className="font-display text-xs font-semibold tracking-tight text-[var(--cc-violet)] inline-flex items-center gap-1">
                     <Crosshair className="w-3.5 h-3.5 shrink-0" />
                     Pinpoint Check
                   </span>
@@ -470,7 +470,7 @@ export function InspectorPane({
                           ? 'revealed'
                           : undefined
                     }
-                    className={`font-mono text-[10px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded border leading-none ${
+                    className={`font-mono text-[10px] uppercase tracking-wider font-semibold tabular-nums px-1.5 py-0.5 rounded-full border leading-none ${
                       isExternalPinpointResolved ? 'inline-flex' : 'inline-flex lg:hidden'
                     } items-center gap-1 ${
                       pinpointChallenge.status === 'correct'
@@ -532,7 +532,7 @@ export function InspectorPane({
                   {showExternalPinpointHint && (
                     <div
                       id="inspector-external-pinpoint-hint"
-                      className="rounded-md border border-[var(--cc-signal-border)] bg-[var(--cc-signal-soft)] px-2.5 py-1.5 text-[11px] text-[var(--cc-text-secondary)] leading-relaxed"
+                      className="border-t border-[var(--cc-signal-border)]/60 pt-1.5 text-[11px] text-[var(--cc-text-secondary)] leading-relaxed"
                     >
                       {renderInlineMarkdown(pinpointChallenge.hint)}
                     </div>
@@ -541,17 +541,17 @@ export function InspectorPane({
               )}
 
               {externalPinpointMissHint && (
-                <p className="lg:hidden text-[11px] font-mono text-[var(--cc-signal)] leading-snug">
+                <p className="lg:hidden text-[11px] font-mono tabular-nums text-[var(--cc-signal)] leading-snug">
                   {externalPinpointMissHint}
                 </p>
               )}
 
               {isExternalPinpointResolved && pinpointChallenge.explanation && (
                 <div
-                  className={`rounded-md border px-2.5 py-2 text-[11.5px] text-[var(--cc-text-primary)] leading-relaxed ${
+                  className={`pt-2 border-t text-[11.5px] text-[var(--cc-text-primary)] leading-relaxed ${
                     pinpointChallenge.status === 'revealed'
-                      ? 'border-[var(--cc-signal-border)] bg-[var(--cc-bg-surface)]'
-                      : 'border-[var(--cc-positive-border)] bg-[var(--cc-bg-surface)]'
+                      ? 'border-[var(--cc-signal-border)]/60'
+                      : 'border-[var(--cc-positive-border)]/60'
                   }`}
                 >
                   <RichProse text={pinpointChallenge.explanation} compact />
@@ -637,7 +637,7 @@ export function InspectorPane({
                       type="button"
                       onClick={onGenerateTraces}
                       disabled={generatingTraces}
-                      className="cc-btn-primary cc-touch-pill inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs disabled:opacity-50"
+                      className="cc-btn-ai cc-touch-pill inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs disabled:opacity-50"
                     >
                       {generatingTraces ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
@@ -669,7 +669,7 @@ export function InspectorPane({
             <div className={isSkimMode ? 'p-3 space-y-2' : 'p-4 space-y-2.5'}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                  <span className="cc-eyebrow text-[var(--cc-signal)]">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] text-[var(--cc-accent)] font-mono text-[10.5px] font-semibold tabular-nums leading-none">
                     Step {safeStepIdx + 1} · {currentStep.phase}
                   </span>
                 </div>
@@ -715,7 +715,7 @@ export function InspectorPane({
                 </div>
               )}
 
-              <h2 className="font-display text-base font-semibold text-[var(--cc-text-primary)] leading-snug">
+              <h2 className="font-display text-base font-semibold tracking-tight text-[var(--cc-text-primary)] leading-snug">
                 {currentStep.title}
               </h2>
 
@@ -767,15 +767,16 @@ export function InspectorPane({
                 </div>
               ) : !isMasked && currentStep.whyThisMatters ? (
                 isSkimMode ? (
-                  <div className="rounded-lg bg-[var(--cc-bg-code)] border-l-2 border-[var(--cc-accent)] border-y border-r border-y-[var(--cc-border-subtle)] border-r-[var(--cc-border-subtle)] overflow-hidden">
+                  <div className="rounded-lg border border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] overflow-hidden">
                     <button
                       type="button"
                       aria-expanded={whyExpanded}
                       aria-controls="inspector-step-why"
                       onClick={() => setWhyExpanded((v) => !v)}
-                      className="cc-touch-pill w-full text-left px-2.5 py-1.5 text-[11px] flex items-center justify-between gap-2 hover:bg-[var(--cc-bg-elevated)] transition-colors"
+                      className="cc-touch-pill w-full text-left px-2.5 py-1.5 text-[11px] flex items-center justify-between gap-2 hover:bg-[var(--cc-bg-hover)]/40 transition-colors"
                     >
-                      <span className="font-mono uppercase tracking-wider text-[10px] font-semibold text-[var(--cc-accent)]">
+                      <span className="inline-flex items-center gap-1.5 font-mono uppercase tracking-wider text-[10px] font-semibold text-[var(--cc-accent)]">
+                        <Lightbulb className="w-3 h-3 shrink-0" aria-hidden="true" />
                         Why this matters
                       </span>
                       {whyExpanded ? (
@@ -793,16 +794,17 @@ export function InspectorPane({
                     {whyExpanded && (
                       <div
                         id="inspector-step-why"
-                        className="px-2.5 pb-2 pt-1.5 border-t border-[var(--cc-border-subtle)] text-xs text-[var(--cc-text-secondary)] leading-snug"
+                        className="px-2.5 pb-2 pt-1.5 border-t border-[var(--cc-accent-border)]/60 text-xs text-[var(--cc-text-secondary)] leading-snug"
                       >
                         <RichProse text={currentStep.whyThisMatters} compact />
                       </div>
                     )}
                   </div>
                 ) : (
-                  <div className="rounded-lg bg-[var(--cc-bg-code)] border-l-2 border-[var(--cc-accent)] border-y border-r border-y-[var(--cc-border-subtle)] border-r-[var(--cc-border-subtle)] px-3 py-2 text-xs text-[var(--cc-text-secondary)] leading-relaxed space-y-1">
-                    <div className="font-mono uppercase tracking-wider text-[10.5px] font-semibold text-[var(--cc-accent)]">
-                      Why
+                  <div className="rounded-lg border border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] px-3 py-2 text-xs text-[var(--cc-text-secondary)] leading-relaxed space-y-1">
+                    <div className="inline-flex items-center gap-1 font-mono uppercase tracking-wider text-[10px] font-semibold text-[var(--cc-accent)]">
+                      <Lightbulb className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      <span>Why</span>
                     </div>
                     <RichProse text={currentStep.whyThisMatters} compact />
                   </div>
@@ -845,9 +847,9 @@ export function InspectorPane({
                       `Step ${safeStepIdx + 1}: ${currentStep.title}`
                     )
                   }
-                  className="cc-btn-secondary flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs"
+                  className="cc-btn-ai flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs"
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-[var(--cc-accent)]" />
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
                   Ask AI about this step
                 </button>
                 {isAuthorMode && activeTrace && canUpdateTrace && (
@@ -984,7 +986,7 @@ export function InspectorPane({
                   <div
                     role="group"
                     aria-label="Watch display mode"
-                    className="grid grid-cols-2 gap-1 p-0.5 rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-canvas)]"
+                    className="grid grid-cols-2 gap-1 p-0.5 rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)]"
                   >
                     <button
                       type="button"
@@ -992,7 +994,7 @@ export function InspectorPane({
                       aria-pressed={watchViewMode === 'current'}
                       className={`px-2 py-1 rounded-md text-[11px] font-medium transition-colors ${
                         watchViewMode === 'current'
-                          ? 'bg-[var(--cc-bg-elevated)] text-[var(--cc-text-primary)] border border-[var(--cc-border-default)] font-semibold'
+                          ? 'bg-[var(--cc-accent-soft)] text-[var(--cc-accent)] border border-[var(--cc-accent-border)] font-semibold'
                           : 'border border-transparent text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)]'
                       }`}
                     >
@@ -1002,9 +1004,9 @@ export function InspectorPane({
                       type="button"
                       onClick={() => setWatchViewMode('timeline')}
                       aria-pressed={watchViewMode === 'timeline'}
-                      className={`px-2 py-1 rounded-md text-[11px] font-medium transition-colors ${
+                      className={`px-2 py-1 rounded-md text-[11px] font-medium tabular-nums transition-colors ${
                         watchViewMode === 'timeline'
-                          ? 'bg-[var(--cc-bg-elevated)] text-[var(--cc-text-primary)] border border-[var(--cc-border-default)] font-semibold'
+                          ? 'bg-[var(--cc-accent-soft)] text-[var(--cc-accent)] border border-[var(--cc-accent-border)] font-semibold'
                           : 'border border-transparent text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)]'
                       }`}
                     >
@@ -1044,7 +1046,7 @@ export function InspectorPane({
                             <span className="text-[var(--cc-accent)] font-medium truncate max-w-[45%]">
                               {w.name}
                             </span>
-                            <span className="flex items-center gap-1 min-w-0 truncate">
+                            <span className="flex items-center gap-1 min-w-0 truncate tabular-nums">
                               {w.previousValue && (
                                 <>
                                   <span className="text-[var(--cc-text-muted)] line-through text-[10px] truncate max-w-[80px]">
@@ -1099,7 +1101,7 @@ export function InspectorPane({
                                 </span>
                               )}
                             </div>
-                            <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                            <div className="mt-1 flex items-center gap-1.5 flex-wrap tabular-nums">
                               {w.previousValue && (
                                 <>
                                   <span className="text-[var(--cc-text-muted)] line-through text-[11px]">
@@ -1219,10 +1221,16 @@ export function InspectorPane({
                     meta.tone === 'danger' ? Flag : meta.tone === 'signal' ? Clock : CheckCircle2;
                   const cardToneClass =
                     meta.tone === 'danger'
-                      ? 'border-l-[var(--cc-danger)] bg-[var(--cc-bg-surface)] hover:bg-[var(--cc-bg-elevated)]'
+                      ? 'border-[var(--cc-danger-border)] bg-[var(--cc-danger-soft)] hover:border-[var(--cc-danger)]'
                       : meta.tone === 'signal'
-                        ? 'border-l-[var(--cc-signal)] bg-[var(--cc-bg-surface)] hover:bg-[var(--cc-bg-elevated)]'
-                        : 'border-l-[var(--cc-positive)]/60 bg-[var(--cc-bg-surface)]/70 hover:bg-[var(--cc-bg-elevated)] opacity-85 hover:opacity-100';
+                        ? 'border-[var(--cc-signal-border)] bg-[var(--cc-signal-soft)] hover:border-[var(--cc-signal)]'
+                        : 'border-[var(--cc-positive-border)] bg-[var(--cc-bg-surface)] hover:bg-[var(--cc-bg-elevated)] opacity-85 hover:opacity-100';
+                  const statusPillClass =
+                    meta.tone === 'danger'
+                      ? 'border-[var(--cc-danger-border)] bg-[var(--cc-bg-surface)] text-[var(--cc-danger)]'
+                      : meta.tone === 'signal'
+                        ? 'border-[var(--cc-signal-border)] bg-[var(--cc-bg-surface)] text-[var(--cc-signal)]'
+                        : 'border-[var(--cc-positive-border)] bg-[var(--cc-positive-soft)] text-[var(--cc-positive)]';
                   const statusTextClass =
                     meta.tone === 'danger'
                       ? 'text-[var(--cc-danger)]'
@@ -1237,21 +1245,21 @@ export function InspectorPane({
                         data-risk-card="true"
                         data-risk-status={risk.status}
                         onClick={() => onFocusLineAndPeekRisk(risk)}
-                        className={`w-full text-left rounded-lg border border-[var(--cc-border-subtle)] border-l-2 p-2.5 space-y-1 transition-colors ${cardToneClass}`}
+                        className={`w-full text-left rounded-lg border p-2.5 space-y-1.5 transition-colors ${cardToneClass}`}
                       >
                         <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
                           <span className="inline-flex items-center gap-1.5 min-w-0 flex-wrap">
                             <span
-                              className={`inline-flex items-center gap-1 uppercase font-semibold ${statusTextClass}`}
+                              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[10px] uppercase font-semibold leading-none ${statusPillClass}`}
                             >
-                              <StatusIcon className="w-3 h-3 shrink-0" aria-hidden="true" />
+                              <StatusIcon className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
                               <span>
                                 {risk.severity} · {meta.shortLabel}
                               </span>
                             </span>
                           </span>
                           {risk.anchor && (
-                            <span className="text-[var(--cc-text-muted)] shrink-0">
+                            <span className="text-[var(--cc-text-muted)] tabular-nums shrink-0">
                               {risk.anchor.label}
                             </span>
                           )}
@@ -1259,7 +1267,7 @@ export function InspectorPane({
                         {risk.anchor?.needsRecheck && (
                           <div
                             data-recheck-notice="true"
-                            className="rounded-md border border-[var(--cc-signal-border)]/70 bg-[var(--cc-signal-soft)] px-2 py-1 text-[11px] text-[var(--cc-text-secondary)] leading-snug flex items-start gap-1.5"
+                            className="pt-1.5 border-t border-[var(--cc-signal-border)]/60 text-[11px] text-[var(--cc-text-secondary)] leading-snug flex items-start gap-1.5"
                           >
                             <AlertTriangle
                               className="w-3 h-3 text-[var(--cc-signal)] shrink-0 mt-0.5"
@@ -1381,7 +1389,7 @@ export function InspectorPane({
                         </span>
                       </span>
                       {qa.anchor && (
-                        <span className="text-[var(--cc-text-muted)] shrink-0">
+                        <span className="text-[var(--cc-text-muted)] tabular-nums shrink-0">
                           {qa.anchor.label}
                         </span>
                       )}
@@ -1389,7 +1397,7 @@ export function InspectorPane({
                     {qa.anchor?.needsRecheck && (
                       <div
                         data-recheck-notice="true"
-                        className="rounded-md border border-[var(--cc-signal-border)]/70 bg-[var(--cc-signal-soft)] px-2 py-1 text-[11px] text-[var(--cc-text-secondary)] leading-snug flex items-start gap-1.5"
+                        className="pt-1.5 border-t border-[var(--cc-signal-border)]/60 text-[11px] text-[var(--cc-text-secondary)] leading-snug flex items-start gap-1.5"
                       >
                         <AlertTriangle
                           className="w-3 h-3 text-[var(--cc-signal)] shrink-0 mt-0.5"

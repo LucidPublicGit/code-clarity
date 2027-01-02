@@ -508,13 +508,13 @@ export function FlowGraphView({
 
   if (doc.traces.length === 0) {
     return (
-      <div className="h-full flex items-center justify-center p-8 text-center bg-[var(--cc-bg-canvas)]">
+      <div className="h-full flex items-center justify-center p-8 text-center cc-ambient-canvas">
         <div className="max-w-md space-y-4">
           <div className="w-11 h-11 rounded-xl border border-[var(--cc-border-default)] bg-[var(--cc-bg-surface)] flex items-center justify-center mx-auto">
             <GitFork className="w-5 h-5 text-[var(--cc-text-muted)]" aria-hidden="true" />
           </div>
           <div className="space-y-1.5">
-            <h2 className="font-display text-base font-semibold text-[var(--cc-text-primary)]">
+            <h2 className="font-display text-lg font-semibold tracking-[-0.02em] text-[var(--cc-text-primary)]">
               No execution traces yet
             </h2>
             <p className="text-xs text-[var(--cc-text-muted)] leading-relaxed">
@@ -687,7 +687,7 @@ export function FlowGraphView({
                     : { width: `${effectiveRightWidthPx}px` }
                   : undefined
               }
-              className="flex-1 lg:flex-none min-h-0 min-w-0 lg:shrink-0 flex flex-col overflow-hidden"
+              className="flex-1 lg:flex-none min-h-0 min-w-0 lg:shrink-0 flex flex-col overflow-hidden bg-[var(--cc-bg-shell)] border-t border-[var(--cc-border-default)] lg:border-t-0"
             >
               <FlowInspector
                 doc={doc}

@@ -25,6 +25,7 @@ export interface OverviewGlossarySectionProps {
   isAuthorMode: boolean;
   readingDepth: ReadingDepth;
   glossaryTarget?: { termKey: string; nonce: number } | null;
+  variant?: 'standalone' | 'unboxed';
   onOpenConcepts: (conceptId?: string) => void;
   onJumpToFile?: (fileId: string) => void;
   onOpenFile?: (fileId: string, line?: number) => void;
@@ -85,6 +86,7 @@ export function OverviewGlossarySection({
   isAuthorMode,
   readingDepth,
   glossaryTarget = null,
+  variant = 'standalone',
   onOpenConcepts,
   onJumpToFile,
   onOpenFile,
@@ -400,9 +402,15 @@ export function OverviewGlossarySection({
     });
   };
 
+  const isUnboxed = variant === 'unboxed';
+
   return (
     <div
-      className="border-t border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] px-4 sm:px-6 py-2.5 space-y-2.5"
+      className={
+        isUnboxed
+          ? 'space-y-3'
+          : 'border-t border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] px-4 sm:px-6 py-3 space-y-3'
+      }
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="min-w-0">
@@ -411,11 +419,11 @@ export function OverviewGlossarySection({
             aria-expanded={glossaryExpanded}
             aria-controls={glossaryPanelId}
             onClick={() => setGlossaryExpanded((prev) => !prev)}
-            className="cc-touch-pill inline-flex min-h-8 items-center gap-2 text-xs font-medium text-[var(--cc-text-secondary)] hover:text-[var(--cc-text-primary)] transition-colors"
+            className="cc-touch-pill inline-flex min-h-8 items-center gap-2 text-sm font-semibold text-[var(--cc-text-primary)] hover:text-[var(--cc-accent)] transition-colors"
           >
-            <BookOpen className="w-3.5 h-3.5 text-[var(--cc-accent)] shrink-0" />
+            <BookOpen className="w-4 h-4 text-[var(--cc-accent)] shrink-0" />
             <span>Domain Glossary</span>
-            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-full border border-[var(--cc-border-default)] bg-[var(--cc-bg-surface)] text-[var(--cc-text-muted)] tabular-nums">
+            <span className="font-mono text-[11px] font-medium px-2 py-0.5 rounded-full border border-[var(--cc-border-default)] bg-[var(--cc-bg-surface)] text-[var(--cc-text-muted)] tabular-nums">
               {glossaryEntries.length} {glossaryEntries.length === 1 ? 'term' : 'terms'}
             </span>
             {glossaryExpanded ? (
@@ -443,7 +451,7 @@ export function OverviewGlossarySection({
       <div
         id={glossaryPanelId}
         hidden={!glossaryExpanded}
-        className={glossaryExpanded ? 'space-y-2.5 pt-0.5' : undefined}
+        className={glossaryExpanded ? 'space-y-3 pt-0.5' : undefined}
       >
         {glossaryExpanded && (
           <>
@@ -460,7 +468,7 @@ export function OverviewGlossarySection({
                       key={entry.id || `${entry.term}-${gIdx}`}
                       type="button"
                       onClick={() => handlePreviewChipClick(termKey)}
-                      className="cc-touch-pill min-h-7 inline-flex items-center px-2 py-0.5 rounded-md border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-shell)] text-[11px] font-mono text-[var(--cc-text-secondary)] hover:border-[var(--cc-accent-border)] hover:text-[var(--cc-accent)] transition-colors max-w-[11rem]"
+                      className="cc-touch-pill min-h-7 inline-flex items-center px-2 py-0.5 rounded-full border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-elevated)]/70 text-[11px] font-mono text-[var(--cc-text-secondary)] hover:border-[var(--cc-accent-border)] hover:text-[var(--cc-accent)] transition-colors max-w-[11rem]"
                     >
                       <span className="truncate">{entry.term}</span>
                     </button>
@@ -481,10 +489,10 @@ export function OverviewGlossarySection({
           {canAuthorGlossary && glossaryDraft && (
             <form
               onSubmit={handleSaveGlossaryDraft}
-              className="rounded-lg border border-[var(--cc-accent-border)] bg-[var(--cc-bg-surface)] p-3 space-y-2.5 text-xs"
+              className="rounded-lg border border-[var(--cc-accent-border)] bg-[var(--cc-bg-surface)] p-3.5 space-y-2.5 text-xs"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="cc-eyebrow text-[var(--cc-accent)]">
+                <span className="text-xs font-semibold text-[var(--cc-accent)]">
                   {glossaryDraft.mode === 'edit' ? 'Edit Glossary Term' : 'Add Glossary Term'}
                 </span>
                 <button
@@ -666,7 +674,7 @@ export function OverviewGlossarySection({
               acronyms, types, or symbols so reviewers get inline popovers throughout the briefing.
             </p>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1">
               {glossaryEntries.map((entry, gIdx) => {
                 const termKey = entry.id ?? entry.term;
                 const isHighlighted = highlightedTermKey === termKey;
@@ -682,7 +690,7 @@ export function OverviewGlossarySection({
                     }
                   }}
                   className={cn(
-                    'rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] p-3 space-y-1.5 transition-all',
+                    'border-b border-[var(--cc-border-subtle)] py-3 px-2 -mx-2 rounded-md space-y-1.5 transition-all',
                     isHighlighted &&
                       'ring-2 ring-[var(--cc-glossary-highlight-ring)] bg-[var(--cc-glossary-highlight-bg)]'
                   )}

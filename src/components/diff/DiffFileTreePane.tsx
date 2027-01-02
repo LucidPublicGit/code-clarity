@@ -273,7 +273,7 @@ export function DiffFileTreePane({
       data-scroll-label="Changed files"
       className={`${
         mobilePane === 'files' ? 'flex' : 'hidden'
-      } ${showLeftRail ? 'lg:flex' : 'lg:hidden'} flex-col min-h-0 bg-[var(--cc-bg-shell)] overflow-hidden`}
+      } ${showLeftRail ? 'lg:flex' : 'lg:hidden'} flex-col min-h-0 bg-[var(--cc-bg-rail)] overflow-hidden`}
     >
       {/* Header */}
       <div className="px-3 py-2 border-b border-[var(--cc-border-subtle)] flex items-center justify-between gap-1.5 shrink-0">
@@ -292,7 +292,7 @@ export function DiffFileTreePane({
       </div>
 
       {/* Filter Pills + File Search (shown when 2+ files) */}
-      <div className="px-2.5 py-2 border-b border-[var(--cc-border-subtle)] space-y-1.5 shrink-0 bg-[var(--cc-bg-surface)]/40">
+      <div className="px-2.5 py-2 border-b border-[var(--cc-border-subtle)] space-y-1.5 shrink-0">
         <div
           role="group"
           aria-label="Filter changed files"
@@ -439,8 +439,8 @@ export function DiffFileTreePane({
                       isSkim ? 'px-2 py-1.5 space-y-0.5' : 'px-2.5 py-2 space-y-1'
                     } ${
                       isOpen
-                        ? 'bg-[var(--cc-bg-elevated)] text-[var(--cc-text-primary)] border border-[var(--cc-border-default)] font-medium'
-                        : 'text-[var(--cc-text-secondary)] hover:bg-[var(--cc-bg-surface)] border border-transparent'
+                        ? 'bg-[var(--cc-accent-soft)] text-[var(--cc-text-primary)] border border-[var(--cc-accent-border)] font-medium'
+                        : 'text-[var(--cc-text-secondary)] hover:bg-[var(--cc-bg-surface)] hover:text-[var(--cc-text-primary)] border border-transparent'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2 min-w-0">

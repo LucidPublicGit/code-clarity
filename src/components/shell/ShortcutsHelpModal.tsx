@@ -164,13 +164,13 @@ export function ShortcutsHelpModal({
         <Dialog.Portal>
           <Dialog.Backdrop className="cc-animate-fade fixed inset-0 z-50 bg-[var(--cc-scrim)] backdrop-blur-sm" />
           <Dialog.Viewport className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
-            <Dialog.Popup className="cc-animate-modal w-full max-w-2xl max-h-[88dvh] rounded-2xl border border-[var(--cc-border-default)] bg-[var(--cc-bg-surface)] shadow-2xl flex flex-col overflow-hidden outline-none">
+            <Dialog.Popup className="cc-animate-modal w-full max-w-2xl max-h-[88dvh] rounded-2xl border border-[var(--cc-border-strong)] bg-[var(--cc-bg-surface)] shadow-2xl flex flex-col overflow-hidden outline-none">
               {/* Header */}
-              <div className="shrink-0 px-4 sm:px-5 py-3 border-b border-[var(--cc-border-subtle)] bg-[var(--cc-bg-shell)] flex items-center justify-between gap-3">
+              <div className="shrink-0 px-4 sm:px-5 py-3.5 border-b border-[var(--cc-border-subtle)] bg-[var(--cc-bg-shell)] flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <Keyboard className="w-4 h-4 text-[var(--cc-accent)] shrink-0" />
+                  <Keyboard className="w-4 h-4 text-[var(--cc-accent)] shrink-0" aria-hidden="true" />
                   <div className="min-w-0">
-                    <Dialog.Title className="font-display text-sm font-semibold text-[var(--cc-text-primary)] truncate">
+                    <Dialog.Title className="font-display text-base font-semibold tracking-tight text-[var(--cc-text-primary)] truncate">
                       Keyboard Shortcuts &amp; Quick Guide
                     </Dialog.Title>
                     <Dialog.Description className="text-xs text-[var(--cc-text-muted)] truncate">
@@ -189,17 +189,14 @@ export function ShortcutsHelpModal({
               {/* Content */}
               <div className="flex-1 min-h-0 overflow-y-auto cc-scroll-thin cc-overscroll-contain px-4 pt-4 sm:px-5 sm:pt-5 cc-safe-pb-4 space-y-5">
                 {/* 1. Keyboard Shortcuts */}
-                <section aria-labelledby="cc-shortcuts-heading" className="space-y-2.5">
-                  <h3 id="cc-shortcuts-heading" className="cc-eyebrow">
+                <section aria-labelledby="cc-shortcuts-heading" className="space-y-3">
+                  <h3 id="cc-shortcuts-heading" className="sr-only">
                     Keyboard Shortcuts
                   </h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-5">
                     {shortcutGroups.map((group) => (
-                      <div
-                        key={group.id}
-                        className="rounded-xl border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-code)] p-3.5 space-y-2"
-                      >
-                        <h4 className="text-xs font-semibold text-[var(--cc-text-primary)]">
+                      <div key={group.id} className="space-y-2">
+                        <h4 className="font-display text-xs font-semibold text-[var(--cc-text-primary)] pb-1.5 border-b border-[var(--cc-border-subtle)]">
                           {group.title}
                         </h4>
                         <dl className="space-y-1.5">
@@ -215,7 +212,7 @@ export function ShortcutsHelpModal({
                                 {entry.parts.map((part, idx) => (
                                   <Fragment key={`${entry.id}-${idx}`}>
                                     {part.kind === 'key' ? (
-                                      <kbd className="cc-kbd">{part.text}</kbd>
+                                      <kbd className="cc-kbd font-mono">{part.text}</kbd>
                                     ) : (
                                       <span className="text-[10px]">{part.text}</span>
                                     )}
@@ -231,8 +228,8 @@ export function ShortcutsHelpModal({
                 </section>
 
                 {/* 2. Which View to Use (collapsible) */}
-                <details className="group rounded-xl border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-code)]">
-                  <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer select-none px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-semibold text-[var(--cc-text-primary)] hover:text-[var(--cc-accent)] transition-colors">
+                <details className="group border-t border-[var(--cc-border-subtle)] pt-3.5">
+                  <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer select-none py-1 flex items-center justify-between gap-2 text-xs font-semibold text-[var(--cc-text-primary)] hover:text-[var(--cc-accent)] transition-colors">
                     <span className="inline-flex items-center gap-1.5">
                       <ChevronRight
                         className="w-3.5 h-3.5 text-[var(--cc-text-muted)] transition-transform group-open:rotate-90 shrink-0"
@@ -244,14 +241,15 @@ export function ShortcutsHelpModal({
                       {onSelectTab ? 'Expand to jump to any view' : `${guideTabs.length} views`}
                     </span>
                   </summary>
-                  <div className="px-3.5 pb-3.5 pt-2.5 border-t border-[var(--cc-border-subtle)] grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div className="pt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                     {guideTabs.map((tab) => {
                       const TabIcon = tab.icon;
                       const inner = (
                         <>
-                          <span className="w-7 h-7 rounded-lg bg-[var(--cc-bg-elevated)] border border-[var(--cc-border-subtle)] flex items-center justify-center shrink-0 text-[var(--cc-accent)]">
-                            <TabIcon className="w-3.5 h-3.5" aria-hidden="true" />
-                          </span>
+                          <TabIcon
+                            className="w-4 h-4 shrink-0 mt-0.5 text-[var(--cc-accent)]"
+                            aria-hidden="true"
+                          />
                           <span className="min-w-0 flex-1">
                             <span className="block text-xs font-semibold text-[var(--cc-text-primary)] truncate">
                               {tab.fullLabel}
@@ -278,7 +276,7 @@ export function ShortcutsHelpModal({
                               onSelectTab(tab.id);
                               onClose();
                             }}
-                            className="group/view text-left w-full rounded-xl border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] hover:bg-[var(--cc-bg-hover)] hover:border-[var(--cc-accent-border)] transition-colors px-3 py-2.5 flex items-start gap-2.5 cursor-pointer"
+                            className="group/view text-left w-full rounded-lg border border-transparent hover:bg-[var(--cc-bg-hover)] hover:border-[var(--cc-accent-border)] transition-colors px-2.5 py-2 flex items-start gap-2.5 cursor-pointer"
                           >
                             {inner}
                           </button>
@@ -288,7 +286,7 @@ export function ShortcutsHelpModal({
                       return (
                         <div
                           key={tab.id}
-                          className="rounded-xl border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] px-3 py-2.5 flex items-start gap-2.5"
+                          className="rounded-lg px-2.5 py-2 flex items-start gap-2.5"
                         >
                           {inner}
                         </div>
@@ -301,10 +299,10 @@ export function ShortcutsHelpModal({
               {/* Footer */}
               <div className="shrink-0 px-4 sm:px-5 py-2.5 border-t border-[var(--cc-border-subtle)] bg-[var(--cc-bg-shell)] flex items-center justify-between gap-2 text-[11px] text-[var(--cc-text-muted)]">
                 <span className="inline-flex items-center gap-1.5">
-                  Press <kbd className="cc-kbd">?</kbd> anytime outside inputs to open this guide
+                  Press <kbd className="cc-kbd font-mono">?</kbd> anytime outside inputs to open this guide
                 </span>
                 <span className="hidden sm:inline-flex items-center gap-1">
-                  <kbd className="cc-kbd">Esc</kbd>
+                  <kbd className="cc-kbd font-mono">Esc</kbd>
                   <span>Close</span>
                 </span>
               </div>

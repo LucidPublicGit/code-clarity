@@ -227,7 +227,7 @@ export function DebuggerControlBar({
               onClick={onToggleLeftRail}
               aria-label={showLeftRail ? 'Hide Files & Call Stack rail' : 'Show Files & Call Stack rail'}
               aria-pressed={showLeftRail}
-              className="hidden lg:inline-flex items-center justify-center cc-btn-ghost p-1 border border-[var(--cc-border-subtle)] shrink-0"
+              className="hidden lg:inline-flex items-center justify-center cc-btn-ghost p-1 text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)] shrink-0"
             >
               {showLeftRail ? (
                 <PanelLeftClose className="w-3.5 h-3.5" />
@@ -262,10 +262,10 @@ export function DebuggerControlBar({
                 aria-label={goalExpanded ? 'Hide scenario goal' : 'Scenario goal'}
                 aria-expanded={goalExpanded}
                 aria-controls="cc-debugger-scenario-goal"
-                className={`cc-touch-pill min-h-[24px] min-w-[24px] shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[11px] font-medium transition-colors ${
+                className={`cc-touch-pill min-h-[24px] min-w-[24px] shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium transition-colors ${
                   goalExpanded
-                    ? 'border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] text-[var(--cc-accent)] font-semibold'
-                    : 'border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] text-[var(--cc-text-secondary)] hover:text-[var(--cc-text-primary)]'
+                    ? 'border border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] text-[var(--cc-accent)] font-semibold'
+                    : 'cc-btn-ghost text-[var(--cc-text-secondary)] hover:text-[var(--cc-text-primary)]'
                 }`}
               >
                 <Target className="w-3 h-3 shrink-0" />
@@ -347,7 +347,7 @@ export function DebuggerControlBar({
                   aria-label="Restart trace"
                   onClick={() => onSelectStep(0)}
                   disabled={safeStepIdx === 0}
-                  className="cc-btn-secondary cc-touch-pill min-h-[24px] min-w-[24px] p-1 disabled:opacity-35 inline-flex items-center justify-center"
+                  className="cc-btn-ghost cc-touch-pill min-h-[24px] min-w-[24px] p-1 disabled:opacity-35 inline-flex items-center justify-center"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                 </button>
@@ -358,7 +358,7 @@ export function DebuggerControlBar({
                   aria-label="Step back"
                   onClick={() => onSelectStep(Math.max(0, safeStepIdx - 1))}
                   disabled={safeStepIdx === 0}
-                  className="cc-btn-secondary cc-touch-pill min-h-[24px] min-w-[24px] inline-flex items-center justify-center gap-1 px-1.5 py-0.5 text-[11px] disabled:opacity-35"
+                  className="cc-btn-ghost cc-touch-pill min-h-[24px] min-w-[24px] inline-flex items-center justify-center gap-1 px-1.5 py-0.5 text-[11px] font-medium disabled:opacity-35"
                 >
                   <SkipBack className="w-3.5 h-3.5 shrink-0" />
                   <span className="hidden 2xl:inline">Back</span>
@@ -376,10 +376,10 @@ export function DebuggerControlBar({
                     aria-pressed={isPlaying}
                     onClick={onTogglePlaying}
                     disabled={isPlayDisabled}
-                    className={`cc-touch-pill min-h-[24px] min-w-[24px] inline-flex items-center justify-center gap-1 px-1.5 py-0.5 rounded-md border text-[11px] font-medium transition-colors disabled:opacity-35 disabled:cursor-not-allowed ${
+                    className={`cc-touch-pill min-h-[24px] min-w-[24px] inline-flex items-center justify-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium transition-colors disabled:opacity-35 disabled:cursor-not-allowed ${
                       isPlaying
-                        ? 'border-[var(--cc-signal-border)] bg-[var(--cc-signal-soft)] text-[var(--cc-signal)] font-semibold'
-                        : 'border-[var(--cc-border-default)] bg-[var(--cc-bg-elevated)] text-[var(--cc-text-primary)] hover:bg-[var(--cc-bg-hover)]'
+                        ? 'border border-[var(--cc-signal-border)] bg-[var(--cc-signal-soft)] text-[var(--cc-signal)] font-semibold'
+                        : 'cc-btn-ghost text-[var(--cc-text-secondary)] hover:text-[var(--cc-text-primary)]'
                     }`}
                   >
                     {isPlaying ? (
@@ -397,7 +397,7 @@ export function DebuggerControlBar({
                     type="button"
                     aria-label={`Auto-play speed ${playSpeed}x`}
                     onClick={onCyclePlaySpeed}
-                    className="hidden sm:inline-flex cc-btn-ghost min-h-[24px] border border-[var(--cc-border-subtle)] px-1.5 py-0.5 text-[10.5px] font-mono tabular-nums items-center"
+                    className="hidden sm:inline-flex cc-btn-ghost min-h-[24px] px-1.5 py-0.5 text-[10.5px] font-mono tabular-nums items-center"
                   >
                     {playSpeed}×
                   </button>
@@ -447,7 +447,7 @@ export function DebuggerControlBar({
                     className={`cc-touch-pill min-h-[24px] inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[11px] font-mono tabular-nums transition-colors cursor-pointer whitespace-nowrap ${
                       stepPickerOpen
                         ? 'border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] text-[var(--cc-accent)] font-semibold'
-                        : 'border-[var(--cc-border-default)] bg-[var(--cc-bg-surface)] text-[var(--cc-text-secondary)] hover:bg-[var(--cc-bg-elevated)] hover:text-[var(--cc-text-primary)]'
+                        : 'border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] text-[var(--cc-text-secondary)] hover:bg-[var(--cc-bg-elevated)] hover:border-[var(--cc-border-default)] hover:text-[var(--cc-text-primary)]'
                     }`}
                   >
                     <span>
@@ -557,7 +557,7 @@ export function DebuggerControlBar({
                             }}
                             className={`w-full text-left rounded-md px-2 py-1.5 border transition-colors cursor-pointer space-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-focus-ring)] ${
                               active
-                                ? 'border-[var(--cc-signal-border)] bg-[var(--cc-signal-soft)] text-[var(--cc-text-primary)] font-semibold'
+                                ? 'border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] text-[var(--cc-text-primary)] font-semibold'
                                 : passed
                                   ? 'border-transparent bg-[var(--cc-bg-surface)]/50 text-[var(--cc-text-secondary)] hover:bg-[var(--cc-bg-hover)] hover:text-[var(--cc-text-primary)]'
                                   : 'border-transparent bg-transparent text-[var(--cc-text-secondary)] hover:bg-[var(--cc-bg-hover)] hover:text-[var(--cc-text-primary)]'
@@ -568,7 +568,7 @@ export function DebuggerControlBar({
                                 <span
                                   className={`font-mono text-[10.5px] tabular-nums shrink-0 ${
                                     active
-                                      ? 'text-[var(--cc-signal)] font-semibold'
+                                      ? 'text-[var(--cc-accent)] font-semibold'
                                       : 'text-[var(--cc-text-muted)]'
                                   }`}
                                 >
@@ -624,13 +624,13 @@ export function DebuggerControlBar({
                     type="button"
                     onClick={onTogglePredictMode}
                     aria-pressed={predictMode}
-                    className={`cc-touch-pill min-h-[24px] min-w-[24px] inline-flex items-center justify-center gap-1 px-1.5 py-0.5 rounded-md border text-[11px] font-medium transition-colors ${
+                    className={`cc-touch-pill min-h-[24px] min-w-[24px] inline-flex items-center justify-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium transition-colors ${
                       predictMode
-                        ? 'border-[var(--cc-violet-border)] bg-[var(--cc-violet-soft)] text-[var(--cc-violet)] font-semibold'
-                        : 'border-[var(--cc-border-default)] bg-[var(--cc-bg-elevated)] text-[var(--cc-text-secondary)] hover:text-[var(--cc-text-primary)] hover:bg-[var(--cc-bg-hover)]'
+                        ? 'border border-[var(--cc-violet-border)] bg-[var(--cc-violet-soft)] text-[var(--cc-violet)] font-semibold'
+                        : 'cc-btn-ghost text-[var(--cc-text-secondary)] hover:text-[var(--cc-violet)] hover:bg-[var(--cc-violet-soft)]'
                     }`}
                   >
-                    <Brain className="w-3.5 h-3.5 shrink-0" />
+                    <Brain className="w-3.5 h-3.5 shrink-0 text-[var(--cc-violet)]" />
                     <span className="sr-only 2xl:not-sr-only">Predict</span>
                   </button>
                 </ClarityTooltip>
@@ -652,9 +652,9 @@ export function DebuggerControlBar({
                       )
                     }
                     aria-label="View Diff"
-                    className={`cc-btn-secondary cc-touch-pill min-h-[24px] min-w-[24px] ${
+                    className={`cc-btn-ghost cc-touch-pill min-h-[24px] min-w-[24px] ${
                       hideDesktopZeroTraceDupes ? 'inline-flex lg:hidden' : 'inline-flex'
-                    } items-center justify-center gap-1 px-1.5 py-0.5 text-[11px] whitespace-nowrap`}
+                    } items-center justify-center gap-1 px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap`}
                   >
                     <FileDiff className="w-3.5 h-3.5 text-[var(--cc-accent)] shrink-0" />
                     <span className="hidden 2xl:inline">View Diff</span>
@@ -669,14 +669,14 @@ export function DebuggerControlBar({
                     onClick={onGenerateTraces}
                     disabled={generatingTraces}
                     aria-label={generatingTraces ? 'Generating AI traces' : 'AI Traces'}
-                    className={`cc-btn-secondary cc-touch-pill min-h-[24px] min-w-[24px] ${
+                    className={`cc-btn-ai cc-touch-pill min-h-[24px] min-w-[24px] ${
                       hideDesktopZeroTraceDupes ? 'inline-flex lg:hidden' : 'inline-flex'
                     } items-center justify-center gap-1 px-1.5 py-0.5 text-[11px] whitespace-nowrap disabled:opacity-50`}
                   >
                     {generatingTraces ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--cc-accent)] shrink-0" />
+                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
                     ) : (
-                      <Sparkles className="w-3.5 h-3.5 text-[var(--cc-accent)] shrink-0" />
+                      <Sparkles className="w-3.5 h-3.5 shrink-0" />
                     )}
                     <span className="hidden 2xl:inline">
                       {generatingTraces
@@ -693,9 +693,9 @@ export function DebuggerControlBar({
                     type="button"
                     onClick={onEditStep}
                     aria-label="Edit current trace step"
-                    className={`cc-btn-secondary cc-touch-pill min-h-[24px] min-w-[24px] ${
+                    className={`cc-btn-ghost cc-touch-pill min-h-[24px] min-w-[24px] ${
                       mobilePane === 'inspector' ? 'hidden lg:inline-flex' : 'inline-flex'
-                    } items-center justify-center gap-1 px-1.5 py-0.5 text-[11px] whitespace-nowrap`}
+                    } items-center justify-center gap-1 px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap`}
                   >
                     <Pencil className="w-3.5 h-3.5 text-[var(--cc-signal)] shrink-0" />
                     <span className="hidden 2xl:inline">Edit</span>
@@ -744,7 +744,7 @@ export function DebuggerControlBar({
               onClick={onToggleRightRail}
               aria-label={showRightRail ? 'Hide Inspector rail' : 'Show Inspector rail'}
               aria-pressed={showRightRail}
-              className="hidden lg:inline-flex items-center justify-center cc-btn-ghost p-1 border border-[var(--cc-border-subtle)]"
+              className="hidden lg:inline-flex items-center justify-center cc-btn-ghost p-1 text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)]"
             >
               {showRightRail ? (
                 <PanelRightClose className="w-3.5 h-3.5" />
@@ -759,7 +759,7 @@ export function DebuggerControlBar({
       {/* Ultra-Compact Mobile (< lg) Pane Switcher ONLY — desktop (1024px+) stays strictly 1 row */}
       <div
         data-testid="debugger-mobile-pane-bar"
-        className="lg:hidden border-t border-[var(--cc-border-subtle)] px-2 py-1 flex items-center justify-between gap-2 bg-[var(--cc-bg-surface)]/70"
+        className="lg:hidden border-t border-[var(--cc-border-subtle)] px-2 py-1 flex items-center justify-between gap-2 bg-[var(--cc-bg-rail)]"
       >
         <div
           role="tablist"
@@ -798,7 +798,7 @@ export function DebuggerControlBar({
                 }}
                 className={`cc-touch-pill min-h-[26px] inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium transition-colors ${
                   active
-                    ? 'bg-[var(--cc-bg-elevated)] text-[var(--cc-text-primary)] border border-[var(--cc-border-default)]'
+                    ? 'bg-[var(--cc-accent-soft)] text-[var(--cc-accent)] border border-[var(--cc-accent-border)] font-semibold'
                     : 'border border-transparent text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)]'
                 }`}
               >

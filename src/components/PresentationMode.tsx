@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { CodeAnchor, PresentationSlide } from '@shared/schema';
 import { createUniqueId } from '@shared/idUtils';
 import { shortName } from '@shared/pathUtils';
@@ -564,7 +564,7 @@ export function PresentationMode({
     <div
       ref={stageDialogRef}
       tabIndex={-1}
-      className="cc-animate-fade fixed inset-0 z-50 flex flex-col cc-stage-vignette text-[var(--cc-text-primary)] select-none overflow-hidden"
+      className="cc-animate-fade fixed inset-0 z-50 flex flex-col cc-stage-vignette text-[var(--cc-text-primary)] antialiased select-none overflow-hidden"
       role="dialog"
       aria-modal="true"
       aria-label="Guided Presentation Mode"
@@ -631,7 +631,9 @@ export function PresentationMode({
           aria-label={`Slide ${safeIndex + 1} of ${activeSlides.length}: ${currentSlide.title}`}
           className={cn(
             'flex-1 min-w-0 min-h-0 select-text',
-            currentSlide.kind === 'flow-graph' ? 'overflow-hidden flex flex-col' : 'overflow-y-auto'
+            currentSlide.kind === 'flow-graph'
+              ? 'overflow-hidden flex flex-col'
+              : 'overflow-y-auto cc-scroll-thin cc-overscroll-contain'
           )}
         >
           {currentSlide.kind === 'overview' && <OverviewSlide doc={doc} />}
@@ -730,28 +732,33 @@ export function PresentationMode({
         </section>
 
         {showStoryRail && (
-          <StoryRailPanel
-            doc={doc}
-            deckSlides={deckSlides}
-            activeSlides={activeSlides}
-            currentSlide={currentSlide}
-            isAuthorMode={isAuthorMode}
-            hasCustomDeck={hasCustomDeck}
-            mobileOpen={isMobileStoryRailOpen}
-            editingSlideId={editingSlideId}
-            newSlideKind={newSlideKind}
-            onClose={closeStoryRail}
-            onResetAutoDeck={handleResetAutoDeck}
-            onChangeNewSlideKind={setNewSlideKind}
-            onAddSlide={handleAddSlide}
-            onAddOmittedTraceSteps={handleAddOmittedTraceSteps}
-            onPatchSlide={handlePatchSlide}
-            onToggleSlideEnabled={handleToggleSlideEnabled}
-            onDeleteSlide={handleDeleteSlide}
-            onMoveSlide={handleMoveSlide}
-            onSetEditingSlideId={setEditingSlideId}
-            onJumpToSlideId={jumpToSlideId}
-          />
+          <div
+            className="contents"
+            style={{ '--cc-bg-shell': 'var(--cc-bg-rail)' } as CSSProperties}
+          >
+            <StoryRailPanel
+              doc={doc}
+              deckSlides={deckSlides}
+              activeSlides={activeSlides}
+              currentSlide={currentSlide}
+              isAuthorMode={isAuthorMode}
+              hasCustomDeck={hasCustomDeck}
+              mobileOpen={isMobileStoryRailOpen}
+              editingSlideId={editingSlideId}
+              newSlideKind={newSlideKind}
+              onClose={closeStoryRail}
+              onResetAutoDeck={handleResetAutoDeck}
+              onChangeNewSlideKind={setNewSlideKind}
+              onAddSlide={handleAddSlide}
+              onAddOmittedTraceSteps={handleAddOmittedTraceSteps}
+              onPatchSlide={handlePatchSlide}
+              onToggleSlideEnabled={handleToggleSlideEnabled}
+              onDeleteSlide={handleDeleteSlide}
+              onMoveSlide={handleMoveSlide}
+              onSetEditingSlideId={setEditingSlideId}
+              onJumpToSlideId={jumpToSlideId}
+            />
+          </div>
         )}
       </div>
 

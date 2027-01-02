@@ -622,10 +622,10 @@ export function ImportModal({
         <Dialog.Portal>
           <Dialog.Backdrop className="cc-animate-fade fixed inset-0 z-50 bg-[var(--cc-scrim)] backdrop-blur-sm" />
           <Dialog.Viewport className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
-            <Dialog.Popup className="cc-animate-modal w-full max-w-2xl max-h-[90dvh] rounded-2xl border border-[var(--cc-border-default)] bg-[var(--cc-bg-surface)] shadow-2xl flex flex-col overflow-hidden">
-              <div className="shrink-0 px-4 sm:px-5 py-3 border-b border-[var(--cc-border-subtle)] bg-[var(--cc-bg-shell)] flex items-center justify-between gap-3">
+            <Dialog.Popup className="cc-animate-modal w-full max-w-2xl max-h-[90dvh] rounded-2xl border border-[var(--cc-border-strong)] bg-[var(--cc-bg-surface)] shadow-2xl flex flex-col overflow-hidden outline-none">
+              <div className="shrink-0 px-4 sm:px-5 py-3.5 border-b border-[var(--cc-border-subtle)] bg-[var(--cc-bg-shell)] flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <Dialog.Title className="font-display text-sm font-semibold text-[var(--cc-text-primary)] flex items-center gap-2 min-w-0">
+                  <Dialog.Title className="font-display text-base font-semibold tracking-tight text-[var(--cc-text-primary)] flex items-center gap-2 min-w-0">
                     {isRevision && (
                       <History aria-hidden="true" className="w-4 h-4 text-[var(--cc-positive)] shrink-0" />
                     )}
@@ -655,7 +655,7 @@ export function ImportModal({
                 </Dialog.Close>
               </div>
 
-              <div className="flex-1 min-h-0 overflow-y-auto cc-overscroll-contain cc-safe-pb-3">
+              <div className="flex-1 min-h-0 overflow-y-auto cc-scroll-thin cc-overscroll-contain cc-safe-pb-3">
                 {isRevision && (
                   <RevisionMetadataStrip
                     roundLabel={roundLabel}
@@ -672,18 +672,18 @@ export function ImportModal({
                 <div
                   role="tablist"
                   aria-label="Import source"
-                  className="px-4 sm:px-5 py-3 border-b border-[var(--cc-border-subtle)] bg-[var(--cc-bg-shell)]/40 flex flex-wrap items-stretch gap-2"
+                  className="px-4 sm:px-5 py-3 border-b border-[var(--cc-border-subtle)] bg-[var(--cc-bg-rail)] flex flex-wrap items-start gap-x-5 gap-y-2.5"
                 >
                   {groupedSourceTabs.map((cluster) => (
                     <div
                       key={cluster.group}
                       role="presentation"
-                      className="flex flex-col gap-1.5 rounded-xl border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-code)]/65 px-2.5 py-2"
+                      className="flex flex-col gap-1.5"
                     >
                       <span
                         aria-hidden="true"
                         className={cn(
-                          'text-[10px] font-semibold uppercase tracking-wider leading-none px-0.5 select-none',
+                          'text-[10px] font-mono font-semibold uppercase tracking-wider leading-none px-0.5 select-none',
                           cluster.headerClass
                         )}
                       >
@@ -730,7 +730,7 @@ export function ImportModal({
                                   'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer',
                                   active
                                     ? cluster.activeTabClass
-                                    : 'border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] text-[var(--cc-text-secondary)] hover:text-[var(--cc-text-primary)] hover:border-[var(--cc-border-default)]',
+                                    : 'border-transparent bg-transparent text-[var(--cc-text-secondary)] hover:bg-[var(--cc-bg-hover)] hover:text-[var(--cc-text-primary)]',
                                   unavailable && !active && 'opacity-80 hover:opacity-100'
                                 )}
                               >
@@ -745,10 +745,10 @@ export function ImportModal({
                                 {statusTag && (
                                   <span
                                     className={cn(
-                                      'text-[10px] font-normal px-1.5 py-0.5 rounded border leading-none',
+                                      'text-[10px] font-mono font-normal px-1.5 py-0.5 rounded border leading-none',
                                       statusTag === 'URL only'
                                         ? 'bg-[var(--cc-signal-soft)] text-[var(--cc-signal)] border-[var(--cc-signal-border)]'
-                                        : 'bg-[var(--cc-bg-code)] text-[var(--cc-text-muted)] border-[var(--cc-border-subtle)]'
+                                        : 'bg-[var(--cc-bg-surface)] text-[var(--cc-text-muted)] border-[var(--cc-border-subtle)]'
                                     )}
                                   >
                                     {statusTag}

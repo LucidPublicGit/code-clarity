@@ -270,12 +270,12 @@ export function EnvironmentModal({
         <Dialog.Portal>
         <Dialog.Backdrop className="cc-animate-fade fixed inset-0 z-50 bg-[var(--cc-scrim)] backdrop-blur-sm" />
         <Dialog.Viewport className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
-          <Dialog.Popup className="cc-animate-modal w-full max-w-xl max-h-[88dvh] rounded-2xl border border-[var(--cc-border-default)] bg-[var(--cc-bg-surface)] shadow-2xl flex flex-col overflow-hidden">
-            <div className="shrink-0 px-4 sm:px-5 py-3 border-b border-[var(--cc-border-subtle)] bg-[var(--cc-bg-shell)] flex items-center justify-between gap-3">
+          <Dialog.Popup className="cc-animate-modal w-full max-w-xl max-h-[88dvh] rounded-2xl border border-[var(--cc-border-strong)] bg-[var(--cc-bg-surface)] shadow-2xl flex flex-col overflow-hidden outline-none">
+            <div className="shrink-0 px-4 sm:px-5 py-3.5 border-b border-[var(--cc-border-subtle)] bg-[var(--cc-bg-shell)] flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
-                <Wrench className="w-4 h-4 text-[var(--cc-accent)] shrink-0" />
+                <Wrench className="w-4 h-4 text-[var(--cc-accent)] shrink-0" aria-hidden="true" />
                 <div className="min-w-0">
-                  <Dialog.Title className="font-display text-sm font-semibold text-[var(--cc-text-primary)] truncate">
+                  <Dialog.Title className="font-display text-base font-semibold tracking-tight text-[var(--cc-text-primary)] truncate">
                     Environment &amp; Quick Setup
                   </Dialog.Title>
                   <Dialog.Description className="text-xs text-[var(--cc-text-muted)] truncate">
@@ -283,7 +283,7 @@ export function EnvironmentModal({
                   </Dialog.Description>
                 </div>
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-1 shrink-0">
                 {bridgeOnline && (
                   <button
                     type="button"
@@ -292,7 +292,7 @@ export function EnvironmentModal({
                     onClick={() => void handleRefreshStatus()}
                     aria-label="Refresh environment status"
                     title="Refresh status"
-                    className="cc-btn-secondary cc-touch-target p-2 sm:p-1.5 inline-flex items-center justify-center disabled:opacity-50"
+                    className="cc-btn-ghost cc-touch-target p-2 sm:p-1.5 inline-flex items-center justify-center disabled:opacity-50"
                   >
                     <RefreshCw
                       aria-hidden="true"
@@ -309,7 +309,7 @@ export function EnvironmentModal({
               </div>
             </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto cc-overscroll-contain px-4 pt-4 sm:px-5 sm:pt-5 cc-safe-pb-4 space-y-4 text-xs">
+        <div className="flex-1 min-h-0 overflow-y-auto cc-scroll-thin cc-overscroll-contain px-4 pt-4 sm:px-5 sm:pt-5 cc-safe-pb-4 space-y-5 text-xs">
           {/* Polite live region for clipboard copy status / inline error */}
           {copyStatus && (
             <div
@@ -345,14 +345,14 @@ export function EnvironmentModal({
 
           {!bridgeOnline ? (
             <>
-              {/* Honest Offline Status Card */}
-              <section className="rounded-xl border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-code)] p-4 space-y-3">
+              {/* Honest Offline Status Section */}
+              <section className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-[var(--cc-text-primary)] flex items-center gap-1.5">
-                    <Server className="w-3.5 h-3.5 text-[var(--cc-accent)]" />
+                  <span className="font-display text-sm font-semibold text-[var(--cc-text-primary)] flex items-center gap-1.5">
+                    <Server className="w-3.5 h-3.5 text-[var(--cc-accent)]" aria-hidden="true" />
                     Browser-Only Workspace
                   </span>
-                  <span className="text-xs font-mono px-2 py-0.5 rounded-md border border-[var(--cc-border-default)] bg-[var(--cc-bg-elevated)] text-[var(--cc-text-muted)]">
+                  <span className="text-[11px] font-mono px-2 py-0.5 rounded-md border border-[var(--cc-border-default)] bg-[var(--cc-bg-elevated)] text-[var(--cc-text-muted)]">
                     Offline Viewer Mode
                   </span>
                 </div>
@@ -364,11 +364,11 @@ export function EnvironmentModal({
 
                 <ul className="space-y-1.5 text-[var(--cc-text-secondary)]">
                   <li className="flex items-start gap-2">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[var(--cc-positive)] shrink-0 mt-0.5" />
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[var(--cc-positive)] shrink-0 mt-0.5" aria-hidden="true" />
                     <span>Review diffs, execution traces, concepts, risks, and Q&amp;A threads</span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[var(--cc-positive)] shrink-0 mt-0.5" />
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[var(--cc-positive)] shrink-0 mt-0.5" aria-hidden="true" />
                     <span>
                       Import <code className="cc-inline-code">.clarity.json</code>,{' '}
                       <code className="cc-inline-code">.diff</code>, or{' '}
@@ -376,7 +376,7 @@ export function EnvironmentModal({
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[var(--cc-positive)] shrink-0 mt-0.5" />
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[var(--cc-positive)] shrink-0 mt-0.5" aria-hidden="true" />
                     <span>
                       Save local review notes and export{' '}
                       <code className="cc-inline-code">.review.json</code> feedback or standalone{' '}
@@ -385,7 +385,7 @@ export function EnvironmentModal({
                   </li>
                 </ul>
 
-                <div className="pt-2 border-t border-[var(--cc-border-subtle)] flex flex-wrap items-center justify-between gap-2">
+                <div className="pt-2.5 border-t border-[var(--cc-border-subtle)] flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="text-[11px] text-[var(--cc-text-muted)]">
                       Want AI assistance in the browser?
@@ -396,7 +396,7 @@ export function EnvironmentModal({
                         onClose();
                         onOpenAiSettings();
                       }}
-                      className="text-xs font-medium text-[var(--cc-accent)] hover:underline cursor-pointer"
+                      className="text-xs font-medium text-[var(--cc-violet)] hover:underline cursor-pointer"
                     >
                       AI Providers &amp; API Keys →
                     </button>
@@ -441,21 +441,21 @@ export function EnvironmentModal({
               </section>
 
               {/* Collapsible Local Tools Disclosure */}
-              <details className="group rounded-xl border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-code)]">
-                <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer select-none px-3.5 py-3 flex items-center justify-between gap-2 font-semibold text-[var(--cc-text-primary)] hover:text-[var(--cc-accent)] transition-colors">
+              <details className="group border-t border-[var(--cc-border-subtle)] pt-3.5">
+                <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer select-none py-1 flex items-center justify-between gap-2 font-semibold text-[var(--cc-text-primary)] hover:text-[var(--cc-accent)] transition-colors">
                   <span className="inline-flex items-center gap-1.5">
                     <ChevronRight
                       className="w-3.5 h-3.5 text-[var(--cc-text-muted)] transition-transform group-open:rotate-90 shrink-0"
                       aria-hidden="true"
                     />
-                    <Terminal className="w-3.5 h-3.5 text-[var(--cc-positive)] shrink-0" />
+                    <Terminal className="w-3.5 h-3.5 text-[var(--cc-positive)] shrink-0" aria-hidden="true" />
                     <span>Connect Local Tools (Git, Perforce, AI CLIs)</span>
                   </span>
                   <span className="text-[11px] font-normal text-[var(--cc-text-muted)]">
                     Optional
                   </span>
                 </summary>
-                <div className="px-3.5 pb-3.5 pt-2 border-t border-[var(--cc-border-subtle)] space-y-2.5">
+                <div className="pt-2.5 space-y-2.5">
                   <p className="text-[11px] text-[var(--cc-text-muted)] leading-relaxed">
                     Run Code Clarity locally to pull diffs directly from Git, Perforce, or GitHub
                     PRs, save local bundles, or use Local AI CLIs (Gemini, Codex, Claude).
@@ -468,7 +468,7 @@ export function EnvironmentModal({
                     ].map(([key, label, cmd]) => (
                       <div
                         key={key}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] px-3 py-1.5"
+                        className="flex items-center justify-between gap-2 rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-code)] px-3 py-1.5"
                       >
                         <div className="min-w-0">
                           <span className="text-[11px] text-[var(--cc-text-muted)] mr-2">
@@ -509,7 +509,7 @@ export function EnvironmentModal({
                       {allSetupCommands.map(([key, label, cmd]) => (
                         <div
                           key={key}
-                          className="flex items-center justify-between gap-2 rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] px-3 py-1.5"
+                          className="flex items-center justify-between gap-2 rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-code)] px-3 py-1.5"
                         >
                           <div className="min-w-0">
                             <span className="text-[11px] text-[var(--cc-text-muted)] mr-2">
@@ -561,19 +561,19 @@ export function EnvironmentModal({
               )}
 
               {/* Bridge & VCS Status (Online) */}
-              <section className="rounded-xl border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-code)] p-3.5 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-[var(--cc-text-primary)] flex items-center gap-1.5">
-                    <Server className="w-3.5 h-3.5 text-[var(--cc-accent)]" />
+              <section className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-display text-sm font-semibold text-[var(--cc-text-primary)] flex items-center gap-1.5">
+                    <Server className="w-3.5 h-3.5 text-[var(--cc-accent)]" aria-hidden="true" />
                     Local Tools Server &amp; Version Control
                   </span>
-                  <span className="text-xs font-mono px-2 py-0.5 rounded-md border border-[var(--cc-positive-border)] bg-[var(--cc-positive-soft)] text-[var(--cc-positive)]">
+                  <span className="text-[11px] font-mono px-2 py-0.5 rounded-md border border-[var(--cc-positive-border)] bg-[var(--cc-positive-soft)] text-[var(--cc-positive)]">
                     Connected
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <div className="rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] px-3 py-2 flex items-center justify-between gap-2">
+                  <div className="rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-rail)] px-3 py-2 flex items-center justify-between gap-2">
                     <span className="text-[var(--cc-text-secondary)]">Git CLI</span>
                     <span
                       className={
@@ -585,7 +585,7 @@ export function EnvironmentModal({
                       {bridgeTools.git ? 'Ready' : 'Not installed'}
                     </span>
                   </div>
-                  <div className="rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] px-3 py-2 flex items-center justify-between gap-2">
+                  <div className="rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-rail)] px-3 py-2 flex items-center justify-between gap-2">
                     <span className="text-[var(--cc-text-secondary)]">Perforce (p4)</span>
                     <span
                       className={
@@ -597,7 +597,7 @@ export function EnvironmentModal({
                       {bridgeTools.p4 ? 'Ready' : 'Not installed'}
                     </span>
                   </div>
-                  <div className="rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] px-3 py-2 flex items-center justify-between gap-2">
+                  <div className="rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-rail)] px-3 py-2 flex items-center justify-between gap-2">
                     <span className="text-[var(--cc-text-secondary)]">GitHub CLI (gh)</span>
                     <span
                       className={
@@ -612,7 +612,7 @@ export function EnvironmentModal({
                 </div>
 
                 {!bridgeTools.gh ? (
-                  <div className="rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--cc-text-muted)]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px] text-[var(--cc-text-muted)]">
                     <span className="leading-relaxed">
                       For private GitHub PR imports, install{' '}
                       <code className="cc-inline-code">gh</code> (
@@ -636,7 +636,7 @@ export function EnvironmentModal({
                     </button>
                   </div>
                 ) : (
-                  <p className="text-[11px] text-[var(--cc-text-muted)] px-0.5">
+                  <p className="text-[11px] text-[var(--cc-text-muted)]">
                     Tip: run <code className="cc-inline-code">gh auth login</code> if private GitHub
                     PRs require sign-in.
                   </p>
@@ -644,9 +644,9 @@ export function EnvironmentModal({
               </section>
 
               {/* Local AI CLIs */}
-              <section className="rounded-xl border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-code)] p-3.5 space-y-2.5">
+              <section className="border-t border-[var(--cc-border-subtle)] pt-4 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-[var(--cc-text-primary)]">
+                  <span className="font-display text-sm font-semibold text-[var(--cc-text-primary)]">
                     Local AI CLIs (Optional)
                   </span>
                   <button
@@ -655,58 +655,60 @@ export function EnvironmentModal({
                       onClose();
                       onOpenAiSettings();
                     }}
-                    className="text-xs text-[var(--cc-accent)] hover:underline cursor-pointer"
+                    className="text-xs font-medium text-[var(--cc-violet)] hover:underline cursor-pointer"
                   >
                     AI Providers &amp; API Keys →
                   </button>
                 </div>
 
-                {cliRows.map((row) => {
-                  const st = providers[row.id];
-                  const installed = st?.installed ?? row.detected;
-                  const signedIn = st?.signedIn ?? false;
-                  const isBusy = busyId === row.id;
+                <div className="divide-y divide-[var(--cc-border-subtle)]">
+                  {cliRows.map((row) => {
+                    const st = providers[row.id];
+                    const installed = st?.installed ?? row.detected;
+                    const signedIn = st?.signedIn ?? false;
+                    const isBusy = busyId === row.id;
 
-                  return (
-                    <div
-                      key={row.id}
-                      className="rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] px-3 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
-                    >
-                      <div className="min-w-0">
-                        <div className="font-medium text-[var(--cc-text-primary)] flex items-center gap-1.5">
-                          {installed && signedIn && (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-[var(--cc-positive)] shrink-0" />
-                          )}
-                          <span>{row.label}</span>
-                        </div>
-                        <div className="text-xs text-[var(--cc-text-muted)] truncate mt-0.5">
-                          {st?.authHint || (installed ? 'Installed' : 'Not installed')}
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() =>
-                          void triggerCliSetup(row.id, installed ? 'login' : 'install')
-                        }
-                        className={cn(
-                          'shrink-0 inline-flex items-center gap-1 px-2.5 py-1 text-xs disabled:opacity-50',
-                          installed && signedIn ? 'cc-btn-secondary' : 'cc-btn-primary'
-                        )}
+                    return (
+                      <div
+                        key={row.id}
+                        className="py-2.5 first:pt-1 last:pb-1 flex flex-wrap items-center justify-between gap-2.5"
                       >
-                        {isBusy ? (
-                          <Loader2 className="w-3 h-3 animate-spin" />
-                        ) : installed ? (
-                          <LogIn className="w-3 h-3" />
-                        ) : (
-                          <Download className="w-3 h-3" />
-                        )}
-                        {!installed ? 'Install' : signedIn ? 'Re-auth' : 'Sign in'}
-                      </button>
-                    </div>
-                  );
-                })}
+                        <div className="min-w-0">
+                          <div className="font-medium text-[var(--cc-text-primary)] flex items-center gap-1.5">
+                            {installed && signedIn && (
+                              <CheckCircle2 className="w-3.5 h-3.5 text-[var(--cc-positive)] shrink-0" aria-hidden="true" />
+                            )}
+                            <span>{row.label}</span>
+                          </div>
+                          <div className="text-xs text-[var(--cc-text-muted)] truncate mt-0.5">
+                            {st?.authHint || (installed ? 'Installed' : 'Not installed')}
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() =>
+                            void triggerCliSetup(row.id, installed ? 'login' : 'install')
+                          }
+                          className={cn(
+                            'shrink-0 inline-flex items-center gap-1 px-2.5 py-1 text-xs disabled:opacity-50',
+                            installed && signedIn ? 'cc-btn-secondary' : 'cc-btn-primary'
+                          )}
+                        >
+                          {isBusy ? (
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                          ) : installed ? (
+                            <LogIn className="w-3 h-3" />
+                          ) : (
+                            <Download className="w-3 h-3" />
+                          )}
+                          {!installed ? 'Install' : signedIn ? 'Re-auth' : 'Sign in'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
 
                 {notice && (
                   <div className="rounded-lg border border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] px-3 py-2 text-xs text-[var(--cc-accent)]">
@@ -718,7 +720,7 @@ export function EnvironmentModal({
                   <div className="rounded-lg border border-[var(--cc-positive-border)] bg-[var(--cc-positive-soft)] px-3 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
                     <div className="min-w-0">
                       <div className="font-medium text-[var(--cc-text-primary)] flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-[var(--cc-positive)] shrink-0" />
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[var(--cc-positive)] shrink-0" aria-hidden="true" />
                         <span>Enterprise Gateway (TrueFoundry)</span>
                       </div>
                       <div className="text-xs text-[var(--cc-text-secondary)] mt-0.5 truncate">
@@ -741,22 +743,22 @@ export function EnvironmentModal({
               </section>
 
               {/* Teammate Onboarding Commands (collapsed) */}
-              <details className="group rounded-xl border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-code)]">
-                <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer select-none px-3.5 py-3 flex items-center justify-between gap-2 font-semibold text-[var(--cc-text-primary)] hover:text-[var(--cc-accent)] transition-colors">
+              <details className="group border-t border-[var(--cc-border-subtle)] pt-3.5">
+                <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer select-none py-1 flex items-center justify-between gap-2 font-semibold text-[var(--cc-text-primary)] hover:text-[var(--cc-accent)] transition-colors">
                   <span className="inline-flex items-center gap-1.5">
                     <ChevronRight
                       className="w-3.5 h-3.5 text-[var(--cc-text-muted)] transition-transform group-open:rotate-90 shrink-0"
                       aria-hidden="true"
                     />
-                    <Terminal className="w-3.5 h-3.5 text-[var(--cc-positive)] shrink-0" />
+                    <Terminal className="w-3.5 h-3.5 text-[var(--cc-positive)] shrink-0" aria-hidden="true" />
                     <span>Share setup commands with teammates</span>
                   </span>
                 </summary>
-                <div className="px-3.5 pb-3.5 pt-2 border-t border-[var(--cc-border-subtle)] space-y-2">
+                <div className="pt-2.5 space-y-2">
                   {allSetupCommands.map(([key, label, cmd]) => (
                     <div
                       key={key}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] px-3 py-1.5"
+                      className="flex items-center justify-between gap-2 rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-code)] px-3 py-1.5"
                     >
                       <div className="min-w-0">
                         <span className="text-[11px] text-[var(--cc-text-muted)] mr-2">

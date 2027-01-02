@@ -77,7 +77,7 @@ export function StoryStateTab({
         </p>
         {selectedEntry.step.whyThisMatters &&
           (isSkim ? (
-            <div className="rounded-lg bg-[var(--cc-bg-code)] border-l-2 border-[var(--cc-accent)] border-y border-r border-y-[var(--cc-border-subtle)] border-r-[var(--cc-border-subtle)] overflow-hidden">
+            <div className="rounded-lg border border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)]/45 overflow-hidden">
               <button
                 type="button"
                 aria-expanded={whyExpanded}
@@ -110,7 +110,7 @@ export function StoryStateTab({
               )}
             </div>
           ) : (
-            <div className="rounded-lg bg-[var(--cc-bg-code)] border-l-2 border-[var(--cc-accent)] border-y border-r border-y-[var(--cc-border-subtle)] border-r-[var(--cc-border-subtle)] px-3 py-2 text-xs text-[var(--cc-text-secondary)] space-y-0.5">
+            <div className="rounded-lg border border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)]/45 px-3 py-2 text-xs text-[var(--cc-text-secondary)] space-y-0.5">
               <div className="font-mono uppercase tracking-wider text-[10px] font-semibold text-[var(--cc-accent)]">
                 Why this matters
               </div>
@@ -529,12 +529,12 @@ export function RisksQaTab({
             const severityLabel = SEVERITY_LABELS[r.severity] ?? r.severity;
             const StatusIcon =
               meta.tone === 'danger' ? Flag : meta.tone === 'signal' ? Clock : CheckCircle2;
-            const borderToneClass =
+            const surfaceToneClass =
               meta.tone === 'danger'
-                ? 'border-l-[var(--cc-danger)]'
+                ? 'border-[var(--cc-danger-border)] bg-[var(--cc-danger-soft)]/40'
                 : meta.tone === 'signal'
-                  ? 'border-l-[var(--cc-signal)]'
-                  : 'border-l-[var(--cc-positive)]';
+                  ? 'border-[var(--cc-signal-border)] bg-[var(--cc-signal-soft)]/40'
+                  : 'border-[var(--cc-positive-border)] bg-[var(--cc-positive-soft)]/35';
             const badgeToneClass =
               meta.tone === 'danger'
                 ? 'bg-[var(--cc-danger-soft)] border-[var(--cc-danger-border)] text-[var(--cc-danger)]'
@@ -552,7 +552,7 @@ export function RisksQaTab({
               <div
                 key={r.id}
                 data-risk-status={r.status}
-                className={`rounded-lg bg-[var(--cc-bg-code)] border-l-2 ${borderToneClass} border-y border-r border-y-[var(--cc-border-subtle)] border-r-[var(--cc-border-subtle)] overflow-hidden`}
+                className={`rounded-lg border ${surfaceToneClass} overflow-hidden`}
               >
                 <button
                   type="button"

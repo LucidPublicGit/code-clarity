@@ -5,131 +5,134 @@
   :root {
     color-scheme: dark;
 
-    /* Typography */
-    --font-display: 'Space Grotesk', 'Instrument Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-sans: 'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    /* Typography — Expressive Geometric Display + Crisp UI + Technical Mono */
+    --font-display: 'Bricolage Grotesque', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-    /* Obsidian Surface Elevation Scale */
-    --cc-bg-canvas: #09090b;
-    --cc-bg-shell: #0d0d10;
-    --cc-bg-code: #0b0b0e;
-    --cc-bg-surface: #121216;
-    --cc-bg-elevated: #18181e;
-    --cc-bg-hover: #21212a;
-    --cc-callout-bg: #18181e;
+    /* Luminous Smoked Midnight Surface Elevation Scale (APCA-calibrated) */
+    --cc-bg-canvas: #080b12;
+    --cc-bg-rail: #0b0f18;
+    --cc-bg-shell: #0d111b;
+    --cc-bg-code: #090c14;
+    --cc-bg-surface: #121725;
+    --cc-bg-elevated: #181f31;
+    --cc-bg-hover: #202940;
+    --cc-callout-bg: #151c2c;
 
-    /* Hairline Borders */
-    --cc-border-subtle: rgba(255, 255, 255, 0.07);
-    --cc-border-default: rgba(255, 255, 255, 0.11);
-    --cc-border-strong: rgba(255, 255, 255, 0.2);
+    /* Cool Midnight Specular Hairline Borders */
+    --cc-border-subtle: rgba(186, 210, 255, 0.08);
+    --cc-border-default: rgba(186, 210, 255, 0.14);
+    --cc-border-strong: rgba(186, 210, 255, 0.25);
 
-    /* WCAG AA+ Text Hierarchy */
-    --cc-text-primary: #f4f4f5;
-    --cc-text-secondary: #c4c4d0;
-    --cc-text-muted: #9393a3;
-    --cc-text-faint: #8c8c9e;
+    /* WCAG AA+ / APCA Polarity-Tuned Text Hierarchy */
+    --cc-text-primary: #f0f5ff;
+    --cc-text-secondary: #b9c7e0;
+    --cc-text-muted: #8495b5;
+    --cc-text-faint: #7888a8;
 
-    /* Disciplined Semantic Accents */
-    --cc-accent: #60a5fa;
-    --cc-accent-soft: rgba(96, 165, 250, 0.14);
-    --cc-accent-border: rgba(96, 165, 250, 0.35);
-    --cc-signal: #f59e0b;
-    --cc-signal-soft: rgba(245, 158, 11, 0.13);
-    --cc-signal-border: rgba(245, 158, 11, 0.38);
+    /* Signature Optical Teal + Iris Semantic Accents */
+    --cc-accent: #2dd4bf;
+    --cc-accent-soft: rgba(45, 212, 191, 0.13);
+    --cc-accent-border: rgba(45, 212, 191, 0.36);
+    --cc-signal: #fbbf24;
+    --cc-signal-soft: rgba(251, 191, 36, 0.13);
+    --cc-signal-border: rgba(251, 191, 36, 0.38);
     --cc-positive: #34d399;
     --cc-positive-soft: rgba(52, 211, 153, 0.12);
     --cc-positive-border: rgba(52, 211, 153, 0.34);
     --cc-danger: #fb7185;
-    --cc-danger-soft: rgba(251, 113, 133, 0.12);
-    --cc-danger-border: rgba(251, 113, 133, 0.36);
-    --cc-violet: #a78bfa;
-    --cc-violet-soft: rgba(167, 139, 250, 0.14);
-    --cc-violet-border: rgba(167, 139, 250, 0.36);
+    --cc-danger-soft: rgba(251, 113, 133, 0.13);
+    --cc-danger-border: rgba(251, 113, 133, 0.38);
+    --cc-violet: #818cf8;
+    --cc-violet-soft: rgba(129, 140, 248, 0.14);
+    --cc-violet-hover: rgba(129, 140, 248, 0.22);
+    --cc-violet-border: rgba(129, 140, 248, 0.38);
 
     /* Focus & Overlays */
-    --cc-focus-ring: #60a5fa;
-    --cc-scrim: rgba(4, 4, 6, 0.76);
+    --cc-focus-ring: #2dd4bf;
+    --cc-scrim: rgba(4, 7, 14, 0.78);
 
     /* Needs Follow-Up Triage Status */
-    --cc-followup: #f59e0b;
-    --cc-followup-soft: rgba(245, 158, 11, 0.14);
-    --cc-followup-border: rgba(245, 158, 11, 0.42);
+    --cc-followup: #fbbf24;
+    --cc-followup-soft: rgba(251, 191, 36, 0.14);
+    --cc-followup-border: rgba(251, 191, 36, 0.42);
 
     /* Hunk Change-Heat Minimap */
     --cc-minimap-add: rgba(52, 211, 153, 0.78);
     --cc-minimap-add-hover: #34d399;
     --cc-minimap-del: rgba(251, 113, 133, 0.78);
     --cc-minimap-del-hover: #fb7185;
-    --cc-minimap-mixed: rgba(245, 158, 11, 0.78);
+    --cc-minimap-mixed: rgba(251, 191, 36, 0.78);
     --cc-minimap-mixed-hover: #fbbf24;
     --cc-minimap-risk-dot: #fecdd3;
     --cc-minimap-risk-ring: #be123c;
-    --cc-minimap-note-dot: #dbeafe;
-    --cc-minimap-note-ring: #1d4ed8;
+    --cc-minimap-note-dot: #ccfbf1;
+    --cc-minimap-note-ring: #0f766e;
 
     /* Glossary Target Highlight */
-    --cc-glossary-highlight-bg: rgba(96, 165, 250, 0.13);
-    --cc-glossary-highlight-ring: rgba(96, 165, 250, 0.72);
+    --cc-glossary-highlight-bg: rgba(45, 212, 191, 0.14);
+    --cc-glossary-highlight-ring: rgba(45, 212, 191, 0.72);
 
     /* In-File Search Match Highlights */
-    --cc-search-match-bg: rgba(96, 165, 250, 0.32);
-    --cc-search-match-text: #f4f4f5;
-    --cc-search-match-active-bg: #f59e0b;
-    --cc-search-match-active-text: #09090b;
-    --cc-search-match-active-ring: #fbbf24;
+    --cc-search-match-bg: rgba(45, 212, 191, 0.28);
+    --cc-search-match-text: #f0f5ff;
+    --cc-search-match-active-bg: #fbbf24;
+    --cc-search-match-active-text: #080b12;
+    --cc-search-match-active-ring: #fde68a;
 
-    /* Standard Code Diff Tokens (GitHub / VS Code Dark Convention) */
-    --cc-diff-add-bg: rgba(46, 160, 67, 0.15);
-    --cc-diff-add-gutter: rgba(46, 160, 67, 0.28);
-    --cc-diff-add-word: rgba(46, 160, 67, 0.38);
-    --cc-diff-add-sign: #3fb950;
-    --cc-diff-del-bg: rgba(248, 81, 73, 0.15);
-    --cc-diff-del-gutter: rgba(248, 81, 73, 0.28);
-    --cc-diff-del-word: rgba(248, 81, 73, 0.38);
-    --cc-diff-del-sign: #f85149;
-    --cc-diff-hunk-bg: rgba(56, 139, 253, 0.12);
-    --cc-diff-hunk-gutter: rgba(56, 139, 253, 0.22);
-    --cc-diff-hunk-text: #8b949e;
-    --cc-diff-empty-bg: rgba(110, 118, 129, 0.08);
-    --cc-diff-empty-stripe: rgba(255, 255, 255, 0.035);
-    --cc-diff-gutter-bg: #0f1014;
+    /* Standard Code Diff Tokens (Harmonized Smoked Midnight) */
+    --cc-diff-add-bg: rgba(52, 211, 153, 0.12);
+    --cc-diff-add-gutter: rgba(52, 211, 153, 0.24);
+    --cc-diff-add-word: rgba(52, 211, 153, 0.34);
+    --cc-diff-add-sign: #34d399;
+    --cc-diff-del-bg: rgba(251, 113, 133, 0.13);
+    --cc-diff-del-gutter: rgba(251, 113, 133, 0.25);
+    --cc-diff-del-word: rgba(251, 113, 133, 0.34);
+    --cc-diff-del-sign: #fb7185;
+    --cc-diff-hunk-bg: rgba(129, 140, 248, 0.12);
+    --cc-diff-hunk-gutter: rgba(129, 140, 248, 0.22);
+    --cc-diff-hunk-text: #94a3c4;
+    --cc-diff-empty-bg: rgba(132, 149, 181, 0.08);
+    --cc-diff-empty-stripe: rgba(186, 210, 255, 0.04);
+    --cc-diff-gutter-bg: #0c101a;
 
     /* Interactive Control, Overlay & Surface Pattern Tokens */
-    --cc-btn-primary-bg: #f4f4f5;
-    --cc-btn-primary-text: #09090b;
-    --cc-btn-primary-hover-bg: #ffffff;
-    --cc-btn-secondary-bg: #18181e;
-    --cc-btn-secondary-border: rgba(255, 255, 255, 0.11);
-    --cc-btn-secondary-text: #f4f4f5;
-    --cc-btn-secondary-hover-bg: #21212a;
-    --cc-btn-secondary-hover-border: rgba(255, 255, 255, 0.2);
+    --cc-btn-primary-bg: #2dd4bf;
+    --cc-btn-primary-text: #041517;
+    --cc-btn-primary-hover-bg: #5eead4;
+    --cc-btn-secondary-bg: #141a29;
+    --cc-btn-secondary-border: rgba(186, 210, 255, 0.14);
+    --cc-btn-secondary-text: #e6eefc;
+    --cc-btn-secondary-hover-bg: #1c2438;
+    --cc-btn-secondary-hover-border: rgba(186, 210, 255, 0.26);
     --cc-btn-secondary-shadow: none;
-    --cc-skip-link-shadow: rgba(0, 0, 0, 0.35);
-    --cc-dot-grid-dot: rgba(255, 255, 255, 0.075);
-    --cc-stage-vignette-glow: rgba(96, 165, 250, 0.055);
-    --cc-stage-vignette-dot: rgba(255, 255, 255, 0.04);
+    --cc-skip-link-shadow: rgba(0, 0, 0, 0.42);
+    --cc-dot-grid-dot: rgba(186, 210, 255, 0.085);
+    --cc-stage-vignette-glow: rgba(45, 212, 191, 0.085);
+    --cc-stage-vignette-iris: rgba(129, 140, 248, 0.075);
+    --cc-stage-vignette-dot: rgba(186, 210, 255, 0.045);
 
     /* Studio Scrollbars */
-    --cc-scrollbar-thumb: rgba(255, 255, 255, 0.28);
-    --cc-scrollbar-thumb-hover: rgba(255, 255, 255, 0.48);
-    --cc-scrollbar-thumb-active: rgba(96, 165, 250, 0.72);
-    --cc-scrollbar-track: rgba(255, 255, 255, 0.04);
-    --cc-scrollbar-webkit-track: rgba(255, 255, 255, 0.035);
+    --cc-scrollbar-thumb: rgba(186, 210, 255, 0.22);
+    --cc-scrollbar-thumb-hover: rgba(186, 210, 255, 0.4);
+    --cc-scrollbar-thumb-active: rgba(45, 212, 191, 0.72);
+    --cc-scrollbar-track: rgba(186, 210, 255, 0.03);
+    --cc-scrollbar-webkit-track: rgba(186, 210, 255, 0.03);
 
-    /* Syntax Highlighting (Obsidian IDE Palette) */
-    --cc-syntax-keyword: #d2a8ff;
-    --cc-syntax-type: #56d4c4;
-    --cc-syntax-function: #79c0ff;
-    --cc-syntax-string: #a5d6a7;
-    --cc-syntax-number: #ffa657;
-    --cc-syntax-comment: #8b94a5;
-    --cc-syntax-meta: #7ee7f7;
-    --cc-syntax-variable: #e6edf3;
-    --cc-syntax-operator: #a5b4c8;
-    --cc-syntax-property: #a5d6ff;
-    --cc-syntax-tag: #7ee787;
-    --cc-syntax-attribute: #79c0ff;
+    /* Syntax Highlighting (Optical Teal + Iris Midnight Palette) */
+    --cc-syntax-keyword: #a5b4fc;
+    --cc-syntax-type: #5eead4;
+    --cc-syntax-function: #7dd3fc;
+    --cc-syntax-string: #86efac;
+    --cc-syntax-number: #fdba74;
+    --cc-syntax-comment: #7b8ba8;
+    --cc-syntax-meta: #67e8f9;
+    --cc-syntax-variable: #edf3ff;
+    --cc-syntax-operator: #9cb0cf;
+    --cc-syntax-property: #93c5fd;
+    --cc-syntax-tag: #6ee7b7;
+    --cc-syntax-attribute: #7dd3fc;
     --cc-syntax-addition: #34d399;
     --cc-syntax-deletion: #fb7185;
   }
@@ -137,30 +140,31 @@
   [data-theme="light"] {
     color-scheme: light;
 
-    /* High-Contrast Light / Projector Surface Scale */
-    --cc-bg-canvas: #f8fafc;
+    /* Alabaster Optical Studio Light / Projector Surface Scale */
+    --cc-bg-canvas: #f5f8fc;
+    --cc-bg-rail: #edf2f8;
     --cc-bg-shell: #ffffff;
-    --cc-bg-code: #f8fafc;
+    --cc-bg-code: #f6f9fd;
     --cc-bg-surface: #ffffff;
-    --cc-bg-elevated: #f1f5f9;
-    --cc-bg-hover: #e2e8f0;
+    --cc-bg-elevated: #eef3f9;
+    --cc-bg-hover: #e2e9f3;
     --cc-callout-bg: #ffffff;
 
-    /* Crisp Slate Borders */
-    --cc-border-subtle: #e2e8f0;
-    --cc-border-default: #cbd5e1;
-    --cc-border-strong: #94a3b8;
+    /* Crisp Alabaster Hairline Borders */
+    --cc-border-subtle: #e1e8f2;
+    --cc-border-default: #cbd6e6;
+    --cc-border-strong: #93a4be;
 
-    /* WCAG AA+ Light Text Hierarchy */
-    --cc-text-primary: #0f172a;
-    --cc-text-secondary: #334155;
-    --cc-text-muted: #475569;
-    --cc-text-faint: #526075;
+    /* WCAG AA+ / APCA Light Text Hierarchy */
+    --cc-text-primary: #0c1324;
+    --cc-text-secondary: #2e3d56;
+    --cc-text-muted: #4b5d7a;
+    --cc-text-faint: #586a87;
 
-    /* High-Contrast Semantic Accents */
-    --cc-accent: #2563eb;
-    --cc-accent-soft: rgba(37, 99, 235, 0.1);
-    --cc-accent-border: rgba(37, 99, 235, 0.34);
+    /* High-Contrast Optical Teal + Deep Iris Accents */
+    --cc-accent: #0d6660;
+    --cc-accent-soft: rgba(13, 148, 136, 0.1);
+    --cc-accent-border: rgba(13, 148, 136, 0.34);
     --cc-signal: #9a3412;
     --cc-signal-soft: rgba(217, 119, 6, 0.12);
     --cc-signal-border: rgba(154, 52, 18, 0.36);
@@ -170,13 +174,14 @@
     --cc-danger: #be123c;
     --cc-danger-soft: rgba(225, 29, 72, 0.1);
     --cc-danger-border: rgba(225, 29, 72, 0.36);
-    --cc-violet: #6d28d9;
-    --cc-violet-soft: rgba(109, 40, 217, 0.11);
-    --cc-violet-border: rgba(109, 40, 217, 0.35);
+    --cc-violet: #4f46e5;
+    --cc-violet-soft: rgba(79, 70, 229, 0.1);
+    --cc-violet-hover: rgba(79, 70, 229, 0.17);
+    --cc-violet-border: rgba(79, 70, 229, 0.34);
 
     /* Focus & Overlays */
-    --cc-focus-ring: #2563eb;
-    --cc-scrim: rgba(15, 23, 42, 0.48);
+    --cc-focus-ring: #0d9488;
+    --cc-scrim: rgba(12, 19, 36, 0.48);
 
     /* Needs Follow-Up Triage Status */
     --cc-followup: #9a3412;
@@ -192,21 +197,21 @@
     --cc-minimap-mixed-hover: #b45309;
     --cc-minimap-risk-dot: #fff1f2;
     --cc-minimap-risk-ring: #9f1239;
-    --cc-minimap-note-dot: #eff6ff;
-    --cc-minimap-note-ring: #1e40af;
+    --cc-minimap-note-dot: #f0fdfa;
+    --cc-minimap-note-ring: #115e59;
 
     /* Glossary Target Highlight */
-    --cc-glossary-highlight-bg: rgba(37, 99, 235, 0.1);
-    --cc-glossary-highlight-ring: rgba(37, 99, 235, 0.7);
+    --cc-glossary-highlight-bg: rgba(13, 148, 136, 0.1);
+    --cc-glossary-highlight-ring: rgba(13, 148, 136, 0.7);
 
     /* In-File Search Match Highlights */
-    --cc-search-match-bg: rgba(37, 99, 235, 0.2);
-    --cc-search-match-text: #0f172a;
+    --cc-search-match-bg: rgba(13, 148, 136, 0.2);
+    --cc-search-match-text: #0c1324;
     --cc-search-match-active-bg: #fbbf24;
-    --cc-search-match-active-text: #0f172a;
+    --cc-search-match-active-text: #0c1324;
     --cc-search-match-active-ring: #b45309;
 
-    /* Standard Code Diff Tokens (GitHub / VS Code Light Convention) */
+    /* Standard Code Diff Tokens (Alabaster Light Convention) */
     --cc-diff-add-bg: #e6ffec;
     --cc-diff-add-gutter: #ccffd8;
     --cc-diff-add-word: #abf2bc;
@@ -215,48 +220,49 @@
     --cc-diff-del-gutter: #ffd7d5;
     --cc-diff-del-word: rgba(255, 129, 130, 0.42);
     --cc-diff-del-sign: #cf222e;
-    --cc-diff-hunk-bg: #ddf4ff;
-    --cc-diff-hunk-gutter: #b6e3ff;
-    --cc-diff-hunk-text: #57606a;
-    --cc-diff-empty-bg: #f3f5f8;
-    --cc-diff-empty-stripe: rgba(15, 23, 42, 0.045);
-    --cc-diff-gutter-bg: #f1f5f9;
+    --cc-diff-hunk-bg: #eef2ff;
+    --cc-diff-hunk-gutter: #dbeafe;
+    --cc-diff-hunk-text: #4b5d7a;
+    --cc-diff-empty-bg: #f0f4fa;
+    --cc-diff-empty-stripe: rgba(12, 19, 36, 0.045);
+    --cc-diff-gutter-bg: #edf2f8;
 
     /* Interactive Control, Overlay & Surface Pattern Tokens */
-    --cc-btn-primary-bg: #0f172a;
+    --cc-btn-primary-bg: #0f766e;
     --cc-btn-primary-text: #ffffff;
-    --cc-btn-primary-hover-bg: #1e293b;
+    --cc-btn-primary-hover-bg: #115e59;
     --cc-btn-secondary-bg: #ffffff;
-    --cc-btn-secondary-border: #cbd5e1;
-    --cc-btn-secondary-text: #0f172a;
-    --cc-btn-secondary-hover-bg: #f1f5f9;
-    --cc-btn-secondary-hover-border: #94a3b8;
-    --cc-btn-secondary-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-    --cc-skip-link-shadow: rgba(15, 23, 42, 0.25);
-    --cc-dot-grid-dot: rgba(15, 23, 42, 0.1);
-    --cc-stage-vignette-glow: rgba(37, 99, 235, 0.06);
-    --cc-stage-vignette-dot: rgba(15, 23, 42, 0.06);
+    --cc-btn-secondary-border: #cbd6e6;
+    --cc-btn-secondary-text: #0c1324;
+    --cc-btn-secondary-hover-bg: #eef3f9;
+    --cc-btn-secondary-hover-border: #93a4be;
+    --cc-btn-secondary-shadow: 0 1px 2px rgba(12, 19, 36, 0.04);
+    --cc-skip-link-shadow: rgba(12, 19, 36, 0.24);
+    --cc-dot-grid-dot: rgba(12, 19, 36, 0.095);
+    --cc-stage-vignette-glow: rgba(13, 148, 136, 0.065);
+    --cc-stage-vignette-iris: rgba(79, 70, 229, 0.055);
+    --cc-stage-vignette-dot: rgba(12, 19, 36, 0.055);
 
     /* Studio Scrollbars */
-    --cc-scrollbar-thumb: rgba(15, 23, 42, 0.26);
-    --cc-scrollbar-thumb-hover: rgba(15, 23, 42, 0.46);
-    --cc-scrollbar-thumb-active: rgba(37, 99, 235, 0.72);
-    --cc-scrollbar-track: rgba(15, 23, 42, 0.05);
-    --cc-scrollbar-webkit-track: rgba(15, 23, 42, 0.04);
+    --cc-scrollbar-thumb: rgba(12, 19, 36, 0.24);
+    --cc-scrollbar-thumb-hover: rgba(12, 19, 36, 0.44);
+    --cc-scrollbar-thumb-active: rgba(13, 148, 136, 0.72);
+    --cc-scrollbar-track: rgba(12, 19, 36, 0.04);
+    --cc-scrollbar-webkit-track: rgba(12, 19, 36, 0.035);
 
-    /* Syntax Highlighting (High-Contrast Light / Projector Palette) */
-    --cc-syntax-keyword: #6d28d9;
+    /* Syntax Highlighting (Alabaster High-Contrast Light Palette) */
+    --cc-syntax-keyword: #4f46e5;
     --cc-syntax-type: #0f766e;
     --cc-syntax-function: #0369a1;
     --cc-syntax-string: #166534;
-    --cc-syntax-number: #9a3412;
-    --cc-syntax-comment: #475569;
+    --cc-syntax-number: #b45309;
+    --cc-syntax-comment: #4b5d7a;
     --cc-syntax-meta: #0e7490;
-    --cc-syntax-variable: #0f172a;
-    --cc-syntax-operator: #334155;
-    --cc-syntax-property: #1d4ed8;
+    --cc-syntax-variable: #0c1324;
+    --cc-syntax-operator: #2e3d56;
+    --cc-syntax-property: #4338ca;
     --cc-syntax-tag: #166534;
-    --cc-syntax-attribute: #1d4ed8;
+    --cc-syntax-attribute: #0f766e;
     --cc-syntax-addition: #047857;
     --cc-syntax-deletion: #be123c;
   }
@@ -269,6 +275,7 @@
     font-family: var(--font-sans);
     background-color: var(--cc-bg-canvas);
     color: var(--cc-text-primary);
+    caret-color: var(--cc-accent);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-text-size-adjust: 100%;
   }
@@ -344,6 +351,7 @@
 }
 
 /* Typography & Utility Primitives */
+@layer components {
 .font-display {
   font-family: var(--font-display);
 }
@@ -423,8 +431,8 @@
   background-color: var(--cc-btn-primary-bg);
   color: var(--cc-btn-primary-text);
   font-weight: 600;
-  border-radius: 0.5rem;
-  transition: background-color 140ms ease, transform 120ms ease, opacity 140ms ease;
+  border-radius: 0.5625rem;
+  transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), transform 120ms cubic-bezier(0.16, 1, 0.3, 1), opacity 140ms ease;
 }
 .cc-btn-primary:hover:not(:disabled) {
   background-color: var(--cc-btn-primary-hover-bg);
@@ -440,11 +448,14 @@
   box-shadow: var(--cc-btn-secondary-shadow);
   font-weight: 500;
   border-radius: 0.5rem;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .cc-btn-secondary:hover:not(:disabled) {
   background-color: var(--cc-btn-secondary-hover-bg);
   border-color: var(--cc-btn-secondary-hover-border);
+}
+.cc-btn-secondary:active:not(:disabled) {
+  transform: translateY(0.5px);
 }
 
 .cc-btn-ghost {
@@ -452,14 +463,41 @@
   border: 1px solid transparent;
   color: var(--cc-text-secondary);
   border-radius: 0.5rem;
-  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .cc-btn-ghost:hover:not(:disabled) {
   background-color: var(--cc-bg-elevated);
   color: var(--cc-text-primary);
 }
+.cc-btn-ghost:active:not(:disabled) {
+  transform: translateY(0.5px);
+}
+
+/* Signature Iris AI trigger (distinct from primary Optical Teal review actions) */
+.cc-btn-ai {
+  background-color: var(--cc-violet-soft);
+  border: 1px solid var(--cc-violet-border);
+  color: var(--cc-violet);
+  font-weight: 600;
+  border-radius: 0.5rem;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 120ms cubic-bezier(0.16, 1, 0.3, 1), opacity 140ms ease;
+}
+.cc-btn-ai:hover:not(:disabled) {
+  border-color: var(--cc-violet);
+  background-color: var(--cc-violet-hover);
+}
+.cc-btn-ai:active:not(:disabled) {
+  transform: translateY(0.5px);
+}
 
 /* Subtle Architectural Surface Patterns */
+.cc-ambient-canvas {
+  background-color: var(--cc-bg-canvas);
+  background-image:
+    radial-gradient(ellipse 58% 36% at 60% -6%, var(--cc-stage-vignette-glow), transparent 68%),
+    radial-gradient(ellipse 42% 28% at 94% 12%, var(--cc-stage-vignette-iris), transparent 62%);
+}
+
 .cc-dot-grid {
   background-color: var(--cc-bg-code);
   background-image: radial-gradient(var(--cc-dot-grid-dot) 1px, transparent 1px);
@@ -470,8 +508,10 @@
   background-color: var(--cc-bg-canvas);
   background-image:
     radial-gradient(ellipse 70% 50% at 50% 0%, var(--cc-stage-vignette-glow), transparent 70%),
+    radial-gradient(ellipse 45% 35% at 88% 12%, var(--cc-stage-vignette-iris), transparent 65%),
     radial-gradient(var(--cc-stage-vignette-dot) 1px, transparent 1px);
-  background-size: 100% 100%, 28px 28px;
+  background-size: 100% 100%, 100% 100%, 28px 28px;
+}
 }
 
 /* Light / Projector Theme Component Overrides */
@@ -562,6 +602,13 @@
   .animate-ping {
     animation: none !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .cc-btn-primary:active:not(:disabled),
+  .cc-btn-secondary:active:not(:disabled),
+  .cc-btn-ghost:active:not(:disabled),
+  .cc-btn-ai:active:not(:disabled) {
+    transform: none;
   }
 }
 

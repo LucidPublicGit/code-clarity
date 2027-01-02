@@ -149,8 +149,8 @@ export function computeLayerChurn(
         fileCount: groupedFiles.wiring.length,
         pct: pct(wiring),
         widthPct: widthPct(wiring),
-        barClass: 'bg-[var(--cc-signal)]',
-        dotClass: 'bg-[var(--cc-signal)]',
+        barClass: 'bg-[var(--cc-violet)]',
+        dotClass: 'bg-[var(--cc-violet)]',
       },
       {
         key: 'tests-config',

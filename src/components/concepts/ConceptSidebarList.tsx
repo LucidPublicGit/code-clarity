@@ -314,12 +314,12 @@ export function ConceptSidebarList({
           mobileListOpen ? 'flex flex-1 min-h-0' : 'hidden'
         } ${
           showSidebar ? 'lg:flex' : 'lg:hidden'
-        } lg:flex-none w-full lg:w-80 shrink-0 lg:border-r border-[var(--cc-border-subtle)] bg-[var(--cc-bg-shell)] flex-col overflow-y-auto pb-16 lg:pb-6 lg:cc-overscroll-contain [overflow-wrap:anywhere]`}
+        } lg:flex-none w-full lg:w-80 shrink-0 lg:border-r border-[var(--cc-border-subtle)] bg-[var(--cc-bg-rail)] flex-col overflow-y-auto pb-16 lg:pb-6 lg:cc-overscroll-contain [overflow-wrap:anywhere]`}
       >
         {/* Sidebar Header with anchored Hide Sidebar toggle */}
         <div className="px-3.5 pt-3 pb-2.5 border-b border-[var(--cc-border-subtle)] flex items-center justify-between gap-2 shrink-0">
           <div className="min-w-0">
-            <h2 className="font-display text-base font-semibold text-[var(--cc-text-primary)] leading-tight">
+            <h2 className="font-display text-base font-semibold tracking-[-0.02em] text-[var(--cc-text-primary)] leading-tight">
               Concepts
             </h2>
             {concepts.length > 0 && checkedConceptIds && (
@@ -336,7 +336,7 @@ export function ConceptSidebarList({
                 aria-pressed={showSidebar}
                 aria-controls="concept-library"
                 aria-label="Hide concepts sidebar"
-                className="hidden lg:inline-flex cc-btn-ghost cc-touch-pill items-center gap-1.5 px-2 py-1 text-xs border border-[var(--cc-border-subtle)] text-[var(--cc-text-secondary)] hover:text-[var(--cc-text-primary)] shrink-0"
+                className="hidden lg:inline-flex cc-btn-ghost cc-touch-pill items-center gap-1.5 px-2 py-1 text-xs text-[var(--cc-text-secondary)] hover:text-[var(--cc-text-primary)] shrink-0"
               >
                 <PanelLeftClose aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
                 <span>Hide Sidebar</span>
@@ -350,9 +350,9 @@ export function ConceptSidebarList({
           <div
             role="region"
             aria-label="Needs Review study queue"
-            className="mx-3.5 mt-3 rounded-xl border border-[var(--cc-signal-border)] bg-[var(--cc-signal-soft)] p-3 space-y-2"
+            className="mx-3.5 mt-3 rounded-xl border border-[var(--cc-signal-border)] bg-[var(--cc-signal-soft)] overflow-hidden"
           >
-            <div className="flex items-center justify-between gap-2">
+            <div className="px-3 py-2 flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--cc-signal)]">
                 <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                 <span>Needs Review</span>
@@ -361,7 +361,7 @@ export function ConceptSidebarList({
                 {conceptReviewQueueItems.length}
               </span>
             </div>
-            <div className="space-y-1">
+            <div className="divide-y divide-[var(--cc-signal-border)]/35 border-t border-[var(--cc-signal-border)]/35">
               {conceptReviewQueueItems.map((item) => (
                 <button
                   key={item.id}
@@ -374,7 +374,7 @@ export function ConceptSidebarList({
                     }
                     onCloseMobileList();
                   }}
-                  className="w-full text-left rounded-lg border border-[var(--cc-signal-border)]/50 bg-[var(--cc-bg-surface)]/90 hover:bg-[var(--cc-bg-elevated)] px-2.5 py-1.5 flex items-center justify-between gap-2 text-xs transition-colors"
+                  className="w-full text-left hover:bg-[var(--cc-bg-surface)]/65 px-3 py-2 flex items-center justify-between gap-2 text-xs transition-colors"
                 >
                   <span className="truncate font-medium text-[var(--cc-text-primary)]">
                     {item.label}
@@ -396,8 +396,8 @@ export function ConceptSidebarList({
             onToggle={(event) => setProposalsOpen(event.currentTarget.open)}
             className="group/proposals border-b border-[var(--cc-border-subtle)]"
           >
-            <summary className="flex items-center gap-2 cursor-pointer px-4 py-3 text-sm font-medium text-[var(--cc-text-secondary)] hover:bg-[var(--cc-bg-elevated)] focus-visible:outline-offset-[-3px]">
-              <Sparkles className="size-4 text-[var(--cc-signal)]" />
+            <summary className="flex items-center gap-2 cursor-pointer px-4 py-3 text-sm font-medium text-[var(--cc-text-secondary)] hover:bg-[var(--cc-bg-surface)] focus-visible:outline-offset-[-3px]">
+              <Sparkles className="size-4 text-[var(--cc-violet)]" />
               {pendingProposals.length ? `Proposed concepts (${pendingProposals.length})` : 'Add or scan for concepts'}
               <ChevronDown className="size-4 ml-auto group-open/proposals:rotate-180" />
             </summary>
@@ -471,8 +471,8 @@ export function ConceptSidebarList({
                           ? 'border-[var(--cc-signal-border)] bg-[var(--cc-signal-soft)] text-[var(--cc-signal)]'
                           : 'border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] text-[var(--cc-accent)]'
                         : isSignal
-                          ? 'border-[var(--cc-signal-border)]/60 bg-[var(--cc-bg-surface)] text-[var(--cc-signal)] hover:bg-[var(--cc-signal-soft)]'
-                          : 'border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)] hover:border-[var(--cc-border-default)]'
+                          ? 'border-[var(--cc-signal-border)]/60 bg-transparent text-[var(--cc-signal)] hover:bg-[var(--cc-signal-soft)]'
+                          : 'border-[var(--cc-border-subtle)] bg-transparent text-[var(--cc-text-muted)] hover:bg-[var(--cc-bg-surface)] hover:text-[var(--cc-text-primary)] hover:border-[var(--cc-border-default)]'
                     }`}
                   >
                     <span>{opt.label}</span>
@@ -542,8 +542,8 @@ export function ConceptSidebarList({
                     }}
                     className={`w-full text-left rounded-lg border px-3 py-2.5 transition-colors ${
                       selected
-                        ? 'border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] shadow-[inset_3px_0_var(--cc-accent)]'
-                        : 'border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] hover:border-[var(--cc-border-default)]'
+                        ? 'border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)]'
+                        : 'border-transparent bg-transparent hover:bg-[var(--cc-bg-surface)] hover:border-[var(--cc-border-subtle)]'
                     }`}
                   >
                     <div className="text-sm font-semibold text-[var(--cc-text-primary)] leading-snug">

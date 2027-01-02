@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Drawer } from '@base-ui/react/drawer';
 import { AlertTriangle, Bot, Info, Settings2, Sparkles, Trash2, X } from 'lucide-react';
 import { CLARITY_CHAT_STYLE } from '@shared/writingGuide';
@@ -515,23 +515,23 @@ Ground every answer in the changelist below. Use a simple analogy or Mermaid dia
             }}
             className={cn(
               'cc-animate-drawer w-full max-w-md h-full',
-              'border-l border-[var(--cc-border-default)] bg-[var(--cc-bg-surface)] shadow-2xl',
+              'border-l border-[var(--cc-border-strong)] bg-[var(--cc-bg-rail)] shadow-2xl',
               'flex flex-col outline-none'
             )}
           >
             <Drawer.Title className="sr-only">Interactive AI Agent</Drawer.Title>
             <Drawer.Content className="flex flex-col flex-1 min-h-0">
-              {/* Drawer Header */}
+              {/* Drawer Header — Signature Optical Iris Accent */}
               <div className="shrink-0 cc-safe-pt-3 pb-3 px-4 border-b border-[var(--cc-border-subtle)] bg-[var(--cc-bg-shell)] flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-lg bg-[var(--cc-accent-soft)] border border-[var(--cc-accent-border)] flex items-center justify-center text-[var(--cc-accent)] shrink-0">
+                  <div className="w-8 h-8 rounded-xl bg-[var(--cc-violet-soft)] border border-[var(--cc-violet-border)] flex items-center justify-center text-[var(--cc-violet)] shrink-0">
                     <Bot className="w-4 h-4" aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
                     <div className="font-display text-sm font-semibold text-[var(--cc-text-primary)] flex items-center gap-1.5 leading-tight">
                       <span>Ask AI</span>
                       {isAuthorMode && (
-                        <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-[var(--cc-bg-elevated)] border border-[var(--cc-border-subtle)] text-[var(--cc-text-muted)] font-normal leading-none">
+                        <span className="text-[11px] font-mono px-1.5 py-0.5 rounded-md bg-[var(--cc-violet-soft)] border border-[var(--cc-violet-border)] text-[var(--cc-violet)] font-normal leading-none">
                           Author
                         </span>
                       )}
@@ -540,7 +540,7 @@ Ground every answer in the changelist below. Use a simple analogy or Mermaid dia
                       type="button"
                       onClick={() => setShowSettings((v) => !v)}
                       title="Change AI provider or model"
-                      className="mt-0.5 inline-flex items-center gap-1.5 max-w-full text-xs text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)] transition-colors text-left"
+                      className="mt-0.5 inline-flex items-center gap-1.5 max-w-full text-xs text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)] transition-colors text-left cursor-pointer"
                     >
                       <span className="truncate">{PROVIDER_LABELS[settings.provider]}</span>
                       {!isDemoMode && settings.model && (
@@ -548,7 +548,7 @@ Ground every answer in the changelist below. Use a simple analogy or Mermaid dia
                           <span aria-hidden="true" className="text-[var(--cc-border-strong)]">
                             ·
                           </span>
-                          <span className="font-mono text-[11px] text-[var(--cc-accent)] truncate max-w-[140px]">
+                          <span className="font-mono text-[11px] text-[var(--cc-violet)] truncate max-w-[140px]">
                             {settings.model}
                           </span>
                         </>
@@ -566,13 +566,19 @@ Ground every answer in the changelist below. Use a simple analogy or Mermaid dia
                       aria-controls="ai-quick-actions"
                       title={quickActionsOpen ? 'Hide quick prompts' : 'Show quick prompts'}
                       className={cn(
-                        'cc-touch-target px-2 py-1.5 rounded-lg border text-[11px] font-medium inline-flex items-center gap-1 transition-colors motion-reduce:transition-none',
+                        'cc-touch-target px-2 py-1.5 rounded-lg border text-[11px] font-medium inline-flex items-center gap-1 transition-colors motion-reduce:transition-none cursor-pointer',
                         quickActionsOpen
-                          ? 'border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] text-[var(--cc-accent)]'
-                          : 'border-[var(--cc-border-default)] text-[var(--cc-text-secondary)] hover:bg-[var(--cc-bg-elevated)] hover:text-[var(--cc-text-primary)]'
+                          ? 'border-[var(--cc-violet-border)] bg-[var(--cc-violet-soft)] text-[var(--cc-violet)]'
+                          : 'border-transparent text-[var(--cc-text-secondary)] hover:bg-[var(--cc-bg-elevated)] hover:text-[var(--cc-text-primary)]'
                       )}
                     >
-                      <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <Sparkles
+                        className={cn(
+                          'w-3.5 h-3.5 shrink-0',
+                          quickActionsOpen && 'text-[var(--cc-violet)]'
+                        )}
+                        aria-hidden="true"
+                      />
                       <span>Prompts</span>
                     </button>
                   )}
@@ -596,10 +602,10 @@ Ground every answer in the changelist below. Use a simple analogy or Mermaid dia
                     aria-label="Configure AI provider and model"
                     aria-pressed={showSettings}
                     className={cn(
-                      'cc-touch-target p-2 sm:p-1.5 rounded-lg border transition-colors inline-flex items-center justify-center',
+                      'cc-touch-target p-2 sm:p-1.5 rounded-lg border transition-colors inline-flex items-center justify-center cursor-pointer',
                       showSettings
-                        ? 'border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] text-[var(--cc-accent)]'
-                        : 'border-[var(--cc-border-default)] text-[var(--cc-text-secondary)] hover:bg-[var(--cc-bg-elevated)]'
+                        ? 'border-[var(--cc-violet-border)] bg-[var(--cc-violet-soft)] text-[var(--cc-violet)]'
+                        : 'border-transparent text-[var(--cc-text-secondary)] hover:bg-[var(--cc-bg-elevated)] hover:text-[var(--cc-text-primary)]'
                     )}
                   >
                     <Settings2 className="w-4 h-4" />
@@ -659,7 +665,7 @@ Ground every answer in the changelist below. Use a simple analogy or Mermaid dia
                       <button
                         type="button"
                         onClick={() => setShowSettings(true)}
-                        className="cc-btn-secondary shrink-0 px-2.5 py-1 text-xs"
+                        className="cc-btn-ai shrink-0 px-2.5 py-1 text-xs cursor-pointer"
                       >
                         Configure AI
                       </button>
@@ -721,16 +727,27 @@ Ground every answer in the changelist below. Use a simple analogy or Mermaid dia
                     onOpenSettings={() => setShowSettings(true)}
                   />
 
-                  <AIChatComposer
-                    input={input}
-                    contextLabel={contextLabel}
-                    busy={busy}
-                    textareaRef={composerRef}
-                    onChangeInput={setInput}
-                    onClearContext={() => setContextLabel(undefined)}
-                    onSubmit={() => void sendPrompt(input, contextLabel)}
-                    onStop={handleStopStreaming}
-                  />
+                  <div
+                    className="shrink-0"
+                    style={
+                      {
+                        '--cc-btn-primary-bg': 'var(--cc-violet)',
+                        '--cc-btn-primary-hover-bg':
+                          'color-mix(in srgb, var(--cc-violet) 88%, var(--cc-text-primary))',
+                      } as CSSProperties
+                    }
+                  >
+                    <AIChatComposer
+                      input={input}
+                      contextLabel={contextLabel}
+                      busy={busy}
+                      textareaRef={composerRef}
+                      onChangeInput={setInput}
+                      onClearContext={() => setContextLabel(undefined)}
+                      onSubmit={() => void sendPrompt(input, contextLabel)}
+                      onStop={handleStopStreaming}
+                    />
+                  </div>
                 </>
               )}
             </Drawer.Content>

@@ -570,7 +570,7 @@ export function AssumptionsTab({
                 type="button"
                 onClick={onRunAiRiskAudit}
                 disabled={auditingRisks}
-                className="cc-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs disabled:opacity-60 disabled:cursor-wait"
+                className="cc-btn-ai inline-flex items-center gap-1.5 px-3 py-1.5 text-xs disabled:opacity-60 disabled:cursor-wait"
               >
                 {auditingRisks ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1191,7 +1191,7 @@ export function AssumptionsTab({
                     type="button"
                     onClick={onRunAiRiskAudit}
                     disabled={auditingRisks}
-                    className="cc-btn-primary cc-touch-pill inline-flex items-center gap-1.5 px-3 py-1.5 text-xs disabled:opacity-60 disabled:cursor-wait"
+                    className="cc-btn-ai cc-touch-pill inline-flex items-center gap-1.5 px-3 py-1.5 text-xs disabled:opacity-60 disabled:cursor-wait"
                   >
                     {auditingRisks ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />

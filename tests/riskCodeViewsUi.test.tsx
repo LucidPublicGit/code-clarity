@@ -227,16 +227,16 @@ describe('Improvement #4 — Status-Aware Inline Risk Pills, Inspector Cards & I
         'verified',
       ]);
 
-      // Distinct borders & status labels
-      expect(cards[0].className).toContain('border-l-[var(--cc-danger)]');
+      // Distinct semantic borders & status labels
+      expect(cards[0].className).toContain('border-[var(--cc-danger-border)]');
       expect(cards[0].textContent).toMatch(/high · TODO/i);
       expect(cards[0].textContent).toContain('Initialize bOutSuccess = true');
 
-      expect(cards[1].className).toContain('border-l-[var(--cc-signal)]');
+      expect(cards[1].className).toContain('border-[var(--cc-signal-border)]');
       expect(cards[1].textContent).toMatch(/high · Needs Check/i);
       expect(cards[1].textContent).toContain('Confirm ClampDeltaSeconds');
 
-      expect(cards[2].className).toContain('border-l-[var(--cc-positive)]');
+      expect(cards[2].className).toContain('border-[var(--cc-positive-border)]');
       expect(cards[2].textContent).toMatch(/high · Handled/i);
       // Verified card recedes and does not repeat the mitigation preview line
       expect(cards[2].textContent).not.toContain('Handled in Changes:');
@@ -280,14 +280,14 @@ describe('Improvement #4 — Status-Aware Inline Risk Pills, Inspector Cards & I
         'unverified',
         'verified',
       ]);
-      expect(cards[0].className).toContain('border-l-[var(--cc-danger)]');
+      expect(cards[0].className).toContain('border-[var(--cc-danger-border)]');
       expect(cards[0].textContent).toMatch(/high · TODO/i);
       expect(cards[0].textContent).toContain('Required Fix (TODO):');
       expect(cards[0].textContent).toContain('Initialize bOutSuccess = true');
-      expect(cards[1].className).toContain('border-l-[var(--cc-signal)]');
+      expect(cards[1].className).toContain('border-[var(--cc-signal-border)]');
       expect(cards[1].textContent).toMatch(/high · Needs Check/i);
       expect(cards[1].textContent).toContain('Guard / Check Needed:');
-      expect(cards[2].className).toContain('border-l-[var(--cc-positive)]');
+      expect(cards[2].className).toContain('border-[var(--cc-positive-border)]');
       expect(cards[2].textContent).toMatch(/high · Handled/i);
       expect(cards[2].textContent).not.toContain('Handled in Changes:');
 
@@ -663,7 +663,7 @@ describe('Improvement #4 — Status-Aware Inline Risk Pills, Inspector Cards & I
       expect(liveRegion.getAttribute('aria-live')).toBe('polite');
 
       const flaggedIfViolated = screen.getByTestId('risk-if-violated-box');
-      expect(flaggedIfViolated.className).toContain('border-l-[var(--cc-danger)]');
+      expect(flaggedIfViolated.className).toContain('border-[var(--cc-danger-border)]');
       expect(flaggedIfViolated.querySelector('strong')?.className).toContain('text-[var(--cc-danger)]');
 
       const statusGroup = screen.getByRole('group', { name: /risk status/i });
@@ -689,8 +689,8 @@ describe('Improvement #4 — Status-Aware Inline Risk Pills, Inspector Cards & I
       // Verified safeguard recedes the If violated box visually
       rerender(<DebuggerModals {...baseProps} peekRisk={verifiedRisk} peekQa={null} />);
       const verifiedIfViolated = screen.getByTestId('risk-if-violated-box');
-      expect(verifiedIfViolated.className).toContain('border-l-[var(--cc-border-default)]');
-      expect(verifiedIfViolated.className).not.toContain('border-l-[var(--cc-danger)]');
+      expect(verifiedIfViolated.className).toContain('border-[var(--cc-border-default)]');
+      expect(verifiedIfViolated.className).not.toContain('border-[var(--cc-danger-border)]');
       expect(verifiedIfViolated.querySelector('strong')?.className).toContain('text-[var(--cc-text-muted)]');
 
       // Q&A Peek modal does not render a duplicate risk-status-live-region

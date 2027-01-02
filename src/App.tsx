@@ -52,6 +52,7 @@ import {
   VcsBadge,
   WorkspaceFooter,
   WorkspaceNavTabs,
+  WorkspaceSidebarRail,
 } from '@/components/shell';
 import { useShellOverlayToggles } from '@/components/shell/useShellOverlayToggles';
 
@@ -603,7 +604,7 @@ export function App() {
         onJumpToAnchor={handleJumpToAnchor}
       >
         <div
-          className="cc-app-shell flex flex-col bg-[var(--cc-bg-canvas)] text-[var(--cc-text-primary)] overflow-hidden"
+          className="cc-app-shell flex bg-[var(--cc-bg-canvas)] text-[var(--cc-text-primary)] overflow-hidden"
           onDragEnter={(e) => {
             e.preventDefault();
             if (pendingLoad || (importState.open && importState.mode === 'revision')) return;
@@ -620,9 +621,22 @@ export function App() {
         >
       <SkipToContentLink targetId="main-content" />
 
-      <header className="shrink-0 min-h-12 cc-safe-pt-header border-b border-[var(--cc-border-subtle)] bg-[var(--cc-bg-shell)] px-2 sm:px-3 lg:px-4 flex items-center justify-between gap-1.5 sm:gap-2">
-        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 xl:flex-none xl:shrink-0">
-          <BrandMark />
+      <WorkspaceSidebarRail
+        doc={doc}
+        activeTab={activeTab}
+        tabBadges={review.tabBadges}
+        auditBadgeTone={review.auditBadgeTone}
+        reviewedFilesCount={review.checkedFileSet.size}
+        isAuthorMode={isAuthorMode}
+        onSelectTab={setActiveTab}
+        onOpenImport={() => setImportState({ open: true, mode: 'load' })}
+        onToggleMode={handleToggleMode}
+      />
+
+      <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
+      <header className="shrink-0 min-h-11 cc-safe-pt-header border-b border-[var(--cc-border-subtle)] bg-[var(--cc-bg-shell)]/90 backdrop-blur-md px-2 sm:px-3.5 lg:px-4 flex items-center justify-between gap-1 sm:gap-2 overflow-x-clip">
+        <div className="flex xl:hidden items-center gap-1 sm:gap-2 min-w-0 flex-1">
+          <BrandMark titleClassName="hidden sm:inline" />
           <span className="hidden sm:inline text-[var(--cc-border-strong)] select-none">/</span>
           <ClarityTooltip
             label={`${vcsMeta.label} · ${doc.vcs.changelistId} — ${doc.title}`}
@@ -631,14 +645,11 @@ export function App() {
               role="group"
               tabIndex={0}
               aria-label={`Active briefing: ${vcsMeta.label} ${doc.vcs.changelistId} — ${doc.title}`}
-              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] text-xs text-[var(--cc-text-secondary)] min-w-0 max-w-[115px] sm:max-w-[180px] lg:max-w-[220px] xl:max-w-[165px] 2xl:max-w-[260px] overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cc-focus-ring)]"
+              className="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-1 rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] text-xs text-[var(--cc-text-secondary)] min-w-0 max-w-[96px] sm:max-w-[200px] lg:max-w-[240px] overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cc-focus-ring)]"
             >
               <VcsBadge type={doc.vcs.type} compact />
-              <span className="font-mono text-[var(--cc-text-primary)] font-medium min-w-0 truncate 2xl:shrink-0 2xl:max-w-[140px]">
+              <span className="font-mono text-[var(--cc-text-primary)] font-medium min-w-0 truncate">
                 {doc.vcs.changelistId}
-              </span>
-              <span className="truncate text-[var(--cc-text-muted)] hidden 2xl:inline">
-                {doc.title}
               </span>
             </div>
           </ClarityTooltip>
@@ -647,27 +658,44 @@ export function App() {
               type="button"
               onClick={() => setImportState({ open: true, mode: 'load' })}
               aria-label="Import changes or briefing"
-              className="cc-btn-secondary cc-touch-pill inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium shrink-0 hover:shadow-xs"
+              className="cc-btn-secondary cc-touch-pill inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-medium shrink-0"
             >
               <Upload
                 aria-hidden="true"
                 className="w-3.5 h-3.5 text-[var(--cc-accent)] shrink-0"
               />
-              <span>Import</span>
+              <span className="hidden sm:inline">Import</span>
             </button>
           </ClarityTooltip>
         </div>
 
-        <WorkspaceNavTabs
-          variant="desktop"
-          activeTab={activeTab}
-          tabBadges={review.tabBadges}
-          auditBadgeTone={review.auditBadgeTone}
-          onSelectTab={setActiveTab}
-        />
+        <div className="hidden xl:flex items-center gap-2 min-w-0">
+          <span className="text-xs font-medium text-[var(--cc-text-muted)] shrink-0">
+            Briefing
+          </span>
+          <span className="text-[var(--cc-border-strong)] select-none" aria-hidden="true">
+            /
+          </span>
+          <span className="text-xs font-semibold text-[var(--cc-text-primary)] truncate">
+            {TAB_LABELS[activeTab]}
+          </span>
+          <span
+            aria-hidden="true"
+            className="w-px h-3.5 bg-[var(--cc-border-subtle)] shrink-0 mx-0.5"
+          />
+          <span
+            className="inline-flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-[var(--cc-text-muted)] shrink-0"
+            aria-label={`${doc.vcs.stats?.filesChanged ?? doc.files.length} files changed, ${doc.vcs.stats?.additions ?? 0} additions, ${doc.vcs.stats?.deletions ?? 0} deletions`}
+          >
+            <span>{doc.vcs.stats?.filesChanged ?? doc.files.length}f</span>
+            <span className="text-[var(--cc-positive)]">+{doc.vcs.stats?.additions ?? 0}</span>
+            <span className="text-[var(--cc-danger)]">−{doc.vcs.stats?.deletions ?? 0}</span>
+          </span>
+        </div>
 
         <AppHeaderToolbar
           isAuthorMode={isAuthorMode}
+          hideModeOnWideRail={true}
           canUndo={canUndo}
           canRedo={canRedo}
           theme={theme}
@@ -962,6 +990,7 @@ export function App() {
         onDownloadDraft={persistence.reviewFailed && persistence.draftFailed ? downloadDraft : undefined}
         onOpenHelp={() => setHelpOpen(true)}
       />
+      </div>
 
       {(paletteOpen || paletteEverOpened) && (
         <Suspense fallback={null}>

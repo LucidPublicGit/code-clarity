@@ -188,7 +188,7 @@ export function ReviewReadinessView({
       <div className="shrink-0 border-b border-[var(--cc-border-subtle)] bg-[var(--cc-bg-shell)] px-3 sm:px-4 lg:px-8 py-2">
         <div className="max-w-6xl mx-auto flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 lg:gap-4">
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <h1 className="font-display text-sm sm:text-base font-semibold text-[var(--cc-text-primary)] tracking-tight flex items-center gap-1.5">
+            <h1 className="font-display text-base sm:text-lg font-semibold text-[var(--cc-text-primary)] tracking-[-0.02em] flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-[var(--cc-accent)]" />
               Audit &amp; Review
             </h1>
@@ -235,13 +235,13 @@ export function ReviewReadinessView({
                 onKeyDown={(e) => handleTabKeyDown(e, index)}
                 className={`cc-touch-pill shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors border ${
                   active
-                    ? 'bg-[var(--cc-bg-elevated)] border-[var(--cc-border-strong)] text-[var(--cc-text-primary)]'
-                    : 'bg-transparent border-transparent text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)] hover:bg-[var(--cc-bg-surface)]'
+                    ? 'bg-[var(--cc-accent-soft)] border-[var(--cc-accent-border)] text-[var(--cc-accent)] font-semibold'
+                    : 'bg-transparent border-transparent text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)] hover:bg-[var(--cc-bg-elevated)]/60'
                 }`}
               >
                 <Icon
                   className={`w-3.5 h-3.5 ${
-                    active ? 'text-[var(--cc-text-primary)]' : 'text-[var(--cc-text-muted)]'
+                    active ? 'text-[var(--cc-accent)]' : 'text-[var(--cc-text-muted)]'
                   }`}
                 />
                 {tab.label}
@@ -253,7 +253,7 @@ export function ReviewReadinessView({
                         : tab.badgeTone === 'signal'
                           ? 'bg-[var(--cc-signal-soft)] text-[var(--cc-signal)] border border-[var(--cc-signal-border)]'
                           : active
-                            ? 'bg-[var(--cc-bg-code)] text-[var(--cc-text-primary)] border border-[var(--cc-border-subtle)]'
+                            ? 'bg-[var(--cc-bg-shell)]/80 text-[var(--cc-accent)] border border-[var(--cc-accent-border)]'
                             : 'bg-[var(--cc-bg-surface)] text-[var(--cc-text-muted)]'
                     }`}
                   >
@@ -280,7 +280,7 @@ export function ReviewReadinessView({
       <div
         data-scroll-primary="true"
         data-scroll-label="Audit & Review"
-        className="flex-1 min-h-0 overflow-y-auto px-3 py-4 pb-16 sm:px-4 sm:py-5 lg:px-8 lg:py-6"
+        className="flex-1 min-h-0 overflow-y-auto cc-ambient-canvas px-3 py-4 pb-16 sm:px-4 sm:py-5 lg:px-8 lg:py-6"
       >
         <div
           role="tabpanel"

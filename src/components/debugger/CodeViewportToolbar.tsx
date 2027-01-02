@@ -91,7 +91,7 @@ export function FileTriageControls({
             className={`cc-touch-pill min-h-[24px] min-w-[24px] shrink-0 inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-md border transition-colors leading-tight whitespace-nowrap ${
               activeFileReviewed
                 ? 'border-[var(--cc-positive-border)] bg-[var(--cc-positive-soft)] text-[var(--cc-positive)] font-semibold'
-                : 'border-[var(--cc-border-default)] bg-[var(--cc-bg-code)] text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)]'
+                : 'border-[var(--cc-border-subtle)] bg-transparent text-[var(--cc-text-muted)] hover:bg-[var(--cc-bg-elevated)] hover:border-[var(--cc-border-default)] hover:text-[var(--cc-text-primary)]'
             }`}
           >
             <CheckCircle2 className="w-3 h-3 shrink-0" aria-hidden="true" />
@@ -137,7 +137,7 @@ export function FileTriageControls({
             className={`cc-touch-pill min-h-[24px] min-w-[24px] shrink-0 inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-md border transition-colors leading-tight whitespace-nowrap ${
               activeFileNeedsFollowUp
                 ? 'border-[var(--cc-followup-border)] bg-[var(--cc-followup-soft)] text-[var(--cc-followup)] font-semibold'
-                : 'border-[var(--cc-border-default)] bg-[var(--cc-bg-code)] text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)] hover:border-[var(--cc-followup-border)]'
+                : 'border-[var(--cc-border-subtle)] bg-transparent text-[var(--cc-text-muted)] hover:bg-[var(--cc-bg-elevated)] hover:text-[var(--cc-text-primary)] hover:border-[var(--cc-followup-border)]'
             }`}
           >
             <AlertCircle className="w-3 h-3 shrink-0" aria-hidden="true" />
@@ -299,10 +299,10 @@ export function ViewportToolsCluster({
           }}
           aria-label="Find in file"
           aria-pressed={searchOpen}
-          className={`cc-touch-pill min-h-[24px] min-w-[24px] shrink-0 inline-flex items-center justify-center gap-1 text-[11px] px-1.5 py-0.5 rounded-md border transition-colors leading-tight ${
+          className={`cc-touch-pill min-h-[24px] min-w-[24px] shrink-0 inline-flex items-center justify-center gap-1 text-[11px] px-1.5 py-0.5 rounded-md transition-colors leading-tight ${
             searchOpen
-              ? 'border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] text-[var(--cc-accent)] font-semibold'
-              : 'border-[var(--cc-border-default)] bg-[var(--cc-bg-code)] text-[var(--cc-text-secondary)] hover:bg-[var(--cc-bg-elevated)]'
+              ? 'border border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] text-[var(--cc-accent)] font-semibold'
+              : 'cc-btn-ghost text-[var(--cc-text-secondary)] hover:text-[var(--cc-text-primary)]'
           }`}
         >
           <Search className="w-3 h-3 shrink-0" />
@@ -313,7 +313,7 @@ export function ViewportToolsCluster({
       {hunkCount > 0 && (
         <div
           ref={hunkMenuContainerRef}
-          className="relative inline-flex items-center rounded-md border border-[var(--cc-border-default)] bg-[var(--cc-bg-code)]"
+          className="relative inline-flex items-center rounded-md border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)]"
         >
           <ClarityTooltip label="Previous diff hunk" shortcut="Alt+↑">
             <button
@@ -557,10 +557,10 @@ export function ViewportToolsCluster({
                   ? 'Show all lines in split diff'
                   : 'Fold unchanged lines in split diff'
               }
-              className={`cc-touch-pill min-h-[24px] min-w-[24px] shrink-0 inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-md border transition-colors leading-tight ${
+              className={`cc-touch-pill min-h-[24px] min-w-[24px] shrink-0 inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-md transition-colors leading-tight ${
                 foldSplitUnchanged
-                  ? 'border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] text-[var(--cc-accent)] font-semibold'
-                  : 'border-[var(--cc-border-default)] bg-[var(--cc-bg-code)] text-[var(--cc-text-secondary)] hover:bg-[var(--cc-bg-elevated)]'
+                  ? 'border border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] text-[var(--cc-accent)] font-semibold'
+                  : 'cc-btn-ghost text-[var(--cc-text-secondary)] hover:text-[var(--cc-text-primary)]'
               }`}
             >
               {foldSplitUnchanged ? (
@@ -584,7 +584,7 @@ export function ViewportToolsCluster({
       <div
         role="group"
         aria-label="Editor display options"
-        className="inline-flex items-center rounded-md border border-[var(--cc-border-default)] bg-[var(--cc-bg-code)] p-0.5 gap-0.5 text-[11px]"
+        className="inline-flex items-center gap-0.5 text-[11px]"
       >
         <ClarityTooltip
           label={wrapLines ? 'Disable line wrapping' : 'Wrap long lines to fit viewport'}
@@ -594,10 +594,10 @@ export function ViewportToolsCluster({
             onClick={onToggleWrapLines}
             aria-label="Wrap"
             aria-pressed={wrapLines}
-            className={`cc-touch-pill min-h-[24px] min-w-[24px] shrink-0 inline-flex items-center justify-center gap-1 px-1.5 py-0.5 rounded transition-colors leading-tight ${
+            className={`cc-touch-pill min-h-[24px] min-w-[24px] shrink-0 inline-flex items-center justify-center gap-1 px-1.5 py-0.5 rounded-md transition-colors leading-tight ${
               wrapLines
-                ? 'bg-[var(--cc-accent-soft)] text-[var(--cc-accent)] font-semibold'
-                : 'text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)] hover:bg-[var(--cc-bg-elevated)]'
+                ? 'border border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] text-[var(--cc-accent)] font-semibold'
+                : 'cc-btn-ghost text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)]'
             }`}
           >
             <WrapText className="w-3 h-3 shrink-0" />
@@ -613,10 +613,10 @@ export function ViewportToolsCluster({
               onClick={onToggleSpotlight}
               aria-label="Focus Lines"
               aria-pressed={spotlightEnabled}
-              className={`cc-touch-pill min-h-[24px] min-w-[24px] shrink-0 inline-flex items-center justify-center gap-1 px-1.5 py-0.5 rounded transition-colors leading-tight ${
+              className={`cc-touch-pill min-h-[24px] min-w-[24px] shrink-0 inline-flex items-center justify-center gap-1 px-1.5 py-0.5 rounded-md transition-colors leading-tight ${
                 spotlightEnabled
-                  ? 'bg-[var(--cc-signal-soft)] text-[var(--cc-signal)] font-semibold'
-                  : 'text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)] hover:bg-[var(--cc-bg-elevated)]'
+                  ? 'border border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] text-[var(--cc-accent)] font-semibold'
+                  : 'cc-btn-ghost text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)]'
               }`}
             >
               <Focus className="w-3 h-3 shrink-0" aria-hidden="true" />
@@ -637,7 +637,7 @@ export function ViewportToolsCluster({
       <div
         role="group"
         aria-label="Diff view mode"
-        className="inline-flex rounded-md border border-[var(--cc-border-default)] bg-[var(--cc-bg-code)] p-0.5 text-[11px]"
+        className="inline-flex rounded-md border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] p-0.5 text-[11px]"
       >
         {viewModeOptions.map(([m, label, tooltipText]) => {
           const isDiffDisabled = m === 'diff' && isPinpointPicking;
@@ -656,7 +656,7 @@ export function ViewportToolsCluster({
                 isDiffDisabled
                   ? 'opacity-40 cursor-not-allowed text-[var(--cc-text-muted)]'
                   : diffMode === m
-                    ? 'bg-[var(--cc-bg-elevated)] text-[var(--cc-text-primary)] font-semibold'
+                    ? 'bg-[var(--cc-accent-soft)] text-[var(--cc-accent)] font-semibold'
                     : 'text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)]'
               }`}
             >
@@ -824,7 +824,7 @@ export function CodeViewportToolbar({
       {!hideTopBar && (
         <div
           data-testid="code-viewport-toolbar"
-          className="shrink-0 border-b border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] px-2 sm:px-2.5 py-1 flex flex-wrap lg:flex-nowrap items-center justify-between gap-x-2 gap-y-1"
+          className="shrink-0 border-b border-[var(--cc-border-subtle)] bg-[var(--cc-bg-shell)] px-2 sm:px-2.5 py-1 flex flex-wrap lg:flex-nowrap items-center justify-between gap-x-2 gap-y-1"
         >
           <div className="flex items-center gap-1.5 min-w-0 flex-1 max-w-full">
             {activeFile && (
@@ -889,7 +889,7 @@ export function CodeViewportToolbar({
         <div
           role="search"
           aria-label="Find in current file"
-          className="shrink-0 border-b border-[var(--cc-border-subtle)] bg-[var(--cc-bg-shell)] px-2 sm:px-2.5 py-1 flex flex-wrap sm:flex-nowrap items-center gap-1.5 text-xs"
+          className="shrink-0 border-b border-[var(--cc-border-subtle)] bg-[var(--cc-bg-rail)] px-2 sm:px-2.5 py-1 flex flex-wrap sm:flex-nowrap items-center gap-1.5 text-xs"
         >
           <div className="relative flex-1 min-w-[160px] max-w-md flex items-center">
             <Search className="w-3.5 h-3.5 text-[var(--cc-text-muted)] absolute left-2 pointer-events-none" />
@@ -1058,7 +1058,7 @@ export function CodeViewportToolbar({
                   onClick={onRevealPinpoint}
                   className="cc-btn-secondary cc-touch-pill min-h-[24px] min-w-[24px] inline-flex items-center gap-1 px-2 py-0.5 text-[11px]"
                 >
-                  <Eye className="w-3 h-3 text-[var(--cc-accent)] shrink-0" />
+                  <Eye className="w-3 h-3 text-[var(--cc-violet)] shrink-0" />
                   Reveal
                 </button>
               )}

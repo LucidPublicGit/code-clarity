@@ -6,7 +6,11 @@ export {
   type VcsDisplayMeta,
 } from './VcsBadge';
 export { SkipToContentLink, type SkipToContentLinkProps } from './SkipToContentLink';
-export { WorkspaceNavTabs, type WorkspaceNavTabsProps } from './WorkspaceNavTabs';
+export { WorkspaceNavTabs, TabBadge, type WorkspaceNavTabsProps } from './WorkspaceNavTabs';
+export {
+  WorkspaceSidebarRail,
+  type WorkspaceSidebarRailProps,
+} from './WorkspaceSidebarRail';
 export { JumpBackBar, type JumpBackBarProps } from './JumpBackBar';
 export {
   ClarityToaster,

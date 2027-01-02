@@ -61,14 +61,14 @@ const LAYER_CONFIG: ReadonlyArray<{
   {
     key: 'wiring',
     title: 'Wiring & Headers',
-    barClass: 'bg-[var(--cc-signal)]',
-    dotClass: 'bg-[var(--cc-signal)]',
+    barClass: 'bg-[var(--cc-violet)]',
+    dotClass: 'bg-[var(--cc-violet)]',
   },
   {
     key: 'config',
     title: 'Config',
-    barClass: 'bg-[var(--cc-violet)]',
-    dotClass: 'bg-[var(--cc-violet)]',
+    barClass: 'bg-[var(--cc-signal)]',
+    dotClass: 'bg-[var(--cc-signal)]',
   },
   {
     key: 'test',
@@ -1152,7 +1152,7 @@ export function BlastRadiusTab({
                       type="button"
                       onClick={() => onJumpToFile(file.id)}
                       className={`w-full text-left px-4 py-3 hover:bg-[var(--cc-bg-elevated)] transition-colors group space-y-1.5 ${
-                        hasGraphFilter ? 'border-l-2 border-l-[var(--cc-accent)]' : ''
+                        hasGraphFilter ? 'bg-[var(--cc-accent-soft)]/35' : ''
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">

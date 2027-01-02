@@ -68,11 +68,11 @@ export function FileTreePane({
       data-scroll-label="Files & Call Stack"
       className={`${
         mobilePane === 'files' ? 'flex' : 'hidden'
-      } ${showLeftRail ? 'lg:flex' : 'lg:hidden'} flex-col min-h-0 bg-[var(--cc-bg-shell)] overflow-hidden`}
+      } ${showLeftRail ? 'lg:flex' : 'lg:hidden'} flex-col min-h-0 bg-[var(--cc-bg-rail)] overflow-hidden`}
     >
       {/* Changed Files Header */}
       <div className="px-3 py-2 border-b border-[var(--cc-border-subtle)] flex items-center justify-between gap-1.5 shrink-0">
-        <span className="cc-eyebrow flex items-center gap-1.5">
+        <span className="cc-eyebrow flex items-center gap-1.5 tabular-nums">
           <FileCode2 className="w-3.5 h-3.5 text-[var(--cc-text-muted)]" />
           Files ({files.length})
         </span>
@@ -127,8 +127,8 @@ export function FileTreePane({
                 isSkim ? 'px-2 py-1 space-y-0.5' : 'px-2.5 py-1.5 space-y-1'
               } ${
                 isOpen
-                  ? 'bg-[var(--cc-bg-elevated)] text-[var(--cc-text-primary)] border border-[var(--cc-border-default)] font-medium'
-                  : 'text-[var(--cc-text-secondary)] hover:bg-[var(--cc-bg-surface)] border border-transparent'
+                  ? 'bg-[var(--cc-accent-soft)] text-[var(--cc-text-primary)] border border-[var(--cc-accent-border)] font-medium'
+                  : 'text-[var(--cc-text-secondary)] hover:bg-[var(--cc-bg-surface)] hover:text-[var(--cc-text-primary)] border border-transparent'
               }`}
             >
               <div className="flex items-center justify-between gap-2 min-w-0">
@@ -138,7 +138,11 @@ export function FileTreePane({
                   ) : (
                     <span
                       className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                        isExecutionTarget ? 'bg-[var(--cc-signal)]' : 'bg-[var(--cc-text-faint)]'
+                        isExecutionTarget
+                          ? 'bg-[var(--cc-signal)]'
+                          : isOpen
+                            ? 'bg-[var(--cc-accent)]'
+                            : 'bg-[var(--cc-text-faint)]'
                       }`}
                     />
                   )}
@@ -230,7 +234,7 @@ export function FileTreePane({
                         ? 'border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] text-[var(--cc-text-primary)]'
                         : idx === 0
                           ? 'border-[var(--cc-signal-border)] bg-[var(--cc-signal-soft)] text-[var(--cc-text-primary)]'
-                          : 'border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] text-[var(--cc-text-secondary)] hover:border-[var(--cc-border-default)]'
+                          : 'border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] text-[var(--cc-text-secondary)] hover:border-[var(--cc-border-default)] hover:bg-[var(--cc-bg-elevated)] hover:text-[var(--cc-text-primary)]'
                     }`}
                   >
                     <div className="flex items-center gap-1.5 font-mono text-[11.5px] font-semibold truncate">

@@ -53,17 +53,17 @@ const LAYER_META: Record<LayerKey, LayerMeta> = {
     key: 'wiring',
     label: 'Wiring & Headers',
     columnTitle: 'WIRING & HEADERS',
-    accent: 'var(--cc-signal)',
-    border: 'var(--cc-signal-border)',
-    soft: 'var(--cc-signal-soft)',
+    accent: 'var(--cc-violet)',
+    border: 'var(--cc-violet-border)',
+    soft: 'var(--cc-violet-soft)',
   },
   config: {
     key: 'config',
     label: 'Config',
     columnTitle: 'CONFIG',
-    accent: 'var(--cc-violet)',
-    border: 'var(--cc-violet-border)',
-    soft: 'var(--cc-violet-soft)',
+    accent: 'var(--cc-signal)',
+    border: 'var(--cc-signal-border)',
+    soft: 'var(--cc-signal-soft)',
   },
   test: {
     key: 'test',
@@ -942,42 +942,41 @@ export function CrossFileImpactGraph({
                             ? layerMeta.accent
                             : hasRisk
                               ? riskBorder
-                              : 'var(--cc-border-default)'
+                              : layerMeta.border
                       }
                       strokeWidth={isActive || isNeighbor ? 1.75 : 1.25}
                     />
 
-                    {/* Architectural Layer Left Accent Bar */}
-                    <rect
-                      x={node.x}
-                      y={node.y}
-                      width={4}
-                      height={node.h}
-                      rx={2}
+                    {/* Architectural Layer Status Dot */}
+                    <circle
+                      cx={node.x + 11}
+                      cy={node.y + (compact ? 15.5 : 18.5)}
+                      r={3}
                       fill={layerMeta.accent}
+                      aria-hidden="true"
                     />
 
                     {/* File Basename */}
                     <text
-                      x={node.x + 12}
+                      x={node.x + 19}
                       y={node.y + (compact ? 19 : 22)}
                       fill="var(--cc-text-primary)"
                       fontSize={compact ? '11' : '11.5'}
                       fontWeight="600"
                       fontFamily="var(--font-mono)"
                     >
-                      {truncateMiddleOrEnd(node.fileName, nameLimit)}
+                      {truncateMiddleOrEnd(node.fileName, Math.max(9, nameLimit - 1))}
                     </text>
 
                     {/* Directory + Churn Sub-line */}
                     <text
-                      x={node.x + 12}
+                      x={node.x + 19}
                       y={node.y + (compact ? 36 : 41)}
                       fill="var(--cc-text-muted)"
                       fontSize="9.5"
                       fontFamily="var(--font-mono)"
                     >
-                      {`${truncateMiddleOrEnd(node.dirPath || '.', maxCharsForDir - 10)} · +${node.file.additions}/-${node.file.deletions}`}
+                      {`${truncateMiddleOrEnd(node.dirPath || '.', maxCharsForDir - 11)} · +${node.file.additions}/-${node.file.deletions}`}
                     </text>
 
                     {/* Reviewed Checkmark Indicator */}

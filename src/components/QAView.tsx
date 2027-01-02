@@ -596,13 +596,13 @@ export function QAView({
     <div
       data-scroll-primary="true"
       data-scroll-label="Q&A"
-      className="h-full overflow-y-auto bg-[var(--cc-bg-canvas)] px-3 py-4 pb-16 sm:px-5 sm:py-6 lg:px-8 lg:py-8"
+      className="h-full overflow-y-auto cc-ambient-canvas px-3 py-4 pb-16 sm:px-5 sm:py-6 lg:px-8 lg:py-8"
     >
       <div className="max-w-4xl mx-auto space-y-5">
         {/* Header + Controls */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--cc-border-subtle)] pb-4">
           <div>
-            <h1 className="font-display text-xl font-semibold text-[var(--cc-text-primary)] tracking-tight flex items-center gap-2">
+            <h1 className="font-display text-xl sm:text-2xl font-semibold text-[var(--cc-text-primary)] tracking-[-0.02em] flex items-center gap-2">
               <HelpCircle className="w-5 h-5 text-[var(--cc-accent)]" />
               Author &amp; Reviewer Q&amp;A
             </h1>
@@ -637,7 +637,7 @@ export function QAView({
             className="rounded-xl border border-[var(--cc-border-strong)] bg-[var(--cc-bg-surface)] p-4 space-y-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="cc-eyebrow text-[var(--cc-accent)]">
+              <span className="font-display text-sm font-semibold tracking-[-0.01em] text-[var(--cc-text-primary)]">
                 {isAuthorMode ? 'New Documented Q&A' : 'Ask a Question'}
               </span>
               {pendingAnchor && (
@@ -803,10 +803,10 @@ export function QAView({
                 type="button"
                 aria-pressed={effectiveFilter === key}
                 onClick={() => setFilter(key)}
-                className={`cc-touch-pill shrink-0 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                className={`cc-touch-pill shrink-0 px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${
                   effectiveFilter === key
-                    ? 'bg-[var(--cc-bg-elevated)] text-[var(--cc-text-primary)] border border-[var(--cc-border-default)]'
-                    : 'border border-transparent text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)]'
+                    ? 'bg-[var(--cc-accent-soft)] text-[var(--cc-accent)] border-[var(--cc-accent-border)]'
+                    : 'border-transparent text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)] hover:bg-[var(--cc-bg-elevated)]/60'
                 }`}
               >
                 {label}
@@ -839,16 +839,16 @@ export function QAView({
             <div
               role="group"
               aria-label="Thread view density"
-              className="inline-flex shrink-0 items-center rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-shell)] p-0.5"
+              className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-shell)] p-0.5"
             >
               <button
                 type="button"
                 aria-pressed={!compactView}
                 onClick={() => handleSetCompactView(false)}
-                className={`cc-touch-pill inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                className={`cc-touch-pill inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium border transition-colors ${
                   !compactView
-                    ? 'bg-[var(--cc-bg-elevated)] text-[var(--cc-text-primary)] border border-[var(--cc-border-default)]'
-                    : 'border border-transparent text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)]'
+                    ? 'bg-[var(--cc-accent-soft)] text-[var(--cc-accent)] border-[var(--cc-accent-border)]'
+                    : 'border-transparent text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)] hover:bg-[var(--cc-bg-elevated)]/60'
                 }`}
               >
                 <Maximize2 aria-hidden="true" className="w-3 h-3" />
@@ -858,10 +858,10 @@ export function QAView({
                 type="button"
                 aria-pressed={compactView}
                 onClick={() => handleSetCompactView(true)}
-                className={`cc-touch-pill inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                className={`cc-touch-pill inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium border transition-colors ${
                   compactView
-                    ? 'bg-[var(--cc-bg-elevated)] text-[var(--cc-text-primary)] border border-[var(--cc-border-default)]'
-                    : 'border border-transparent text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)]'
+                    ? 'bg-[var(--cc-accent-soft)] text-[var(--cc-accent)] border-[var(--cc-accent-border)]'
+                    : 'border-transparent text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)] hover:bg-[var(--cc-bg-elevated)]/60'
                 }`}
               >
                 <Minimize2 aria-hidden="true" className="w-3 h-3" />
@@ -954,7 +954,7 @@ export function QAView({
                   isCollapsed ? 'p-3 space-y-2' : 'p-4 space-y-3'
                 } ${
                   isHighlighted
-                    ? 'border-[var(--cc-accent)] bg-[var(--cc-bg-elevated)] ring-1 ring-[var(--cc-accent)]/40'
+                    ? 'border-[var(--cc-accent)] bg-[var(--cc-bg-elevated)] ring-2 ring-[var(--cc-accent)]/35'
                     : 'border-[var(--cc-border-default)] bg-[var(--cc-bg-surface)]'
                 }`}
               >
@@ -977,7 +977,7 @@ export function QAView({
                       <span className="text-[var(--cc-text-muted)]">· {trimmedAskedBy}</span>
                     )}
                     {isAiAssisted && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--cc-accent)]">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--cc-violet)]">
                         <span aria-hidden="true" className="text-[var(--cc-text-faint)]">
                           ·
                         </span>
@@ -1057,7 +1057,7 @@ export function QAView({
                           className={`cc-touch-target p-2 sm:p-1.5 rounded-lg border transition-all inline-flex items-center justify-center ${
                             item.pinned
                               ? 'border-[var(--cc-signal-border)] bg-[var(--cc-signal-soft)] text-[var(--cc-signal)]'
-                              : 'border-[var(--cc-border-subtle)] text-[var(--cc-text-muted)] opacity-60 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 hover:text-[var(--cc-text-primary)] hover:border-[var(--cc-border-default)]'
+                              : 'cc-btn-ghost border-transparent text-[var(--cc-text-muted)] opacity-60 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 hover:text-[var(--cc-text-primary)]'
                           }`}
                         >
                           <Pin className="w-3.5 h-3.5" />
@@ -1109,7 +1109,7 @@ export function QAView({
                         className={`cc-touch-target p-2 sm:p-1.5 rounded-lg border transition-all inline-flex items-center justify-center ${
                           copiedId === item.id
                             ? 'border-[var(--cc-positive-border)] bg-[var(--cc-positive-soft)] text-[var(--cc-positive)]'
-                            : 'border-[var(--cc-border-subtle)] text-[var(--cc-text-muted)] opacity-60 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 hover:text-[var(--cc-text-primary)] hover:border-[var(--cc-border-default)]'
+                            : 'cc-btn-ghost border-transparent text-[var(--cc-text-muted)] opacity-60 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 hover:text-[var(--cc-text-primary)]'
                         }`}
                       >
                         {copiedId === item.id ? (
@@ -1125,7 +1125,7 @@ export function QAView({
                           type="button"
                           onClick={() => setPendingDeleteQa(item)}
                           aria-label="Delete Q&A thread"
-                          className="cc-touch-target p-2 sm:p-1.5 rounded-lg border border-[var(--cc-border-subtle)] text-[var(--cc-text-muted)] opacity-60 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 hover:text-[var(--cc-danger)] hover:border-[var(--cc-danger-border)] transition-all inline-flex items-center justify-center"
+                          className="cc-btn-ghost cc-touch-target p-2 sm:p-1.5 rounded-lg border border-transparent text-[var(--cc-text-muted)] opacity-60 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 hover:text-[var(--cc-danger)] hover:bg-[var(--cc-danger-soft)] transition-all inline-flex items-center justify-center"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1205,7 +1205,7 @@ export function QAView({
                     {isEditingThis && isReviewerReplyingToAuthor ? (
                       <>
                         {item.answer && (
-                          <div className="rounded-lg bg-[var(--cc-bg-code)] border border-[var(--cc-border-subtle)] p-3.5 text-[13px] text-[var(--cc-text-secondary)] leading-relaxed">
+                          <div className="border-t border-[var(--cc-border-subtle)] pt-3 text-[13px] text-[var(--cc-text-secondary)] leading-relaxed">
                             <RichProse text={item.answer} />
                           </div>
                         )}
@@ -1223,10 +1223,10 @@ export function QAView({
                         )}
                         <div
                           onKeyDown={(e) => handleInlineEditorKeyDown(e, item.id)}
-                          className="space-y-2.5 rounded-lg border border-[var(--cc-border-default)] bg-[var(--cc-bg-code)] p-3"
+                          className="space-y-2.5 border-t border-[var(--cc-border-subtle)] pt-3"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="cc-eyebrow text-[var(--cc-accent)]">
+                            <span className="text-xs font-semibold text-[var(--cc-text-primary)]">
                               Add Reply / Follow-Up
                             </span>
                             {item.answer && (
@@ -1266,7 +1266,7 @@ export function QAView({
                     ) : isEditingThis && !isAuthorMode ? (
                       <div
                         onKeyDown={(e) => handleInlineEditorKeyDown(e, item.id)}
-                        className="space-y-2.5 rounded-lg border border-[var(--cc-border-default)] bg-[var(--cc-bg-code)] p-3"
+                        className="space-y-2.5 border-t border-[var(--cc-border-subtle)] pt-3"
                       >
                         <div className="space-y-1">
                           <input
@@ -1335,7 +1335,7 @@ export function QAView({
                     ) : isEditingThis ? (
                       <div
                         onKeyDown={(e) => handleInlineEditorKeyDown(e, item.id)}
-                        className="space-y-2.5 rounded-lg border border-[var(--cc-border-default)] bg-[var(--cc-bg-code)] p-3"
+                        className="space-y-2.5 border-t border-[var(--cc-border-subtle)] pt-3"
                       >
                         <div className="space-y-1">
                           <input
@@ -1431,7 +1431,7 @@ export function QAView({
                     ) : hasAnswerContent ? (
                       <>
                         {item.answer && (
-                          <div className="rounded-lg bg-[var(--cc-bg-code)] border border-[var(--cc-border-subtle)] p-3.5 text-[13px] text-[var(--cc-text-secondary)] leading-relaxed">
+                          <div className="border-t border-[var(--cc-border-subtle)] pt-3 text-[13px] text-[var(--cc-text-secondary)] leading-relaxed">
                             <RichProse text={item.answer} />
                           </div>
                         )}
@@ -1449,7 +1449,7 @@ export function QAView({
                         )}
                       </>
                     ) : (
-                      <div className="rounded-lg border border-dashed border-[var(--cc-signal-border)] bg-[var(--cc-signal-soft)] p-3 flex flex-wrap items-center justify-between gap-3">
+                      <div className="border-t border-[var(--cc-border-subtle)] pt-3 flex flex-wrap items-center justify-between gap-3">
                         <span className="text-xs text-[var(--cc-signal)]">
                           Not answered yet — reply manually or let AI draft an answer grounded in this CL.
                         </span>
@@ -1470,7 +1470,7 @@ export function QAView({
                             type="button"
                             disabled={isAnswering}
                             onClick={() => onAskAiToAnswer(item)}
-                            className="cc-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs disabled:opacity-50"
+                            className="cc-btn-ai inline-flex items-center gap-1.5 px-3 py-1.5 text-xs disabled:opacity-50"
                           >
                             {isAnswering ? (
                               <>
@@ -1508,13 +1508,13 @@ export function QAView({
 
           {filtered.length === 0 && (
             <div className="rounded-xl border border-[var(--cc-border-default)] bg-[var(--cc-bg-surface)] p-10 text-center space-y-3">
-              <div className="w-10 h-10 rounded-xl border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-elevated)] flex items-center justify-center mx-auto">
+              <div className="w-10 h-10 rounded-xl bg-[var(--cc-bg-elevated)] flex items-center justify-center mx-auto">
                 <HelpCircle className="w-5 h-5 text-[var(--cc-text-muted)]" />
               </div>
               {doc.qa.length === 0 ? (
                 <>
                   <div className="space-y-1">
-                    <div className="font-display text-sm font-semibold text-[var(--cc-text-primary)]">
+                    <div className="font-display text-base font-semibold tracking-[-0.02em] text-[var(--cc-text-primary)]">
                       No questions yet
                     </div>
                     <p className="text-xs text-[var(--cc-text-muted)]">
@@ -1535,7 +1535,7 @@ export function QAView({
               ) : (
                 <>
                   <div className="space-y-1">
-                    <div className="font-display text-sm font-semibold text-[var(--cc-text-primary)]">
+                    <div className="font-display text-base font-semibold tracking-[-0.02em] text-[var(--cc-text-primary)]">
                       No matching questions
                     </div>
                     <p className="text-xs text-[var(--cc-text-muted)]">

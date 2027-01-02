@@ -494,7 +494,7 @@ export function ConceptsView({
       />
 
       {!showSidebar && (
-        <div className="hidden lg:flex shrink-0 flex-col items-center border-r border-[var(--cc-border-subtle)] bg-[var(--cc-bg-shell)] px-1.5 py-3">
+        <div className="hidden lg:flex shrink-0 flex-col items-center border-r border-[var(--cc-border-subtle)] bg-[var(--cc-bg-rail)] px-1.5 py-3">
           <ClarityTooltip label={`Show concepts sidebar (${doc.concepts.length})`}>
             <button
               type="button"
@@ -524,7 +524,7 @@ export function ConceptsView({
         data-scroll-label="Concept"
         className={`${
           mobileListOpen ? 'hidden lg:block' : 'block'
-        } flex-1 min-h-0 min-w-0 overflow-y-auto px-3 py-3 pb-16 sm:px-5 sm:py-4 lg:px-7 lg:cc-overscroll-contain [overflow-wrap:anywhere]`}
+        } flex-1 min-h-0 min-w-0 overflow-y-auto cc-ambient-canvas px-3 py-3 pb-16 sm:px-5 sm:py-4 lg:px-7 lg:cc-overscroll-contain [overflow-wrap:anywhere]`}
       >
         {activeConcept ? (
           <div className={`${showSidebar ? 'max-w-4xl' : 'max-w-5xl'} mx-auto`}>
@@ -612,7 +612,7 @@ export function ConceptsView({
                 }`}
               >
                 {showLivePreviewHeading && (
-                  <h2 className="w-full cc-eyebrow text-[var(--cc-text-muted)]">
+                  <h2 className="w-full text-xs font-semibold text-[var(--cc-text-muted)]">
                     Live Preview
                   </h2>
                 )}
@@ -620,16 +620,16 @@ export function ConceptsView({
                   <div
                     role="group"
                     aria-label="Concept pacing mode"
-                    className="inline-flex flex-wrap items-center rounded-lg border border-[var(--cc-border-default)] bg-[var(--cc-bg-surface)] p-0.5"
+                    className="inline-flex flex-wrap items-center gap-0.5 rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-shell)] p-0.5"
                   >
                     <button
                       type="button"
                       aria-pressed={effectiveViewMode === 'all'}
                       onClick={() => setViewMode('all')}
-                      className={`cc-touch-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                      className={`cc-touch-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${
                         effectiveViewMode === 'all'
-                          ? 'bg-[var(--cc-accent-soft)] text-[var(--cc-accent)]'
-                          : 'text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)]'
+                          ? 'border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] text-[var(--cc-accent)]'
+                          : 'border-transparent text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)] hover:bg-[var(--cc-bg-elevated)]/60'
                       }`}
                     >
                       <Layers className="w-3.5 h-3.5 shrink-0" />
@@ -639,10 +639,10 @@ export function ConceptsView({
                       type="button"
                       aria-pressed={effectiveViewMode === 'stepped'}
                       onClick={() => setViewMode('stepped')}
-                      className={`cc-touch-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                      className={`cc-touch-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${
                         effectiveViewMode === 'stepped'
-                          ? 'bg-[var(--cc-accent-soft)] text-[var(--cc-accent)]'
-                          : 'text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)]'
+                          ? 'border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] text-[var(--cc-accent)]'
+                          : 'border-transparent text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)] hover:bg-[var(--cc-bg-elevated)]/60'
                       }`}
                     >
                       <ListOrdered className="w-3.5 h-3.5 shrink-0" />
@@ -665,10 +665,10 @@ export function ConceptsView({
                           key={index}
                           type="button"
                           onClick={() => handleQuickJumpBlock(index)}
-                          className="cc-touch-pill flex items-baseline gap-3 px-3 py-2 text-left text-sm text-[var(--cc-text-secondary)] hover:bg-[var(--cc-accent-soft)] hover:text-[var(--cc-text-primary)]"
+                          className="cc-touch-pill flex items-baseline gap-2.5 px-3 py-2 text-left text-sm text-[var(--cc-text-secondary)] hover:bg-[var(--cc-accent-soft)] hover:text-[var(--cc-text-primary)]"
                         >
                           <span className="font-mono text-xs text-[var(--cc-accent)] tabular-nums">
-                            {String(index + 1).padStart(2, '0')}
+                            {index + 1}.
                           </span>
                           <span>
                             {block.title
@@ -707,7 +707,7 @@ export function ConceptsView({
             </div>
             {isAuthorMode && pendingProposals.length > 0 ? (
               <>
-                <h2 className="font-display text-base font-semibold text-[var(--cc-text-primary)]">
+                <h2 className="font-display text-lg font-semibold tracking-[-0.02em] text-[var(--cc-text-primary)]">
                   No confirmed concepts yet
                 </h2>
                 <p className="text-xs text-[var(--cc-text-muted)] leading-relaxed">
@@ -727,7 +727,7 @@ export function ConceptsView({
               </>
             ) : isAuthorMode ? (
               <>
-                <h2 className="font-display text-base font-semibold text-[var(--cc-text-primary)]">
+                <h2 className="font-display text-lg font-semibold tracking-[-0.02em] text-[var(--cc-text-primary)]">
                   No concept guides yet
                 </h2>
                 <p className="text-xs text-[var(--cc-text-muted)] leading-relaxed">
@@ -738,7 +738,7 @@ export function ConceptsView({
                   type="button"
                   disabled={scanningProposals}
                   onClick={onProposeMoreConcepts}
-                  className="cc-btn-primary cc-touch-pill inline-flex items-center gap-1.5 px-3.5 py-2 text-xs disabled:opacity-50"
+                  className="cc-btn-ai cc-touch-pill inline-flex items-center gap-1.5 px-3.5 py-2 text-xs disabled:opacity-50"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   Scan for Concepts
@@ -746,7 +746,7 @@ export function ConceptsView({
               </>
             ) : (
               <>
-                <h2 className="font-display text-base font-semibold text-[var(--cc-text-primary)]">
+                <h2 className="font-display text-lg font-semibold tracking-[-0.02em] text-[var(--cc-text-primary)]">
                   No concept guides included
                 </h2>
                 <p className="text-xs text-[var(--cc-text-muted)] leading-relaxed">

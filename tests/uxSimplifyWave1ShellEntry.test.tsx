@@ -516,9 +516,9 @@ describe('Wave 1 UX Simplification — Standalone HTML Reviewer Polish (AC-5)', 
         <StandaloneHeaderToolbar {...baseProps} aiProviderLabel="Anthropic" />
       </ClarityTooltipProvider>
     );
-    expect(screen.getByRole('button', { name: /Toggle Ask AI drawer/i }).className).toContain(
-      'bg-[var(--cc-accent-soft)]'
-    );
+    const configuredAiBtn = screen.getByRole('button', { name: /Toggle Ask AI drawer/i });
+    expect(configuredAiBtn.className).toContain('cc-btn-ai');
+    expect(configuredAiBtn.className).not.toContain('bg-[var(--cc-accent-soft)]');
   });
 
   it('StandaloneExportMenu invokes reviewer feedback and original briefing callbacks cleanly', () => {

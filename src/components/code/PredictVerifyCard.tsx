@@ -327,16 +327,16 @@ export function PredictVerifyCard({
     >
       <div className="flex items-center justify-between gap-2">
         <span
-          className={`cc-eyebrow inline-flex items-center gap-1.5 ${
-            predictMode ? 'text-[var(--cc-violet)]' : 'text-[var(--cc-accent)]'
+          className={`font-display text-[13px] font-semibold tracking-tight inline-flex items-center gap-1.5 ${
+            predictMode ? 'text-[var(--cc-violet)]' : 'text-[var(--cc-text-primary)]'
           }`}
         >
-          <Brain className="w-3.5 h-3.5 shrink-0" />
+          <Brain className="w-3.5 h-3.5 shrink-0 text-[var(--cc-violet)]" aria-hidden="true" />
           Predict &amp; Verify
         </span>
         {savedGrade ? (
           <span
-            className={`text-[10px] font-mono font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded border leading-none ${
+            className={`text-[10px] font-mono font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded-full border leading-none ${
               savedGrade === 'got-it'
                 ? 'border-[var(--cc-positive-border)] bg-[var(--cc-positive-soft)] text-[var(--cc-positive)]'
                 : 'border-[var(--cc-signal-border)] bg-[var(--cc-signal-soft)] text-[var(--cc-signal)]'
@@ -345,7 +345,7 @@ export function PredictVerifyCard({
             {savedGrade === 'got-it' ? 'Got it' : 'Review again'}
           </span>
         ) : isMasked ? (
-          <span className="text-[10px] font-mono font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded border border-[var(--cc-violet-border)] bg-[var(--cc-bg-surface)] text-[var(--cc-violet)] leading-none">
+          <span className="text-[10px] font-mono font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded-full border border-[var(--cc-violet-border)] bg-[var(--cc-bg-surface)] text-[var(--cc-violet)] leading-none">
             State masked
           </span>
         ) : null}
@@ -374,9 +374,7 @@ export function PredictVerifyCard({
           </button>
           {showHint && (
             <div
-              className={`${
-                isPresentation ? 'rounded-lg text-xs' : 'rounded-md text-[11px]'
-              } border border-[var(--cc-signal-border)] bg-[var(--cc-signal-soft)] px-2.5 py-1.5 text-[var(--cc-text-secondary)] leading-relaxed`}
+              className="border-t border-[var(--cc-signal-border)]/60 pt-1.5 text-[11.5px] text-[var(--cc-text-secondary)] leading-relaxed"
             >
               {renderInlineMarkdown(checkPrompt.hint)}
             </div>
@@ -475,56 +473,48 @@ export function PredictVerifyCard({
               </button>
             </div>
           ) : (
-            <div className="space-y-2 pt-0.5">
-              <div
-                className={`${
-                  isPresentation ? 'rounded-lg px-3' : 'rounded-md px-2.5'
-                } border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-code)] py-2 text-xs text-[var(--cc-text-secondary)] leading-relaxed space-y-2`}
-              >
+            <div className="space-y-2 pt-2 border-t border-[var(--cc-border-subtle)]">
+              <div className="text-xs text-[var(--cc-text-secondary)] leading-relaxed space-y-2">
                 {selectedOption && (
-                  <div
-                    className={`font-semibold flex items-center gap-1.5 ${
-                      selectedOption.isCorrect
-                        ? 'text-[var(--cc-positive)]'
-                        : 'text-[var(--cc-danger)]'
-                    }`}
-                  >
-                    {selectedOption.isCorrect ? (
-                      <>
-                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                        Correct ({String.fromCharCode(65 + selectedOptionIndex)})
-                      </>
-                    ) : (
-                      <>
-                        <XCircle className="w-3.5 h-3.5 shrink-0" />
-                        Not quite ({String.fromCharCode(65 + selectedOptionIndex)})
-                      </>
-                    )}
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-semibold leading-tight ${
+                        selectedOption.isCorrect
+                          ? 'border-[var(--cc-positive-border)] bg-[var(--cc-positive-soft)] text-[var(--cc-positive)]'
+                          : 'border-[var(--cc-danger-border)] bg-[var(--cc-danger-soft)] text-[var(--cc-danger)]'
+                      }`}
+                    >
+                      {selectedOption.isCorrect ? (
+                        <>
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                          Correct ({String.fromCharCode(65 + selectedOptionIndex)})
+                        </>
+                      ) : (
+                        <>
+                          <XCircle className="w-3.5 h-3.5 shrink-0" />
+                          Not quite ({String.fromCharCode(65 + selectedOptionIndex)})
+                        </>
+                      )}
+                    </span>
                   </div>
                 )}
 
                 {selectedOption?.explanation && (
-                  <div
-                    className={`rounded border px-2 py-1.5 text-[11.5px] leading-relaxed ${
-                      selectedOption.isCorrect
-                        ? 'border-[var(--cc-positive-border)] bg-[var(--cc-positive-soft)] text-[var(--cc-text-primary)]'
-                        : 'border-[var(--cc-danger-border)] bg-[var(--cc-danger-soft)] text-[var(--cc-text-primary)]'
-                    }`}
-                  >
-                    <span className="font-mono font-semibold mr-1">
+                  <p className="text-[11.5px] leading-relaxed text-[var(--cc-text-primary)]">
+                    <span className="font-mono font-semibold mr-1 text-[var(--cc-text-secondary)]">
                       Option {String.fromCharCode(65 + selectedOptionIndex)}:
                     </span>
                     {renderInlineMarkdown(selectedOption.explanation)}
-                  </div>
+                  </p>
                 )}
 
                 {(!selectedOption || !selectedOption.isCorrect) &&
                   correctCheckOptions.map(({ option, letter }) => (
                     <div
                       key={option.id}
-                      className="rounded border border-[var(--cc-positive-border)] bg-[var(--cc-positive-soft)] px-2 py-1.5 text-[11.5px] text-[var(--cc-text-primary)] leading-relaxed"
+                      className="pt-1.5 border-t border-[var(--cc-positive-border)]/50 text-[11.5px] text-[var(--cc-text-primary)] leading-relaxed space-y-0.5"
                     >
-                      <div className="font-mono text-[10.5px] font-semibold text-[var(--cc-positive)] mb-0.5">
+                      <div className="font-mono text-[10.5px] font-semibold text-[var(--cc-positive)]">
                         Correct ({letter}): {renderInlineMarkdown(option.label)}
                       </div>
                       {option.explanation && (
@@ -534,7 +524,9 @@ export function PredictVerifyCard({
                   ))}
 
                 {checkPrompt.expectedAnswer && (
-                  <RichProse text={checkPrompt.expectedAnswer} compact />
+                  <div className="pt-1">
+                    <RichProse text={checkPrompt.expectedAnswer} compact />
+                  </div>
                 )}
               </div>
 
@@ -587,9 +579,7 @@ export function PredictVerifyCard({
                 type="button"
                 onClick={onStartPinpoint}
                 className={`${
-                  isPresentation
-                    ? 'cc-btn-primary'
-                    : 'cc-btn-secondary text-[var(--cc-violet)]'
+                  isPresentation ? 'cc-btn-primary' : 'cc-btn-ai'
                 } cc-touch-pill flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs`}
               >
                 <Crosshair className="w-3.5 h-3.5 shrink-0" />
@@ -623,14 +613,12 @@ export function PredictVerifyCard({
                 </p>
               )}
               <div
-                className={`${!isPinpointResolved ? 'lg:hidden ' : ''}${
-                  isPresentation ? 'rounded-lg' : 'rounded-md'
-                } border p-2.5 flex flex-col gap-2 text-xs ${
+                className={`${!isPinpointResolved ? 'lg:hidden ' : ''}pt-2 border-t flex flex-col gap-2 text-xs ${
                   pinpoint.status === 'correct'
-                    ? 'border-[var(--cc-positive-border)] bg-[var(--cc-positive-soft)]'
+                    ? 'border-[var(--cc-positive-border)]'
                     : pinpoint.status === 'revealed'
-                      ? 'border-[var(--cc-signal-border)] bg-[var(--cc-signal-soft)]'
-                      : 'border-[var(--cc-violet-border)] bg-[var(--cc-violet-soft)]'
+                      ? 'border-[var(--cc-signal-border)]'
+                      : 'border-[var(--cc-violet-border)]'
                 }`}
               >
                 <div
@@ -646,12 +634,12 @@ export function PredictVerifyCard({
                           ? 'revealed'
                           : undefined
                     }
-                    className={`font-mono text-[10.5px] uppercase tracking-wider font-semibold inline-flex items-center gap-1 ${
+                    className={`font-mono text-[10.5px] uppercase tracking-wider font-semibold tabular-nums inline-flex items-center gap-1 px-2 py-0.5 rounded-full border leading-tight ${
                       pinpoint.status === 'correct'
-                        ? 'text-[var(--cc-positive)]'
+                        ? 'border-[var(--cc-positive-border)] bg-[var(--cc-positive-soft)] text-[var(--cc-positive)]'
                         : pinpoint.status === 'revealed' || pinpoint.status === 'miss'
-                          ? 'text-[var(--cc-signal)]'
-                          : 'text-[var(--cc-violet)]'
+                          ? 'border-[var(--cc-signal-border)] bg-[var(--cc-signal-soft)] text-[var(--cc-signal)]'
+                          : 'border-[var(--cc-violet-border)] bg-[var(--cc-violet-soft)] text-[var(--cc-violet)]'
                     }`}
                   >
                     {pinpoint.status === 'correct' ? (
@@ -696,23 +684,13 @@ export function PredictVerifyCard({
                 )}
 
                 {pinpointMissHint && (
-                  <p className="lg:hidden text-[11px] font-mono text-[var(--cc-signal)] leading-snug">
+                  <p className="lg:hidden text-[11px] font-mono tabular-nums text-[var(--cc-signal)] leading-snug">
                     {pinpointMissHint}
                   </p>
                 )}
 
                 {isPinpointResolved && pinpointExplanation && (
-                  <div
-                    className={`${
-                      isPresentation
-                        ? 'rounded-md px-2.5 py-2 text-xs bg-[var(--cc-bg-code)]'
-                        : 'rounded px-2 py-1.5 text-[11.5px] bg-[var(--cc-bg-surface)]'
-                    } border text-[var(--cc-text-primary)] leading-relaxed ${
-                      pinpoint.status === 'revealed'
-                        ? 'border-[var(--cc-signal-border)]'
-                        : 'border-[var(--cc-positive-border)]'
-                    }`}
-                  >
+                  <div className="text-[11.5px] text-[var(--cc-text-primary)] leading-relaxed">
                     <RichProse text={pinpointExplanation} compact />
                   </div>
                 )}
@@ -786,18 +764,11 @@ export function PredictVerifyCard({
               Reveal Answer
             </button>
           ) : (
-            <div className="space-y-2 pt-0.5">
-              <div
-                className={`${
-                  isPresentation ? 'rounded-lg px-3' : 'rounded-md px-2.5 space-y-1'
-                } border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-code)] py-2 text-xs text-[var(--cc-text-secondary)] leading-relaxed`}
-              >
-                <div
-                  className={`font-mono text-[10px] uppercase tracking-wider font-semibold text-[var(--cc-positive)]${
-                    isPresentation ? ' mb-1' : ''
-                  }`}
-                >
-                  Expected Answer
+            <div className="space-y-2 pt-2 border-t border-[var(--cc-border-subtle)]">
+              <div className="space-y-1 text-xs text-[var(--cc-text-secondary)] leading-relaxed">
+                <div className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider font-semibold text-[var(--cc-positive)]">
+                  <CheckCircle2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span>Expected Answer</span>
                 </div>
                 <RichProse text={checkPrompt.expectedAnswer} compact />
               </div>

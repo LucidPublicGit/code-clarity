@@ -96,8 +96,9 @@ describe('OverviewView — Organization, Empty States & Follow-Up Parity', () =>
     ).toBeTruthy();
     expect(screen.queryByText(/0 of 0/)).toBeNull();
     expect(screen.queryByTestId('overview-guided-reading-path')).toBeNull();
-    // Only the Triage section uses lg:col-span-7; no empty Footprint wrapper remains
-    expect(container.querySelectorAll('.lg\\:col-span-7')).toHaveLength(1);
+    // Split cockpit has zero stray 12-col grid spans; Triage landmark renders cleanly
+    expect(container.querySelectorAll('.lg\\:col-span-7')).toHaveLength(0);
+    expect(container.querySelector('[data-scroll-landmark="Triage"]')).not.toBeNull();
     const glossarySection = screen.getByRole('region', {
       name: 'Key terms and domain glossary',
     });
@@ -201,8 +202,9 @@ describe('OverviewView — Organization, Empty States & Follow-Up Parity', () =>
     const footprint = screen.getByTestId('overview-guided-reading-path');
     expect(footprint).toBeTruthy();
     expect(footprint.parentElement?.className ?? '').not.toContain('lg:col-span-7');
-    // Only the Triage section uses lg:col-span-7
-    expect(container.querySelectorAll('.lg\\:col-span-7')).toHaveLength(1);
+    // Split cockpit has zero stray 12-col grid spans; Triage landmark renders cleanly
+    expect(container.querySelectorAll('.lg\\:col-span-7')).toHaveLength(0);
+    expect(container.querySelector('[data-scroll-landmark="Triage"]')).not.toBeNull();
   });
 
   it('keeps Hero CTA authoritative for follow-up files, marks Follow-up in OverviewFootprintCard without duplicate CTA, and wires Concepts Awaiting Confirmation to openProposals', () => {

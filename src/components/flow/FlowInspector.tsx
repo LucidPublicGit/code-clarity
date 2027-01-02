@@ -378,9 +378,9 @@ export function FlowInspector({
             onClick={handleAskAboutStep}
             title="Ask AI about this code block"
             aria-label="Ask AI about this code block"
-            className="cc-btn-secondary cc-touch-pill inline-flex items-center gap-1.5 px-2 py-1.5 text-xs"
+            className="cc-btn-ai cc-touch-pill inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs"
           >
-            <Sparkles className="w-3.5 h-3.5 text-[var(--cc-accent)]" aria-hidden="true" />
+            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
             <span className="hidden xl:inline">Ask AI</span>
           </button>
         </div>

@@ -438,18 +438,18 @@ export function FlowGraphCanvas({
                 }}
                 className={`absolute rounded-xl border ${
                   idx === 0
-                    ? 'border-[var(--cc-border-default)] bg-[var(--cc-bg-surface)]/85'
-                    : 'border-[var(--cc-signal-border)] bg-[var(--cc-bg-surface)]/80'
+                    ? 'border-[var(--cc-border-subtle)] bg-[var(--cc-bg-rail)]/80'
+                    : 'border-[var(--cc-violet-border)]/50 bg-[var(--cc-bg-rail)]/75'
                 }`}
               >
                 <div className="h-[42px] px-4 border-b border-[var(--cc-border-subtle)] flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2 min-w-0 flex-1">
                     <span
                       className={`w-2 h-2 rounded-full shrink-0 ${
-                        idx === 0 ? 'bg-[var(--cc-accent)]' : 'bg-[var(--cc-signal)]'
+                        idx === 0 ? 'bg-[var(--cc-accent)]' : 'bg-[var(--cc-violet)]'
                       }`}
                     />
-                    <span className="font-display text-xs font-semibold text-[var(--cc-text-primary)] truncate shrink-0 max-w-[260px]">
+                    <span className="font-display text-xs font-semibold tracking-[-0.01em] text-[var(--cc-text-primary)] truncate shrink-0 max-w-[260px]">
                       {lane.trace.title}
                     </span>
                     <span className="cc-meta-tag shrink-0">
@@ -533,18 +533,18 @@ export function FlowGraphCanvas({
                     width: node.w,
                     height: node.h,
                   }}
-                  className={`absolute z-[3] text-left rounded-xl border p-3.5 flex flex-col justify-between transition-all ${
+                  className={`absolute z-[3] text-left rounded-xl border p-3.5 flex flex-col justify-between transition-colors ${
                     isSelected
-                      ? 'border-[var(--cc-accent)] bg-[var(--cc-bg-elevated)] ring-1 ring-[var(--cc-accent)]/40 shadow-lg'
+                      ? 'border-[var(--cc-accent)] bg-[var(--cc-bg-elevated)] ring-2 ring-[var(--cc-accent)]/35'
                       : hoveredEndpointRole
-                        ? 'border-[var(--cc-signal)] bg-[var(--cc-bg-elevated)] ring-2 ring-[var(--cc-signal)]/45 shadow-md'
+                        ? 'border-[var(--cc-violet)] bg-[var(--cc-bg-elevated)] ring-2 ring-[var(--cc-violet)]/35'
                         : isCausalOrigin
-                          ? 'border-[var(--cc-signal)] bg-[var(--cc-bg-elevated)] ring-1 ring-[var(--cc-signal)]/35 shadow-sm'
+                          ? 'border-[var(--cc-signal)] bg-[var(--cc-bg-elevated)] ring-1 ring-[var(--cc-signal)]/40'
                           : isCausalUpstream
                             ? 'border-[var(--cc-accent-border)] bg-[var(--cc-bg-surface)] hover:border-[var(--cc-accent)]'
                             : isUpstream
                               ? 'border-[var(--cc-border-strong)] bg-[var(--cc-bg-surface)] hover:border-[var(--cc-accent-border)]'
-                              : 'border-[var(--cc-border-default)] bg-[var(--cc-bg-surface)] hover:border-[var(--cc-border-strong)]'
+                              : 'border-[var(--cc-border-default)] bg-[var(--cc-bg-surface)] hover:border-[var(--cc-border-strong)] hover:bg-[var(--cc-bg-elevated)]/60'
                   }`}
                 >
                   <div className="space-y-1 min-w-0">
@@ -556,7 +556,7 @@ export function FlowGraphCanvas({
                         L{node.step.startLine}–{node.step.endLine}
                       </span>
                     </div>
-                    <div className="text-xs font-semibold text-[var(--cc-text-primary)] line-clamp-1">
+                    <div className="font-display text-xs font-semibold tracking-[-0.01em] text-[var(--cc-text-primary)] line-clamp-1">
                       {node.step.title}
                     </div>
                     <div
@@ -568,7 +568,7 @@ export function FlowGraphCanvas({
                   </div>
 
                   {showInlineCode && previewLines.length > 0 && (
-                    <div className="my-1.5 rounded-md bg-[var(--cc-bg-code)] border border-[var(--cc-border-subtle)] px-2 py-1.5 font-mono text-[10.5px] leading-[1.45] overflow-hidden">
+                    <div className="my-1.5 rounded-md bg-[var(--cc-bg-code)] px-2 py-1.5 font-mono text-[10.5px] leading-[1.45] overflow-hidden">
                       {previewLines.map((l, idx) => (
                         <div
                           key={`${l.change}-${l.oldLineNumber ?? 'n'}-${l.lineNumber}-${idx}`}
@@ -615,7 +615,7 @@ export function FlowGraphCanvas({
                         <span
                           title={`${node.step.branches!.length} conditional ${node.step.branches!.length === 1 ? 'branch' : 'branches'} from this step`}
                           aria-label={`${node.step.branches!.length} conditional ${node.step.branches!.length === 1 ? 'branch' : 'branches'} from this step`}
-                          className="px-1.5 py-0.5 rounded bg-[var(--cc-signal-soft)] border border-[var(--cc-signal-border)] text-[var(--cc-signal)] font-mono text-[10px] leading-none"
+                          className="px-1.5 py-0.5 rounded bg-[var(--cc-violet-soft)] border border-[var(--cc-violet-border)] text-[var(--cc-violet)] font-mono text-[10px] leading-none"
                         >
                           branches
                         </span>
@@ -657,7 +657,7 @@ export function FlowGraphCanvas({
             <span className="inline-flex items-center gap-1">
               <span
                 aria-hidden="true"
-                className="w-2 h-2 rounded-sm bg-[var(--cc-signal-soft)] border border-[var(--cc-signal-border)]"
+                className="w-2 h-2 rounded-sm bg-[var(--cc-violet-soft)] border border-[var(--cc-violet-border)]"
               />
               <span>branches = alternate path</span>
             </span>

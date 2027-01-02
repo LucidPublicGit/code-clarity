@@ -54,8 +54,8 @@ export function MentalModelCard({
         compact
         className="text-[13px] text-[var(--cc-text-secondary)] leading-relaxed"
       />
-      <div className="rounded-lg bg-[var(--cc-bg-code)] border-l-2 border-[var(--cc-accent)] border-y border-r border-y-[var(--cc-border-subtle)] border-r-[var(--cc-border-subtle)] px-3.5 py-2.5 text-xs text-[var(--cc-text-primary)] leading-relaxed">
-        <span className="font-mono uppercase tracking-wider text-[11px] text-[var(--cc-accent)] mr-2">
+      <div className="rounded-lg border border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)]/50 px-3.5 py-2.5 text-xs text-[var(--cc-text-primary)] leading-relaxed">
+        <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--cc-bg-surface)]/80 border border-[var(--cc-accent-border)] font-mono uppercase tracking-wider text-[10px] font-semibold text-[var(--cc-accent)] mr-2 align-middle">
           Key Insight
         </span>
         {renderInlineMarkdown(keyInsight)}
@@ -288,22 +288,22 @@ export function CalloutCard({
 
   const styles = {
     tip: {
-      accentBorder: 'border-l-[var(--cc-accent)]',
+      surface: 'border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)]/45',
       icon: <Lightbulb className="w-4 h-4 text-[var(--cc-accent)] shrink-0 mt-0.5" />,
       label: 'Note',
     },
     warning: {
-      accentBorder: 'border-l-[var(--cc-signal)]',
+      surface: 'border-[var(--cc-signal-border)] bg-[var(--cc-signal-soft)]/45',
       icon: <AlertTriangle className="w-4 h-4 text-[var(--cc-signal)] shrink-0 mt-0.5" />,
       label: 'Caution',
     },
     pitfall: {
-      accentBorder: 'border-l-[var(--cc-danger)]',
+      surface: 'border-[var(--cc-danger-border)] bg-[var(--cc-danger-soft)]/45',
       icon: <AlertTriangle className="w-4 h-4 text-[var(--cc-danger)] shrink-0 mt-0.5" />,
       label: 'Pitfall',
     },
     check: {
-      accentBorder: 'border-l-[var(--cc-positive)]',
+      surface: 'border-[var(--cc-positive-border)] bg-[var(--cc-positive-soft)]/35',
       icon: <CheckCircle2 className="w-4 h-4 text-[var(--cc-positive)] shrink-0 mt-0.5" />,
       label: 'Active Recall',
     },
@@ -373,8 +373,8 @@ export function CalloutCard({
   return (
     <div
       className={cn(
-        'rounded-xl border border-[var(--cc-border-default)] border-l-2 bg-[var(--cc-bg-surface)] p-4',
-        styles.accentBorder
+        'rounded-xl border p-4',
+        styles.surface
       )}
     >
       <div className="flex items-start gap-3">

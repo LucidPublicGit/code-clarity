@@ -106,12 +106,12 @@ export function DebuggerModals({
       : peekRiskMeta?.tone === 'signal'
         ? 'text-[var(--cc-signal)]'
         : 'text-[var(--cc-positive)]';
-  const peekRiskMitigationBorderClass =
+  const peekRiskMitigationSurfaceClass =
     peekRiskMeta?.tone === 'danger'
-      ? 'border-l-[var(--cc-danger)]'
+      ? 'border-[var(--cc-danger-border)] bg-[var(--cc-danger-soft)]/45'
       : peekRiskMeta?.tone === 'signal'
-        ? 'border-l-[var(--cc-signal)]'
-        : 'border-l-[var(--cc-positive)]';
+        ? 'border-[var(--cc-signal-border)] bg-[var(--cc-signal-soft)]/45'
+        : 'border-[var(--cc-positive-border)] bg-[var(--cc-positive-soft)]/45';
   const PeekRiskStatusIcon =
     peekRiskMeta?.tone === 'danger'
       ? Flag
@@ -172,7 +172,7 @@ export function DebuggerModals({
                   <Dialog.Description className="text-sm text-[var(--cc-text-secondary)] leading-relaxed">
                     {renderInlineMarkdown(peekConcept.tldr)}
                   </Dialog.Description>
-                  <div className="rounded-lg border border-[var(--cc-border-subtle)] border-l-2 border-l-[var(--cc-signal)] bg-[var(--cc-bg-code)] p-3 text-xs text-[var(--cc-text-secondary)]">
+                  <div className="rounded-lg border border-[var(--cc-signal-border)] bg-[var(--cc-signal-soft)]/45 p-3 text-xs text-[var(--cc-text-secondary)]">
                     <span className="font-mono uppercase tracking-wider text-[11px] font-semibold text-[var(--cc-signal)] mr-1.5">
                       Why it matters
                     </span>
@@ -241,11 +241,11 @@ export function DebuggerModals({
                   </Dialog.Title>
                   <div
                     data-testid="risk-if-violated-box"
-                    className={`rounded-lg border border-[var(--cc-border-subtle)] border-l-2 ${
+                    className={`rounded-lg border ${
                       peekRiskMeta.isHandled
-                        ? 'border-l-[var(--cc-border-default)]'
-                        : 'border-l-[var(--cc-danger)]'
-                    } bg-[var(--cc-bg-code)] p-3 text-xs text-[var(--cc-text-secondary)] leading-relaxed`}
+                        ? 'border-[var(--cc-border-default)] bg-[var(--cc-bg-code)]'
+                        : 'border-[var(--cc-danger-border)] bg-[var(--cc-danger-soft)]/45'
+                    } p-3 text-xs text-[var(--cc-text-secondary)] leading-relaxed`}
                   >
                     <strong
                       className={
@@ -260,7 +260,7 @@ export function DebuggerModals({
                   </div>
                   <div
                     data-risk-mitigation-tone={peekRiskMeta.tone}
-                    className={`rounded-lg border border-[var(--cc-border-subtle)] border-l-2 ${peekRiskMitigationBorderClass} bg-[var(--cc-bg-code)] p-3 text-xs text-[var(--cc-text-secondary)] leading-relaxed space-y-2`}
+                    className={`rounded-lg border ${peekRiskMitigationSurfaceClass} p-3 text-xs text-[var(--cc-text-secondary)] leading-relaxed space-y-2`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <strong className={peekRiskToneTextClass}>

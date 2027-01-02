@@ -157,7 +157,7 @@ function AssistantReplyActions({
             <span>Saved ✓</span>
           ) : (
             <>
-              <BookmarkPlus className="w-3.5 h-3.5 text-[var(--cc-accent)]" aria-hidden="true" />
+              <BookmarkPlus className="w-3.5 h-3.5 text-[var(--cc-violet)]" aria-hidden="true" />
               <span>Save to Q&amp;A</span>
             </>
           )}
@@ -176,8 +176,8 @@ function AssistantReplyActions({
             className={cn(
               'inline-flex items-center gap-1 px-2.5 py-1 min-h-[28px] rounded-lg border text-xs font-medium transition-colors',
               menuOpen
-                ? 'border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] text-[var(--cc-accent)]'
-                : 'border-[var(--cc-border-default)] bg-transparent text-[var(--cc-text-secondary)] hover:bg-[var(--cc-bg-elevated)] hover:text-[var(--cc-text-primary)]'
+                ? 'border-[var(--cc-violet-border)] bg-[var(--cc-violet-soft)] text-[var(--cc-violet)]'
+                : 'border-[var(--cc-border-default)] bg-transparent text-[var(--cc-text-secondary)] hover:border-[var(--cc-violet-border)] hover:bg-[var(--cc-violet-soft)]/50 hover:text-[var(--cc-violet)]'
             )}
           >
             <span>Promote</span>
@@ -280,7 +280,7 @@ function AssistantReplyActions({
                 <span>Queued ✓</span>
               ) : (
                 <>
-                  <Sparkles className="w-3.5 h-3.5 text-[var(--cc-signal)]" aria-hidden="true" />
+                  <Sparkles className="w-3.5 h-3.5 text-[var(--cc-violet)]" aria-hidden="true" />
                   <span>Queue Concept</span>
                 </>
               )}
@@ -482,14 +482,14 @@ export function AIChatMessages({
             key={msg.id}
             className={`rounded-xl p-3.5 text-[13px] leading-relaxed ${
               msg.role === 'user'
-                ? 'bg-[var(--cc-accent-soft)] border border-[var(--cc-accent-border)] text-[var(--cc-text-primary)] ml-6'
+                ? 'bg-[var(--cc-violet-soft)] border border-[var(--cc-violet-border)] text-[var(--cc-text-primary)] ml-6'
                 : msg.role === 'error'
                   ? 'bg-[var(--cc-danger-soft)] border border-[var(--cc-danger-border)] text-[var(--cc-danger)]'
                   : 'bg-[var(--cc-bg-surface)] border border-[var(--cc-border-default)] text-[var(--cc-text-secondary)] mr-2'
             }`}
           >
             {msg.contextLabel && (
-              <div className="text-[11px] font-mono text-[var(--cc-signal)] mb-1.5">
+              <div className="inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--cc-bg-surface)]/80 border border-[var(--cc-violet-border)] text-[11px] font-mono text-[var(--cc-violet)] mb-1.5">
                 Focus: {msg.contextLabel}
               </div>
             )}
@@ -504,7 +504,7 @@ export function AIChatMessages({
                     onClick={() => onRetryPrompt(msg.id, recoveryPrompt, recoveryContext)}
                     className="cc-btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1 min-h-[28px] text-xs disabled:opacity-50"
                   >
-                    <RotateCcw className="w-3.5 h-3.5 text-[var(--cc-accent)]" aria-hidden="true" />
+                    <RotateCcw className="w-3.5 h-3.5 text-[var(--cc-violet)]" aria-hidden="true" />
                     <span>Retry</span>
                   </button>
                 )}
@@ -557,9 +557,9 @@ export function AIChatMessages({
       {busy && !messages.some((m) => m.id === streamingMsgId) && (
         <div
           role="status"
-          className="rounded-xl bg-[var(--cc-bg-surface)] border border-[var(--cc-border-default)] p-3 text-xs text-[var(--cc-text-muted)] flex items-center gap-2"
+          className="rounded-xl bg-[var(--cc-bg-surface)] border border-[var(--cc-violet-border)] p-3 text-xs text-[var(--cc-text-muted)] flex items-center gap-2"
         >
-          <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--cc-accent)]" />
+          <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--cc-violet)]" />
           Thinking with {PROVIDER_LABELS[settings.provider]}
           {settings.model && settings.provider !== 'demo' ? ` (${settings.model})` : ''}…
         </div>
@@ -570,7 +570,7 @@ export function AIChatMessages({
           <button
             type="button"
             onClick={handleJumpToLatest}
-            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-[var(--cc-border-strong)] bg-[var(--cc-bg-elevated)]/95 backdrop-blur-sm px-3 py-1.5 text-xs font-medium text-[var(--cc-text-primary)] shadow-md hover:border-[var(--cc-accent-border)] hover:text-[var(--cc-accent)] transition-colors"
+            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-[var(--cc-border-strong)] bg-[var(--cc-bg-elevated)]/95 backdrop-blur-sm px-3 py-1.5 text-xs font-medium text-[var(--cc-text-primary)] shadow-md hover:border-[var(--cc-violet-border)] hover:text-[var(--cc-violet)] transition-colors"
           >
             <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Jump to latest</span>

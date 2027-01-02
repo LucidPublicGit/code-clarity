@@ -535,7 +535,7 @@ export function ConceptDetailPanel({
               </li>
             )}
           </ul>
-          <h1 className="font-display text-[clamp(1.375rem,2.4vw,1.875rem)] font-semibold leading-[1.15] tracking-tight text-[var(--cc-text-primary)]">
+          <h1 className="font-display text-[clamp(1.375rem,2.4vw,1.875rem)] font-semibold leading-[1.15] tracking-[-0.02em] text-[var(--cc-text-primary)]">
             {concept.title}
           </h1>
         </div>
@@ -678,7 +678,7 @@ export function ConceptDetailPanel({
                 `Concept: ${concept.title}`
               )
             }
-            className={`${detailAction} cc-btn-ghost font-medium`}
+            className={`${detailAction} cc-btn-ai`}
           >
             <Sparkles aria-hidden="true" className="size-4 shrink-0" />
             Ask AI
@@ -777,8 +777,8 @@ export function ConceptDetailPanel({
           </label>
 
           {(otherConcepts.length > 0 || fileCatalog.length > 0 || allTraceSteps.length > 0) && (
-            <details className="group/linked rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-code)]">
-              <summary className="cc-touch-pill flex cursor-pointer items-center justify-between gap-2 px-3 py-2 text-xs font-semibold text-[var(--cc-text-secondary)] hover:text-[var(--cc-text-primary)]">
+            <details className="group/linked border-t border-[var(--cc-border-subtle)] pt-2">
+              <summary className="cc-touch-pill flex cursor-pointer items-center justify-between gap-2 py-2 text-xs font-semibold text-[var(--cc-text-secondary)] hover:text-[var(--cc-text-primary)]">
                 <span className="inline-flex items-center gap-2">
                   <Link2 aria-hidden="true" className="size-3.5 shrink-0 text-[var(--cc-text-muted)]" />
                   <span>Linked Context ({linkedContextCount})</span>
@@ -788,10 +788,10 @@ export function ConceptDetailPanel({
                   className="size-4 shrink-0 text-[var(--cc-text-muted)] transition-transform group-open/linked:rotate-180"
                 />
               </summary>
-              <div className="space-y-3 border-t border-[var(--cc-border-subtle)] p-3">
+              <div className="space-y-3 pt-2">
                 {otherConcepts.length > 0 && (
                   <div className="space-y-1.5">
-                    <span className="cc-eyebrow block">Prerequisites</span>
+                    <span className="text-xs font-semibold text-[var(--cc-text-secondary)] block">Prerequisites</span>
                     <div className="flex flex-wrap gap-1.5" role="group" aria-label="Concept prerequisites">
                       {otherConcepts.map((other) => {
                         const selected = isPrerequisiteSelected(other);
@@ -831,7 +831,7 @@ export function ConceptDetailPanel({
                       otherConcepts.length > 0 ? 'pt-2.5 border-t border-[var(--cc-border-subtle)]' : ''
                     }`}
                   >
-                    <span className="cc-eyebrow block">Related Files</span>
+                    <span className="text-xs font-semibold text-[var(--cc-text-secondary)] block">Related Files</span>
                     <div className="flex flex-wrap gap-1.5" role="group" aria-label="Related files">
                       {fileCatalog.map((file) => {
                         const selected = isFileSelected(file);
@@ -865,7 +865,7 @@ export function ConceptDetailPanel({
                         : ''
                     }`}
                   >
-                    <span className="cc-eyebrow block">Related Trace Steps</span>
+                    <span className="text-xs font-semibold text-[var(--cc-text-secondary)] block">Related Trace Steps</span>
                     <div className="flex flex-wrap gap-1.5" role="group" aria-label="Related trace steps">
                       {allTraceSteps.map(({ traceTitle, step }) => {
                         const selected = draft.relatedTraceStepIds.includes(step.id);
@@ -952,7 +952,7 @@ export function ConceptDetailPanel({
       {hasConnectedContext && (
         <section
           aria-label="Connected Context"
-          className="rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)]"
+          className="rounded-xl border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)]/85"
         >
           <h2>
             <button
@@ -1166,43 +1166,45 @@ export function ConceptDetailPanel({
 
       {/* Inline Trace Step Peek Drawer */}
       {peekStep && (
-        <div className="rounded-xl border border-[var(--cc-signal-border)] bg-[var(--cc-bg-surface)] p-4 space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <span className="cc-eyebrow text-[var(--cc-signal)]">
-                {peekStep.trace.title} · {peekStep.step.phase} (L{peekStep.step.startLine}–L
-                {peekStep.step.endLine})
-              </span>
-              <div className="text-sm font-semibold text-[var(--cc-text-primary)] mt-0.5">
-                {peekStep.step.title}
+        <div className="rounded-xl border border-[var(--cc-signal-border)] bg-[var(--cc-bg-surface)] overflow-hidden">
+          <div className="p-4 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-mono font-medium text-[var(--cc-signal)]">
+                  {peekStep.trace.title} · {peekStep.step.phase} (L{peekStep.step.startLine}–L
+                  {peekStep.step.endLine})
+                </div>
+                <div className="font-display text-sm font-semibold tracking-[-0.01em] text-[var(--cc-text-primary)] mt-0.5">
+                  {peekStep.step.title}
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onJumpToTraceStep(peekStep.step.id)}
+                  className="cc-btn-primary cc-touch-pill inline-flex items-center gap-1 px-2.5 py-1 text-xs"
+                >
+                  Step in Debugger
+                  <ArrowUpRight className="w-3 h-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={onClosePeekStep}
+                  aria-label="Close trace step preview"
+                  className="cc-btn-ghost cc-touch-target p-2 sm:p-1.5 inline-flex items-center justify-center"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
               </div>
             </div>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => onJumpToTraceStep(peekStep.step.id)}
-                className="cc-btn-primary cc-touch-pill inline-flex items-center gap-1 px-2.5 py-1 text-xs"
-              >
-                Step in Debugger
-                <ArrowUpRight className="w-3 h-3" />
-              </button>
-              <button
-                type="button"
-                onClick={onClosePeekStep}
-                aria-label="Close trace step preview"
-                className="cc-btn-ghost cc-touch-target p-2 sm:p-1.5 inline-flex items-center justify-center"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
+            <RichProse
+              text={peekStep.step.narrative}
+              compact
+              className="text-xs text-[var(--cc-text-secondary)] leading-relaxed"
+            />
           </div>
-          <RichProse
-            text={peekStep.step.narrative}
-            compact
-            className="text-xs text-[var(--cc-text-secondary)] leading-relaxed"
-          />
           {peekStep.file && (
-            <div className="rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-code)] py-1.5 font-mono text-xs overflow-x-auto cc-scroll-thin">
+            <div className="border-t border-[var(--cc-border-subtle)] bg-[var(--cc-bg-code)] py-2 font-mono text-xs overflow-x-auto cc-scroll-thin">
               <div className="min-w-max">
                 {peekStep.file.lines
                   .filter(
@@ -1245,7 +1247,7 @@ export function ConceptDetailPanel({
       <div
         role="region"
         aria-label="Unreviewed prerequisites"
-        className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)]/70 px-3 py-2 text-xs"
+        className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] px-3.5 py-2.5 text-xs"
       >
         <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--cc-accent)] shrink-0">
           <BookOpen aria-hidden="true" className="size-3.5 shrink-0" />
@@ -1262,7 +1264,7 @@ export function ConceptDetailPanel({
                 key={`${item.key}-${idx}`}
                 type="button"
                 onClick={() => onSelectConcept(item.conceptId!)}
-                className="cc-touch-pill inline-flex items-center gap-1 rounded-md border border-[var(--cc-accent-border)] bg-[var(--cc-bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--cc-text-primary)] hover:border-[var(--cc-accent)] hover:text-[var(--cc-accent)] transition-colors"
+                className="cc-touch-pill inline-flex items-center gap-1 rounded-md bg-[var(--cc-bg-surface)]/85 hover:bg-[var(--cc-bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--cc-text-primary)] hover:text-[var(--cc-accent)] transition-colors"
               >
                 <span className="truncate max-w-[18rem]">{item.label}</span>
                 <ArrowUpRight aria-hidden="true" className="size-3 shrink-0 text-[var(--cc-accent)]" />
@@ -1270,7 +1272,7 @@ export function ConceptDetailPanel({
             ) : (
               <span
                 key={`${item.key}-${idx}`}
-                className="inline-flex items-center rounded-md border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] px-2.5 py-1 text-xs text-[var(--cc-text-secondary)]"
+                className="inline-flex items-center rounded-md bg-[var(--cc-bg-surface)]/80 px-2.5 py-1 text-xs text-[var(--cc-text-secondary)]"
               >
                 {renderInlineMarkdown(item.label, { glossary: false })}
               </span>

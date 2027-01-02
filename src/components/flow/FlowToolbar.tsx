@@ -79,10 +79,10 @@ export function FlowToolbar({
             type="button"
             aria-pressed={viewMode === 'graph'}
             onClick={() => onViewModeChange('graph')}
-            className={`cc-touch-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+            className={`cc-touch-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${
               viewMode === 'graph'
-                ? 'bg-[var(--cc-bg-elevated)] text-[var(--cc-text-primary)] border border-[var(--cc-border-default)]'
-                : 'border border-transparent text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)]'
+                ? 'bg-[var(--cc-accent-soft)] text-[var(--cc-accent)] border-[var(--cc-accent-border)]'
+                : 'cc-btn-ghost border-transparent text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)]'
             }`}
           >
             <GitFork className="w-3.5 h-3.5" aria-hidden="true" />
@@ -93,10 +93,10 @@ export function FlowToolbar({
             type="button"
             aria-pressed={viewMode === 'tree'}
             onClick={() => onViewModeChange('tree')}
-            className={`cc-touch-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+            className={`cc-touch-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${
               viewMode === 'tree'
-                ? 'bg-[var(--cc-bg-elevated)] text-[var(--cc-text-primary)] border border-[var(--cc-border-default)]'
-                : 'border border-transparent text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)]'
+                ? 'bg-[var(--cc-accent-soft)] text-[var(--cc-accent)] border-[var(--cc-accent-border)]'
+                : 'cc-btn-ghost border-transparent text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)]'
             }`}
           >
             <ListTree className="w-3.5 h-3.5" aria-hidden="true" />
@@ -138,10 +138,10 @@ export function FlowToolbar({
                 type="button"
                 aria-pressed={showInlineCode}
                 onClick={onToggleInlineCode}
-                className={`cc-touch-pill inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-xs font-medium transition-colors ${
+                className={`cc-touch-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium transition-colors ${
                   showInlineCode
-                    ? 'border-[var(--cc-border-strong)] bg-[var(--cc-bg-elevated)] text-[var(--cc-text-primary)]'
-                    : 'border-[var(--cc-border-default)] bg-[var(--cc-bg-surface)] text-[var(--cc-text-secondary)] hover:bg-[var(--cc-bg-elevated)]'
+                    ? 'border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] text-[var(--cc-accent)]'
+                    : 'cc-btn-ghost border-transparent text-[var(--cc-text-secondary)]'
                 }`}
               >
                 <Code2
@@ -158,14 +158,14 @@ export function FlowToolbar({
             <div
               role="group"
               aria-label="Graph zoom controls"
-              className="inline-flex items-center gap-0.5 rounded-lg border border-[var(--cc-border-default)] bg-[var(--cc-bg-surface)] px-0.5 py-0.5"
+              className="inline-flex items-center gap-0.5 rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-canvas)]/80 px-0.5 py-0.5"
             >
               <ClarityTooltip label={`Zoom out (${getModKey()} + Scroll)`}>
                 <button
                   type="button"
                   disabled={zoom <= MIN_ZOOM}
                   onClick={onZoomOut}
-                  className="cc-touch-pill p-1 text-[var(--cc-text-secondary)] hover:text-[var(--cc-text-primary)] disabled:opacity-35 disabled:cursor-not-allowed rounded inline-flex items-center justify-center"
+                  className="cc-btn-ghost cc-touch-pill p-1 text-[var(--cc-text-secondary)] hover:text-[var(--cc-text-primary)] disabled:opacity-35 disabled:cursor-not-allowed rounded inline-flex items-center justify-center"
                   aria-label="Zoom out"
                 >
                   <ZoomOut className="w-3.5 h-3.5" aria-hidden="true" />
@@ -175,7 +175,7 @@ export function FlowToolbar({
                 <button
                   type="button"
                   onClick={onZoomReset}
-                  className="cc-touch-pill text-xs font-mono text-[var(--cc-text-secondary)] px-1 hover:text-[var(--cc-text-primary)] tabular-nums"
+                  className="cc-btn-ghost cc-touch-pill text-xs font-mono text-[var(--cc-text-secondary)] px-1.5 py-0.5 hover:text-[var(--cc-text-primary)] tabular-nums"
                   aria-label="Reset zoom to 100 percent"
                 >
                   {Math.round(zoom * 100)}%
@@ -186,7 +186,7 @@ export function FlowToolbar({
                   type="button"
                   disabled={zoom >= MAX_ZOOM}
                   onClick={onZoomIn}
-                  className="cc-touch-pill p-1 text-[var(--cc-text-secondary)] hover:text-[var(--cc-text-primary)] disabled:opacity-35 disabled:cursor-not-allowed rounded inline-flex items-center justify-center"
+                  className="cc-btn-ghost cc-touch-pill p-1 text-[var(--cc-text-secondary)] hover:text-[var(--cc-text-primary)] disabled:opacity-35 disabled:cursor-not-allowed rounded inline-flex items-center justify-center"
                   aria-label="Zoom in"
                 >
                   <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
@@ -196,7 +196,7 @@ export function FlowToolbar({
                 <button
                   type="button"
                   onClick={onFitToView}
-                  className="cc-touch-pill inline-flex items-center gap-1 pl-1.5 ml-0.5 pr-1.5 border-l border-[var(--cc-border-subtle)] text-xs text-[var(--cc-text-secondary)] hover:text-[var(--cc-text-primary)]"
+                  className="cc-btn-ghost cc-touch-pill inline-flex items-center gap-1 pl-1.5 ml-0.5 pr-1.5 py-0.5 border-l border-[var(--cc-border-subtle)] rounded-l-none text-xs text-[var(--cc-text-secondary)] hover:text-[var(--cc-text-primary)]"
                   aria-label="Fit entire flow graph to viewport"
                 >
                   <Maximize2 className="w-3 h-3" aria-hidden="true" />
@@ -206,13 +206,13 @@ export function FlowToolbar({
             </div>
           </>
         ) : (
-          <div className="inline-flex items-center gap-0.5 rounded-lg border border-[var(--cc-border-default)] bg-[var(--cc-bg-surface)] px-0.5 py-0.5">
+          <div className="inline-flex items-center gap-0.5 rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-canvas)]/80 px-0.5 py-0.5">
             <ClarityTooltip label="Expand all call stack frames">
               <button
                 type="button"
                 disabled={!canExpandAllTree}
                 onClick={onExpandAllTree}
-                className="cc-touch-pill inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-[var(--cc-text-secondary)] hover:text-[var(--cc-text-primary)] disabled:opacity-40 disabled:cursor-not-allowed rounded"
+                className="cc-btn-ghost cc-touch-pill inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-[var(--cc-text-secondary)] hover:text-[var(--cc-text-primary)] disabled:opacity-40 disabled:cursor-not-allowed rounded"
               >
                 <ChevronsUpDown className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Expand All</span>
@@ -223,7 +223,7 @@ export function FlowToolbar({
                 type="button"
                 disabled={!canCollapseAllTree}
                 onClick={onCollapseAllTree}
-                className="cc-touch-pill inline-flex items-center gap-1 px-2 py-1 border-l border-[var(--cc-border-subtle)] text-xs font-medium text-[var(--cc-text-secondary)] hover:text-[var(--cc-text-primary)] disabled:opacity-40 disabled:cursor-not-allowed rounded-r"
+                className="cc-btn-ghost cc-touch-pill inline-flex items-center gap-1 px-2 py-1 border-l border-[var(--cc-border-subtle)] rounded-l-none text-xs font-medium text-[var(--cc-text-secondary)] hover:text-[var(--cc-text-primary)] disabled:opacity-40 disabled:cursor-not-allowed rounded-r"
               >
                 <ChevronsDownUp className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Collapse All</span>
@@ -242,8 +242,8 @@ export function FlowToolbar({
               onInspectorDockChange ? 'lg:hidden ' : ''
             }cc-touch-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium transition-colors ${
               inspectorOpen
-                ? 'border-[var(--cc-border-strong)] bg-[var(--cc-bg-elevated)] text-[var(--cc-text-primary)]'
-                : 'border-[var(--cc-border-default)] bg-[var(--cc-bg-surface)] text-[var(--cc-text-secondary)] hover:bg-[var(--cc-bg-elevated)]'
+                ? 'border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] text-[var(--cc-accent)]'
+                : 'cc-btn-ghost border-transparent text-[var(--cc-text-secondary)]'
             }`}
           >
             <PanelBottom
@@ -269,10 +269,10 @@ export function FlowToolbar({
                 aria-pressed={inspectorOpen && inspectorDock === 'bottom'}
                 aria-label="Dock inspector at bottom"
                 onClick={() => onInspectorDockChange('bottom')}
-                className={`cc-touch-pill inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition-colors ${
+                className={`cc-touch-pill inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium border transition-colors ${
                   inspectorOpen && inspectorDock === 'bottom'
-                    ? 'bg-[var(--cc-bg-elevated)] text-[var(--cc-text-primary)] border border-[var(--cc-border-default)]'
-                    : 'border border-transparent text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)]'
+                    ? 'bg-[var(--cc-accent-soft)] text-[var(--cc-accent)] border-[var(--cc-accent-border)]'
+                    : 'cc-btn-ghost border-transparent text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)]'
                 }`}
               >
                 <PanelBottom className="w-3.5 h-3.5" aria-hidden="true" />
@@ -285,10 +285,10 @@ export function FlowToolbar({
                 aria-pressed={inspectorOpen && inspectorDock === 'right'}
                 aria-label="Dock inspector on right"
                 onClick={() => onInspectorDockChange('right')}
-                className={`cc-touch-pill inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition-colors ${
+                className={`cc-touch-pill inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium border transition-colors ${
                   inspectorOpen && inspectorDock === 'right'
-                    ? 'bg-[var(--cc-bg-elevated)] text-[var(--cc-text-primary)] border border-[var(--cc-border-default)]'
-                    : 'border border-transparent text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)]'
+                    ? 'bg-[var(--cc-accent-soft)] text-[var(--cc-accent)] border-[var(--cc-accent-border)]'
+                    : 'cc-btn-ghost border-transparent text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)]'
                 }`}
               >
                 <PanelRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -303,10 +303,10 @@ export function FlowToolbar({
                 onClick={() => {
                   if (inspectorOpen) onToggleInspector();
                 }}
-                className={`cc-touch-pill inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition-colors ${
+                className={`cc-touch-pill inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium border transition-colors ${
                   !inspectorOpen
-                    ? 'bg-[var(--cc-bg-elevated)] text-[var(--cc-text-primary)] border border-[var(--cc-border-default)]'
-                    : 'border border-transparent text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)]'
+                    ? 'bg-[var(--cc-accent-soft)] text-[var(--cc-accent)] border-[var(--cc-accent-border)]'
+                    : 'cc-btn-ghost border-transparent text-[var(--cc-text-muted)] hover:text-[var(--cc-text-primary)]'
                 }`}
               >
                 <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />

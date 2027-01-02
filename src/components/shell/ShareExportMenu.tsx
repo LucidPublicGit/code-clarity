@@ -22,7 +22,10 @@ import type { ThemeMode } from '@/lib/theme';
 import { ClarityTooltip } from '@/components/ui/ClarityTooltip';
 
 const menuItemBaseClass =
-  'w-full text-left px-3 py-2 rounded-lg transition-colors outline-none hover:bg-[var(--cc-bg-hover)] data-[highlighted]:bg-[var(--cc-bg-hover)]';
+  'w-full text-left px-3 py-2 rounded-lg border border-transparent transition-colors outline-none cursor-pointer hover:bg-[var(--cc-bg-hover)] data-[highlighted]:bg-[var(--cc-bg-hover)]';
+
+const menuRadioSelectedClass =
+  'bg-[var(--cc-accent-soft)] border-[var(--cc-accent-border)] hover:bg-[var(--cc-accent-soft)] data-[highlighted]:bg-[var(--cc-accent-soft)]';
 
 interface HeaderMenuShellProps {
   open: boolean;
@@ -53,7 +56,11 @@ function HeaderMenuShell({
         <Menu.Trigger
           aria-label={buttonLabel}
           aria-description={buttonDescription}
-          className="cc-btn-secondary cc-touch-pill inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs"
+          className={cn(
+            'cc-btn-ghost cc-touch-pill inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium',
+            open &&
+              'bg-[var(--cc-bg-elevated)] text-[var(--cc-text-primary)] border-[var(--cc-border-default)]'
+          )}
         >
           {triggerContent}
         </Menu.Trigger>
@@ -72,7 +79,7 @@ function HeaderMenuShell({
             className={cn(
               'cc-animate-modal w-[min(19rem,calc(100vw-1.5rem))] sm:w-76 max-h-[calc(100dvh-5rem)]',
               'overflow-y-auto cc-overscroll-contain rounded-xl border border-[var(--cc-border-default)]',
-              'bg-[var(--cc-bg-elevated)] shadow-2xl p-1.5 space-y-0.5 focus:outline-none'
+              'bg-[var(--cc-bg-surface)] shadow-xl p-1.5 space-y-0.5 focus:outline-none'
             )}
           >
             {children}
@@ -128,7 +135,7 @@ export function ShareExportMenu({
               <span
                 data-testid="share-dirty-indicator"
                 aria-hidden="true"
-                className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-[var(--cc-signal)] ring-1 ring-[var(--cc-bg-surface)]"
+                className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-[var(--cc-signal)] ring-1 ring-[var(--cc-bg-shell)]"
               />
             )}
           </span>
@@ -289,12 +296,23 @@ export function DisplayPreferencesMenu({
             value="guided"
             nativeButton
             render={<button type="button" />}
-            className={cn(menuItemBaseClass, 'flex items-start justify-between gap-2.5')}
+            className={cn(
+              menuItemBaseClass,
+              'flex items-start justify-between gap-2.5',
+              !isSkim && menuRadioSelectedClass
+            )}
           >
             <div className="flex items-start gap-2.5 min-w-0">
               <BookOpen className="w-4 h-4 text-[var(--cc-accent)] shrink-0 mt-0.5" />
               <div>
-                <div className="text-xs font-semibold text-[var(--cc-text-primary)]">Guided</div>
+                <div
+                  className={cn(
+                    'text-xs font-semibold',
+                    !isSkim ? 'text-[var(--cc-accent)]' : 'text-[var(--cc-text-primary)]'
+                  )}
+                >
+                  Guided
+                </div>
                 <div className="text-xs text-[var(--cc-text-muted)] mt-0.5">
                   Full mental models, analogies &amp; inline glossary underlines.
                 </div>
@@ -309,12 +327,26 @@ export function DisplayPreferencesMenu({
             value="skim"
             nativeButton
             render={<button type="button" />}
-            className={cn(menuItemBaseClass, 'flex items-start justify-between gap-2.5')}
+            className={cn(
+              menuItemBaseClass,
+              'flex items-start justify-between gap-2.5',
+              isSkim && menuRadioSelectedClass
+            )}
           >
             <div className="flex items-start gap-2.5 min-w-0">
-              <Zap className="w-4 h-4 text-[var(--cc-signal)] shrink-0 mt-0.5" />
+              <Zap
+                className={cn(
+                  'w-4 h-4 shrink-0 mt-0.5',
+                  isSkim ? 'text-[var(--cc-accent)]' : 'text-[var(--cc-signal)]'
+                )}
+              />
               <div>
-                <div className="text-xs font-semibold text-[var(--cc-text-primary)]">
+                <div
+                  className={cn(
+                    'text-xs font-semibold',
+                    isSkim ? 'text-[var(--cc-accent)]' : 'text-[var(--cc-text-primary)]'
+                  )}
+                >
                   Expert Skim
                 </div>
                 <div className="text-xs text-[var(--cc-text-muted)] mt-0.5">
@@ -347,9 +379,18 @@ export function DisplayPreferencesMenu({
             value="dark"
             nativeButton
             render={<button type="button" />}
-            className={cn(menuItemBaseClass, 'flex items-center justify-between gap-2.5')}
+            className={cn(
+              menuItemBaseClass,
+              'flex items-center justify-between gap-2.5',
+              theme === 'dark' && menuRadioSelectedClass
+            )}
           >
-            <div className="flex items-center gap-2.5 text-xs font-medium text-[var(--cc-text-primary)]">
+            <div
+              className={cn(
+                'flex items-center gap-2.5 text-xs font-medium',
+                theme === 'dark' ? 'text-[var(--cc-accent)]' : 'text-[var(--cc-text-primary)]'
+              )}
+            >
               <Moon className="w-3.5 h-3.5 text-[var(--cc-accent)] shrink-0" />
               <span>Dark Theme</span>
             </div>
@@ -362,10 +403,24 @@ export function DisplayPreferencesMenu({
             value="light"
             nativeButton
             render={<button type="button" />}
-            className={cn(menuItemBaseClass, 'flex items-center justify-between gap-2.5')}
+            className={cn(
+              menuItemBaseClass,
+              'flex items-center justify-between gap-2.5',
+              theme === 'light' && menuRadioSelectedClass
+            )}
           >
-            <div className="flex items-center gap-2.5 text-xs font-medium text-[var(--cc-text-primary)]">
-              <Sun className="w-3.5 h-3.5 text-[var(--cc-signal)] shrink-0" />
+            <div
+              className={cn(
+                'flex items-center gap-2.5 text-xs font-medium',
+                theme === 'light' ? 'text-[var(--cc-accent)]' : 'text-[var(--cc-text-primary)]'
+              )}
+            >
+              <Sun
+                className={cn(
+                  'w-3.5 h-3.5 shrink-0',
+                  theme === 'light' ? 'text-[var(--cc-accent)]' : 'text-[var(--cc-signal)]'
+                )}
+              />
               <span>Light / Projector Theme</span>
             </div>
             <Menu.RadioItemIndicator className="shrink-0">
@@ -444,7 +499,7 @@ export function StandaloneExportMenu({
                 <span
                   data-testid="standalone-export-dirty-indicator"
                   aria-hidden="true"
-                  className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-[var(--cc-signal)] ring-1 ring-[var(--cc-bg-surface)]"
+                  className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-[var(--cc-signal)] ring-1 ring-[var(--cc-bg-shell)]"
                 />
               )}
             </span>

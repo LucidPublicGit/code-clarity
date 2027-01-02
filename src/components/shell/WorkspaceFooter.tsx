@@ -53,7 +53,7 @@ export function WorkspaceFooter({
 
   if (persistenceError) {
     return (
-      <footer className="shrink-0 cc-safe-pb-1 cc-safe-px-3 border-t border-[var(--cc-danger)] bg-[var(--cc-bg-shell)] py-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+      <footer className="shrink-0 cc-safe-pb-1 cc-safe-px-3 border-t border-[var(--cc-danger)] bg-[var(--cc-bg-rail)] py-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
         <span role="alert" className="text-[var(--cc-danger)] flex-auto">{persistenceError}</span>
         {onRetrySave && <button type="button" className="cc-touch-pill underline" onClick={onRetrySave}>Retry save</button>}
         {onDownloadDraft && <button type="button" className="cc-touch-pill underline" onClick={onDownloadDraft}>Download draft</button>}
@@ -64,7 +64,7 @@ export function WorkspaceFooter({
   }
 
   return (
-    <footer className="shrink-0 min-h-7 cc-safe-pb-1 cc-safe-px-3 border-t border-[var(--cc-border-subtle)] bg-[var(--cc-bg-shell)] pt-1 flex items-center justify-between gap-2 text-[11px] text-[var(--cc-text-muted)]">
+    <footer className="shrink-0 min-h-7 cc-safe-pb-1 cc-safe-px-3 border-t border-[var(--cc-border-subtle)] bg-[var(--cc-bg-rail)] pt-1 flex items-center justify-between gap-2 text-[11px] text-[var(--cc-text-muted)]">
       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
         {onStatusClick ? (
           <button

@@ -394,9 +394,7 @@ export function LearningBlockList({
       }
 
       const innerCardShellReset =
-        block.type === 'callout'
-          ? '[&>*]:rounded-none [&>*]:border-t-0 [&>*]:border-r-0 [&>*]:border-b-0 [&>*]:shadow-none [&>*]:bg-transparent'
-          : '[&>*]:border-0 [&>*]:rounded-none [&>*]:shadow-none [&>*]:bg-transparent';
+        '[&>*]:border-0 [&>*]:rounded-none [&>*]:shadow-none [&>*]:bg-transparent';
 
       return (
         <div

@@ -257,7 +257,7 @@ function badgeStyle(tone: PaletteItem['badgeTone']): {
       };
     default:
       return {
-        backgroundColor: 'var(--cc-bg-surface)',
+        backgroundColor: 'var(--cc-bg-elevated)',
         borderColor: 'var(--cc-border-default)',
         color: 'var(--cc-text-muted)',
       };
@@ -547,7 +547,7 @@ export function CommandPalette({
       shortcut: formatShortcut('⌘J'),
       featuredInEmpty: true,
       keywords: 'ask ai agent assistant drawer generate explain prompt',
-      icon: <Sparkles className="w-4 h-4 shrink-0" style={{ color: 'var(--cc-accent)' }} />,
+      icon: <Sparkles className="w-4 h-4 shrink-0" style={{ color: 'var(--cc-violet)' }} />,
       onSelect: () => {
         onOpenAi();
         onClose();
@@ -590,7 +590,7 @@ export function CommandPalette({
         id: 'action:theme',
         group: 'actions',
         title: theme === 'light' ? 'Switch to Dark Theme' : 'Switch to Light Theme',
-        subtitle: 'Toggle between dark obsidian and light studio themes',
+        subtitle: 'Toggle between Dark Smoked Midnight and Light Alabaster themes',
         featuredInEmpty: true,
         keywords: 'theme dark light mode toggle appearance color',
         icon:
@@ -862,22 +862,16 @@ export function CommandPalette({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Backdrop
-          className="cc-animate-fade fixed inset-0 z-50 backdrop-blur-sm"
-          style={{ backgroundColor: 'var(--cc-scrim)' }}
-        />
+        <Dialog.Backdrop className="cc-animate-fade fixed inset-0 z-50 bg-[var(--cc-scrim)] backdrop-blur-sm" />
         <Dialog.Popup
           initialFocus={inputRef}
           data-command-palette="true"
           className={cn(
             'cc-animate-modal fixed inset-x-0 mx-auto top-[max(1rem,6dvh)] sm:top-[10dvh] z-50',
-            'w-[calc(100%-1.5rem)] max-w-2xl max-h-[80dvh] overflow-hidden rounded-xl shadow-2xl flex flex-col outline-none'
+            'w-[calc(100%-1.5rem)] max-w-2xl max-h-[80dvh] overflow-hidden rounded-2xl',
+            'border border-[var(--cc-border-strong)] bg-[var(--cc-bg-surface)] text-[var(--cc-text-primary)]',
+            'shadow-2xl flex flex-col outline-none'
           )}
-          style={{
-            backgroundColor: 'var(--cc-bg-elevated)',
-            border: '1px solid var(--cc-border-default)',
-            color: 'var(--cc-text-primary)',
-          }}
         >
           <Dialog.Title className="sr-only">Command palette</Dialog.Title>
           <Command
@@ -887,11 +881,8 @@ export function CommandPalette({
             className="flex flex-col min-h-0 flex-1 overflow-hidden"
           >
             {/* Search Input Row */}
-            <div
-              className="flex items-center gap-2.5 px-3.5 py-3 shrink-0 rounded-t-xl focus-within:ring-2 focus-within:ring-[var(--cc-accent)] focus-within:ring-inset transition-shadow"
-              style={{ borderBottom: '1px solid var(--cc-border-default)' }}
-            >
-              <Search className="w-4 h-4 shrink-0" style={{ color: 'var(--cc-text-muted)' }} />
+            <div className="group flex items-center gap-3 px-4 py-3.5 shrink-0 rounded-t-2xl border-b border-[var(--cc-border-default)] bg-[var(--cc-bg-shell)]/70 focus-within:ring-2 focus-within:ring-inset focus-within:ring-[var(--cc-focus-ring)] focus-within:border-b-[var(--cc-accent-border)] transition-colors">
+              <Search className="w-4 h-4 shrink-0 text-[var(--cc-text-muted)] group-focus-within:text-[var(--cc-accent)] transition-colors" />
               <Command.Input
                 ref={inputRef}
                 value={query}
@@ -911,11 +902,7 @@ export function CommandPalette({
                   }
                 }}
                 placeholder="Search files (file:42), concepts, risks, Q&A, or commands…"
-                className="flex-1 bg-transparent text-sm outline-none focus-visible:outline-none placeholder:opacity-70"
-                style={{
-                  color: 'var(--cc-text-primary)',
-                  border: 'none',
-                }}
+                className="flex-1 bg-transparent text-sm text-[var(--cc-text-primary)] placeholder:text-[var(--cc-text-muted)] border-0 outline-none focus-visible:outline-none"
               />
               {query && (
                 <button
@@ -925,13 +912,12 @@ export function CommandPalette({
                     inputRef.current?.focus();
                   }}
                   aria-label="Clear search"
-                  className="min-w-6 min-h-6 inline-flex items-center justify-center p-1 rounded-md transition-colors hover:opacity-100 opacity-75"
-                  style={{ color: 'var(--cc-text-muted)' }}
+                  className="cc-btn-ghost min-w-6 min-h-6 inline-flex items-center justify-center p-1 text-[var(--cc-text-muted)]"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               )}
-              <kbd className="cc-kbd cc-desktop-kbd">Esc</kbd>
+              <kbd className="cc-kbd cc-desktop-kbd font-mono">Esc</kbd>
             </div>
 
             {/* Results List */}
@@ -947,10 +933,10 @@ export function CommandPalette({
               className="flex-1 overflow-y-auto cc-scroll-thin cc-overscroll-contain py-2"
             >
               <Command.Empty className="px-4 py-10 text-center">
-                <p className="text-sm font-medium" style={{ color: 'var(--cc-text-secondary)' }}>
+                <p className="text-sm font-medium text-[var(--cc-text-secondary)]">
                   No matching files, steps, concepts, or actions
                 </p>
-                <p className="mt-1 text-xs" style={{ color: 'var(--cc-text-muted)' }}>
+                <p className="mt-1 text-xs text-[var(--cc-text-muted)]">
                   Try a file name, <span className="cc-inline-code">Filename.cpp:42</span>, a concept, or a tab name.
                 </p>
               </Command.Empty>
@@ -961,11 +947,11 @@ export function CommandPalette({
                   heading={section.label}
                   className={cn(
                     'mb-2 last:mb-0',
-                    '[&_[cmdk-group-heading]]:px-3.5 [&_[cmdk-group-heading]]:py-1.5',
+                    '[&_[cmdk-group-heading]]:px-4 [&_[cmdk-group-heading]]:py-1.5',
                     '[&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-mono',
                     '[&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider',
                     '[&_[cmdk-group-heading]]:text-[var(--cc-text-muted)]',
-                    '[&_[cmdk-group-items]]:px-1.5'
+                    '[&_[cmdk-group-items]]:px-2'
                   )}
                 >
                   {section.items.map((item) => {
@@ -977,45 +963,38 @@ export function CommandPalette({
                         value={item.id}
                         onSelect={() => item.onSelect()}
                         className={cn(
-                          'group w-full text-left flex items-center gap-3 px-2.5 py-2 rounded-lg border border-transparent transition-colors cursor-pointer select-none',
-                          'data-[selected=true]:bg-[var(--cc-bg-hover)] data-[selected=true]:border-[var(--cc-accent-border)]'
+                          'group w-full text-left flex items-center gap-3 px-2.5 py-2 rounded-xl border border-transparent transition-colors cursor-pointer select-none',
+                          'hover:bg-[var(--cc-bg-hover)]',
+                          'data-[selected=true]:bg-[var(--cc-accent-soft)] data-[selected=true]:border-[var(--cc-accent-border)]'
                         )}
                       >
-                        <span
-                          className="flex items-center justify-center w-6 h-6 rounded-md shrink-0"
-                          style={{ backgroundColor: 'var(--cc-bg-surface)' }}
-                        >
+                        <span className="flex items-center justify-center w-6 h-6 shrink-0">
                           {item.icon}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span
-                            className="block text-sm font-medium truncate"
-                            style={{ color: 'var(--cc-text-primary)' }}
-                          >
+                          <span className="block text-sm font-medium truncate text-[var(--cc-text-primary)]">
                             {item.title}
                           </span>
                           {item.subtitle && (
-                            <span
-                              className="block text-xs truncate mt-0.5"
-                              style={{ color: 'var(--cc-text-muted)' }}
-                            >
+                            <span className="block text-xs truncate mt-0.5 text-[var(--cc-text-muted)] group-data-[selected=true]:text-[var(--cc-text-secondary)]">
                               {item.subtitle}
                             </span>
                           )}
                         </span>
                         {item.badge && pill && (
                           <span
-                            className="shrink-0 text-[10px] font-mono px-1.5 py-0.5 rounded border"
+                            className="shrink-0 text-[10px] font-mono px-1.5 py-0.5 rounded-md border"
                             style={pill}
                           >
                             {item.badge}
                           </span>
                         )}
-                        {item.shortcut && <kbd className="cc-kbd cc-desktop-kbd shrink-0">{item.shortcut}</kbd>}
-                        <CornerDownLeft
-                          className="hidden group-data-[selected=true]:block w-3.5 h-3.5 shrink-0 cc-desktop-kbd"
-                          style={{ color: 'var(--cc-accent)' }}
-                        />
+                        {item.shortcut && (
+                          <kbd className="cc-kbd cc-desktop-kbd font-mono shrink-0">
+                            {item.shortcut}
+                          </kbd>
+                        )}
+                        <CornerDownLeft className="hidden group-data-[selected=true]:block w-3.5 h-3.5 shrink-0 cc-desktop-kbd text-[var(--cc-accent)]" />
                       </Command.Item>
                     );
                   })}
@@ -1024,31 +1003,24 @@ export function CommandPalette({
             </Command.List>
 
             {/* Footer Hints */}
-            <div
-              className="px-3.5 py-2 flex items-center justify-between gap-3 text-[11px] shrink-0"
-              style={{
-                backgroundColor: 'var(--cc-bg-surface)',
-                borderTop: '1px solid var(--cc-border-subtle)',
-                color: 'var(--cc-text-muted)',
-              }}
-            >
+            <div className="px-4 py-2.5 flex items-center justify-between gap-3 text-[11px] shrink-0 bg-[var(--cc-bg-shell)] border-t border-[var(--cc-border-subtle)] text-[var(--cc-text-muted)]">
               <div className="flex items-center gap-3 flex-wrap">
                 <span className="inline-flex items-center gap-1">
-                  <kbd className="cc-kbd">↑</kbd>
-                  <kbd className="cc-kbd">↓</kbd>
+                  <kbd className="cc-kbd font-mono">↑</kbd>
+                  <kbd className="cc-kbd font-mono">↓</kbd>
                   <span>Navigate</span>
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <kbd className="cc-kbd">↵</kbd>
+                  <kbd className="cc-kbd font-mono">↵</kbd>
                   <span>Open</span>
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <kbd className="cc-kbd">?</kbd>
+                  <kbd className="cc-kbd font-mono">?</kbd>
                   <span>Shortcuts</span>
                 </span>
               </div>
               <span className="hidden sm:inline font-mono">
-                Tip: <span style={{ color: 'var(--cc-text-secondary)' }}>file.cpp:42</span> jumps to line
+                Tip: <span className="text-[var(--cc-text-secondary)]">file.cpp:42</span> jumps to line
               </span>
             </div>
           </Command>
