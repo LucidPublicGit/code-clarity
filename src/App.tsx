@@ -900,6 +900,7 @@ export function App() {
                     onJumpToQa={handleOpenQa}
                     onOpenAuditRisks={() => handleOpenAudit('assumptions')}
                     onOpenInDiff={handleOpenDiff}
+                    onOpenFlowGraph={handleOpenFlowGraph}
                     onOpenImport={() => setImportState({ open: true, mode: 'load' })}
                     onAskAboutCode={(prompt, label) => openAiWithPrompt(prompt, label)}
                     onAddQaAtLine={handleAddQaAtLine}

@@ -751,6 +751,7 @@ function StandaloneViewer({ baseDoc, theme, onToggleTheme }: StandaloneViewerPro
                 onJumpToQa={handleOpenQa}
                 onOpenAuditRisks={() => handleOpenAudit('assumptions')}
                 onOpenInDiff={handleOpenDiff}
+                onOpenFlowGraph={handleOpenVisibleFlowGraph}
                 onAskAboutCode={(prompt, label) => openAiWithPrompt(prompt, label)}
                 onAddQaAtLine={handleAddQaAtLine}
                 onCreateQaInline={review.handleAddQa}

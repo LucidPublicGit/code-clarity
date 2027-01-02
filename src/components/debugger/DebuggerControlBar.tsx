@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef, useState, type RefObject } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react';
 import {
   AlertTriangle,
   Brain,
   ChevronDown,
   ChevronUp,
   FileDiff,
+  GitFork,
   Loader2,
   PanelLeftClose,
   PanelLeftOpen,
@@ -27,6 +28,17 @@ import { ClarityTooltip } from '@/components/ui/ClarityTooltip';
 import { FilePathLabel } from '../ScrollAffordance';
 import { FileTriageControls, ViewportToolsCluster } from './CodeViewportToolbar';
 import type { UnifiedHunkHeader } from './codeViewportHelpers';
+import {
+  computeStepFlowEntries,
+  formatMethodCall,
+  type FlowTransitionKind,
+  type StepFlowEntry,
+} from './executionFlow';
+import {
+  BOUNDARY_SHIFT_BADGE_CLASS,
+  FlowTransitionIcon,
+  getFlowTransitionVisual,
+} from './flowVisuals';
 import { DEFAULT_RECHECK_REASON, type DiffDisplayMode, type MobilePane } from './types';
 
 export interface DebuggerUnifiedViewportToolbarProps {
@@ -74,6 +86,7 @@ export interface DebuggerControlBarProps {
   predictMode?: boolean;
   preferredDiffLine?: number;
   viewportToolbar?: DebuggerUnifiedViewportToolbarProps;
+  stepFlowEntries?: readonly StepFlowEntry[];
   onTogglePredictMode?: () => void;
   onToggleLeftRail: () => void;
   onToggleRightRail: () => void;
@@ -85,6 +98,7 @@ export interface DebuggerControlBarProps {
   onGenerateTraces?: () => void;
   onEditStep: () => void;
   onOpenInDiff?: (fileId: string, line?: number) => void;
+  onOpenFlowGraph?: () => void;
 }
 
 export function DebuggerControlBar({
@@ -108,6 +122,7 @@ export function DebuggerControlBar({
   predictMode = false,
   preferredDiffLine,
   viewportToolbar,
+  stepFlowEntries,
   onTogglePredictMode,
   onToggleLeftRail,
   onToggleRightRail,
@@ -119,6 +134,7 @@ export function DebuggerControlBar({
   onGenerateTraces,
   onEditStep,
   onOpenInDiff,
+  onOpenFlowGraph,
 }: DebuggerControlBarProps) {
   const [goalExpanded, setGoalExpanded] = useState(false);
   const [stepPickerOpen, setStepPickerOpen] = useState(false);
@@ -127,6 +143,10 @@ export function DebuggerControlBar({
   const stepPickerPopoverRef = useRef<HTMLDivElement | null>(null);
   const stepPickerFocusFirstRef = useRef(false);
   const stepPickerMenuId = useId();
+  const resolvedFlowEntries = useMemo(
+    () => stepFlowEntries ?? computeStepFlowEntries(activeTrace, activeFile ? [activeFile] : []),
+    [stepFlowEntries, activeTrace, activeFile]
+  );
 
   useEffect(() => {
     setGoalExpanded(false);
@@ -176,6 +196,7 @@ export function DebuggerControlBar({
     };
   }, [stepPickerOpen]);
 
+  const isPinpointPicking = Boolean(viewportToolbar?.isPinpointPicking);
   const traceDescription = activeTrace?.description?.trim() ?? '';
   const hasScenarioGoal = Boolean(activeTrace && traceDescription);
   const hasAnyStepRecheck = steps.some((step) => step.needsRecheck);
@@ -216,7 +237,7 @@ export function DebuggerControlBar({
       <div
         data-testid={viewportToolbar ? 'code-viewport-toolbar' : undefined}
         data-unified-debugger-toolbar={viewportToolbar ? 'true' : undefined}
-        className="px-2 sm:px-2.5 py-1 flex flex-wrap lg:flex-nowrap items-center justify-between gap-x-1.5 gap-y-1"
+        className="relative px-2 sm:px-2.5 py-1 flex flex-wrap lg:flex-nowrap items-center justify-between gap-x-1.5 gap-y-1"
       >
         <div className="flex items-center gap-1 min-w-0 flex-1">
           <ClarityTooltip
@@ -418,7 +439,7 @@ export function DebuggerControlBar({
               </ClarityTooltip>
 
               {/* Compact Inline Step X / N ▾ Step-Picker Popover */}
-              <div ref={stepPickerContainerRef} className="relative inline-flex">
+              <div ref={stepPickerContainerRef} className="static sm:relative inline-flex">
                 <ClarityTooltip label="Jump to any execution step">
                   <button
                     ref={stepPickerTriggerRef}
@@ -530,32 +551,70 @@ export function DebuggerControlBar({
                           : (idx - 1 + buttons.length) % buttons.length;
                       buttons[nextIdx]?.focus();
                     }}
-                    className="cc-animate-fade absolute right-0 top-full mt-1 z-40 w-[min(24rem,calc(100vw-1.5rem))] max-h-[min(60dvh,24rem)] overflow-y-auto rounded-lg border border-[var(--cc-border-strong)] bg-[var(--cc-bg-elevated)] shadow-xl p-1.5"
+                    className="cc-animate-fade absolute inset-x-3 sm:inset-x-auto sm:right-0 top-full mt-1 z-40 sm:w-[min(26rem,calc(100vw-1.5rem))] max-h-[min(60dvh,24rem)] overflow-y-auto rounded-lg border border-[var(--cc-border-strong)] bg-[var(--cc-bg-elevated)] shadow-xl p-1.5"
                   >
                     <div className="flex items-center justify-between gap-2 px-2 py-1 mb-1 border-b border-[var(--cc-border-subtle)]">
-                      <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--cc-text-muted)]">
+                      <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--cc-text-muted)] truncate">
                         Execution Steps ({steps.length})
                       </span>
-                      <span className="text-[10px] font-mono text-[var(--cc-text-muted)] tabular-nums">
-                        ↑/↓ · Esc
-                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {onOpenFlowGraph && (
+                          <button
+                            type="button"
+                            data-testid="step-picker-open-flow-graph"
+                            onClick={() => {
+                              setStepPickerOpen(false);
+                              onOpenFlowGraph();
+                            }}
+                            className="cc-touch-pill inline-flex items-center gap-1 min-h-[24px] px-1.5 py-0.5 rounded border border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] text-[10.5px] font-medium text-[var(--cc-accent)] hover:border-[var(--cc-accent)] hover:bg-[var(--cc-bg-hover)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-focus-ring)]"
+                          >
+                            <GitFork className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                            <span>Flow Graph</span>
+                          </button>
+                        )}
+                        <span className="text-[10px] font-mono text-[var(--cc-text-muted)] tabular-nums">
+                          ↑/↓ · Esc
+                        </span>
+                      </div>
                     </div>
                     <div className="flex flex-col gap-0.5">
                       {steps.map((step, idx) => {
                         const active = idx === safeStepIdx;
                         const passed = idx < safeStepIdx;
+                        const entry = resolvedFlowEntries[idx];
+                        const depth = entry?.depth ?? 0;
+                        const cappedDepth = Math.min(depth, 3);
+                        const transitionKind: FlowTransitionKind =
+                          entry?.transition.kind ?? (idx === 0 ? 'start' : 'same-fn');
+                        const transitionVisual = getFlowTransitionVisual(transitionKind);
+                        const transitionLabel =
+                          entry?.transition.label ?? (idx === 0 ? 'Entry' : 'Continues');
+                        const transitionDetail = entry?.transition.detail ?? step.title;
+                        const methodName = entry?.activeFrame.symbol.method;
+                        const ownerName = entry?.activeFrame.symbol.owner ?? null;
+                        const fullSymbol = entry?.activeFrame.symbol.full;
+                        const fileLabel = entry
+                          ? entry.fileExists
+                            ? entry.fileLabel
+                            : shortName(entry.activeFrame.frame.fileName) || entry.fileLabel
+                          : shortName(step.fileId) || step.fileId;
+                        const boundaryShift = entry?.transition.boundaryShift ?? null;
+
                         return (
                           <button
                             key={step.id}
                             type="button"
                             data-step-picker-item="true"
+                            data-step-depth={depth}
+                            data-transition-kind={transitionKind}
                             aria-current={active ? 'step' : undefined}
+                            style={{ paddingLeft: `${8 + cappedDepth * 12}px` }}
                             onClick={() => {
                               onSelectStep(idx);
                               setStepPickerOpen(false);
                               requestAnimationFrame(() => stepPickerTriggerRef.current?.focus());
                             }}
-                            className={`w-full text-left rounded-md px-2 py-1.5 border transition-colors cursor-pointer space-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-focus-ring)] ${
+                            className={`relative w-full text-left rounded-md pr-2 py-1.5 border transition-colors cursor-pointer space-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-focus-ring)] ${
                               active
                                 ? 'border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] text-[var(--cc-text-primary)] font-semibold'
                                 : passed
@@ -563,6 +622,18 @@ export function DebuggerControlBar({
                                   : 'border-transparent bg-transparent text-[var(--cc-text-secondary)] hover:bg-[var(--cc-bg-hover)] hover:text-[var(--cc-text-primary)]'
                             }`}
                           >
+                            {cappedDepth > 0 && (
+                              <span
+                                aria-hidden="true"
+                                data-step-depth-connector="true"
+                                style={{ left: `${cappedDepth * 12}px` }}
+                                className={`pointer-events-none absolute top-1.5 bottom-1.5 w-[2px] rounded-full ${
+                                  active
+                                    ? 'bg-[var(--cc-accent)]/70'
+                                    : 'bg-[var(--cc-border-strong)]/60'
+                                }`}
+                              />
+                            )}
                             <div className="flex items-center justify-between gap-2">
                               <div className="min-w-0 flex-1 flex items-center gap-1.5">
                                 <span
@@ -574,9 +645,55 @@ export function DebuggerControlBar({
                                 >
                                   {idx + 1}.
                                 </span>
+                                <span
+                                  title={transitionDetail}
+                                  aria-hidden="true"
+                                  className="inline-flex items-center justify-center shrink-0"
+                                >
+                                  <FlowTransitionIcon
+                                    kind={transitionKind}
+                                    className={
+                                      transitionKind === 'start'
+                                        ? 'w-2.5 h-2.5 fill-current shrink-0'
+                                        : 'w-3 h-3 shrink-0'
+                                    }
+                                  />
+                                </span>
                                 <span className="text-xs truncate">{step.title}</span>
                               </div>
                               <span className="cc-meta-tag text-[10px] shrink-0">{step.phase}</span>
+                            </div>
+                            <div className="flex items-center gap-1.5 pl-4 min-w-0 text-[10.5px] font-normal">
+                              <span
+                                className={`text-[10px] font-medium shrink-0 ${transitionVisual.textClassName}`}
+                                title={transitionDetail}
+                              >
+                                {transitionLabel}
+                              </span>
+                              {methodName && (
+                                <span
+                                  title={ownerName ? `${ownerName} · ${fullSymbol}` : fullSymbol}
+                                  className={`font-mono font-semibold truncate max-w-[11rem] ${
+                                    active
+                                      ? 'text-[var(--cc-accent)]'
+                                      : 'text-[var(--cc-text-primary)]'
+                                  }`}
+                                >
+                                  {formatMethodCall(methodName)}
+                                </span>
+                              )}
+                              <span className="font-mono text-[10px] text-[var(--cc-text-muted)] tabular-nums truncate">
+                                {isPinpointPicking ? fileLabel : `${fileLabel}:L${step.startLine}`}
+                              </span>
+                              {boundaryShift && (
+                                <span
+                                  data-step-boundary-shift="true"
+                                  title={`Module boundary: ${boundaryShift.from} → ${boundaryShift.to}`}
+                                  className={`ml-auto shrink-0 px-1 py-px rounded border ${BOUNDARY_SHIFT_BADGE_CLASS} font-mono text-[9.5px] leading-tight`}
+                                >
+                                  {boundaryShift.to}
+                                </span>
+                              )}
                             </div>
                             {step.needsRecheck && (
                               <div className="flex items-start gap-1 text-[10.5px] text-[var(--cc-signal)] leading-snug pl-4">
@@ -770,7 +887,11 @@ export function DebuggerControlBar({
             [
               ['code', 'Code', activeFile ? shortName(activeFile.path) : undefined],
               ['inspector', 'Inspector', currentStep ? `S${safeStepIdx + 1}` : undefined],
-              ['files', 'Files & Stack', String(fileCount)],
+              [
+                'files',
+                steps.length > 0 ? 'Flow & Files' : 'Files',
+                steps.length > 0 ? String(steps.length) : String(fileCount),
+              ],
             ] as const
           ).map(([paneId, label, badge], idx, arr) => {
             const active = mobilePane === paneId;

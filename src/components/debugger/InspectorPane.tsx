@@ -11,16 +11,19 @@ import {
   Crosshair,
   Eye,
   EyeOff,
+  FileCode2,
   FileDiff,
   Flag,
   GitBranch,
   HelpCircle,
+  Layers,
   Lightbulb,
   Loader2,
   Pencil,
   RotateCcw,
   Sparkles,
   Variable,
+  Workflow,
   X,
 } from 'lucide-react';
 import type {
@@ -29,6 +32,7 @@ import type {
   ConceptBreakdown,
   DebugTrace,
   QAItem,
+  StackFrame,
   TraceBranch,
   TraceStep,
 } from '@shared/schema';
@@ -55,9 +59,21 @@ import { useIsDesktop } from '../shell/useIsDesktop';
 import {
   DEFAULT_RECHECK_REASON,
   formatPinpointDirectionHint,
+  type FocusedLineState,
   type MobilePane,
   type PinpointChallengeState,
 } from './types';
+import {
+  computeStepFlowEntries,
+  findInspectedCallerFrame,
+  formatMethodCall,
+  type StepFlowEntry,
+} from './executionFlow';
+import {
+  BOUNDARY_SHIFT_BADGE_CLASS,
+  FlowTransitionIcon,
+  getFlowTransitionVisual,
+} from './flowVisuals';
 import { VariableTimeline, WatchScopeBadge } from './VariableTimeline';
 
 export interface InspectorPaneProps {
@@ -73,11 +89,14 @@ export interface InspectorPaneProps {
   isAuthorMode: boolean;
   canUpdateTrace: boolean;
   generatingTraces?: boolean;
+  showLeftRail?: boolean;
   showRightRail: boolean;
   mobilePane: MobilePane;
   predictMode?: boolean;
   stepRevealed?: boolean;
   pinpointChallenge?: PinpointChallengeState | null;
+  stepFlowEntries?: readonly StepFlowEntry[];
+  focusedLine?: FocusedLineState | null;
   panelId?: string;
   tabId?: string;
   onGenerateTraces?: () => void;
@@ -88,6 +107,8 @@ export interface InspectorPaneProps {
   onRetryPinpoint?: () => void;
   onCancelPinpoint?: () => void;
   onSelectStep?: (index: number) => void;
+  onSelectStackFrame?: (frame: StackFrame) => void;
+  onOpenFlowGraph?: () => void;
   onMarkStepVerified: () => void;
   onEditStep: () => void;
   onAskAboutCode: (prompt: string, contextLabel: string) => void;
@@ -112,11 +133,14 @@ export function InspectorPane({
   isAuthorMode,
   canUpdateTrace,
   generatingTraces = false,
+  showLeftRail = true,
   showRightRail,
   mobilePane,
   predictMode = false,
   stepRevealed = false,
   pinpointChallenge = null,
+  stepFlowEntries,
+  focusedLine = null,
   panelId = 'debugger-pane-inspector',
   tabId = 'debugger-pane-tab-inspector',
   onGenerateTraces,
@@ -127,6 +151,8 @@ export function InspectorPane({
   onRetryPinpoint,
   onCancelPinpoint,
   onSelectStep,
+  onSelectStackFrame,
+  onOpenFlowGraph,
   onMarkStepVerified,
   onEditStep,
   onAskAboutCode,
@@ -154,6 +180,17 @@ export function InspectorPane({
   const stepKey = `${activeTrace?.id ?? ''}:${currentStep?.id ?? ''}:${safeStepIdx}`;
   const isMasked = Boolean(predictMode && !stepRevealed);
   const traceSteps = activeTrace?.steps ?? [];
+  const effectiveFlowEntries = useMemo(
+    () =>
+      stepFlowEntries ?? computeStepFlowEntries(activeTrace, activeFile ? [activeFile] : []),
+    [stepFlowEntries, activeTrace, activeFile]
+  );
+  const currentFlowEntry = effectiveFlowEntries[safeStepIdx] ?? null;
+  const nextFlowEntry = effectiveFlowEntries[safeStepIdx + 1] ?? null;
+  const inspectedCallerFrame = useMemo(
+    () => findInspectedCallerFrame(currentFlowEntry, focusedLine),
+    [currentFlowEntry, focusedLine]
+  );
   const hasPinpointCheck = Boolean(currentStep?.checkPrompt?.pinpoint);
   const isStepPinpointActive = Boolean(
     hasPinpointCheck &&
@@ -412,10 +449,15 @@ export function InspectorPane({
         }
       : null;
 
+  const isStepPinpointPicking = Boolean(
+    isStepPinpointActive &&
+      (pinpointChallenge?.status === 'picking' || pinpointChallenge?.status === 'miss')
+  );
   const isExternalPinpointPicking = Boolean(
     isExternalPinpointActive &&
-      (pinpointChallenge!.status === 'picking' || pinpointChallenge!.status === 'miss')
+      (pinpointChallenge?.status === 'picking' || pinpointChallenge?.status === 'miss')
   );
+  const isAnyPinpointPicking = isStepPinpointPicking || isExternalPinpointPicking;
   const externalPinpointLine =
     isExternalPinpointActive && pinpointChallenge
       ? (pinpointChallenge.pickedLine ?? pinpointChallenge.targetLines[0] ?? null)
@@ -673,10 +715,94 @@ export function InspectorPane({
                     Step {safeStepIdx + 1} · {currentStep.phase}
                   </span>
                 </div>
-                <span className="text-xs font-mono text-[var(--cc-text-muted)] tabular-nums">
-                  L{currentStep.startLine}–L{currentStep.endLine}
-                </span>
+                {!isAnyPinpointPicking && (
+                  <span className="text-xs font-mono text-[var(--cc-text-muted)] tabular-nums">
+                    L{currentStep.startLine}–L{currentStep.endLine}
+                  </span>
+                )}
               </div>
+
+              {currentFlowEntry && !isAnyPinpointPicking && (() => {
+                const { transition, activeFrame } = currentFlowEntry;
+                const transitionVisual = getFlowTransitionVisual(transition.kind);
+                const activeMethodLabel = formatMethodCall(activeFrame.symbol.method);
+
+                return (
+                  <div
+                    data-testid="inspector-flow-transition"
+                    className={`rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] flex flex-wrap items-center gap-1.5 text-[11px] leading-snug ${
+                      isSkimMode ? 'px-2 py-1' : 'px-2.5 py-1.5'
+                    }`}
+                  >
+                    {transition.fromStepIndex !== null ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={!onSelectStep}
+                          onClick={() => onSelectStep?.(transition.fromStepIndex!)}
+                          title={
+                            transition.fromMethod
+                              ? `Return to Step ${transition.fromStepIndex + 1} (${formatMethodCall(transition.fromMethod)})`
+                              : `Return to Step ${transition.fromStepIndex + 1}`
+                          }
+                          className="cc-touch-pill min-h-[24px] inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-[var(--cc-border-default)] bg-[var(--cc-bg-elevated)] font-mono text-[10.5px] font-semibold tabular-nums text-[var(--cc-text-secondary)] hover:text-[var(--cc-text-primary)] hover:border-[var(--cc-accent-border)] hover:bg-[var(--cc-accent-soft)] disabled:opacity-70 disabled:cursor-default transition-colors shrink-0"
+                        >
+                          <span>From S{transition.fromStepIndex + 1}</span>
+                        </button>
+                        <span className="inline-flex items-center gap-1 min-w-0">
+                          <FlowTransitionIcon kind={transition.kind} />
+                          <span className={`${transitionVisual.textClassName} shrink-0`}>
+                            {transition.label}
+                          </span>
+                          <span
+                            className="font-mono text-[11px] font-semibold text-[var(--cc-text-primary)] truncate"
+                            title={activeFrame.symbol.full}
+                          >
+                            {activeMethodLabel}
+                          </span>
+                        </span>
+                      </>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 min-w-0">
+                        <FlowTransitionIcon kind={transition.kind} />
+                        <span
+                          className={`font-mono text-[10.5px] font-medium ${transitionVisual.textClassName} shrink-0`}
+                        >
+                          Entry ·
+                        </span>
+                        <span
+                          className="font-mono text-[11px] font-semibold text-[var(--cc-text-primary)] truncate"
+                          title={activeFrame.symbol.full}
+                        >
+                          {activeMethodLabel}
+                        </span>
+                      </span>
+                    )}
+
+                    {transition.boundaryShift && (
+                      <span
+                        data-testid="inspector-boundary-shift"
+                        title={`Execution boundary shift: ${transition.boundaryShift.from} → ${transition.boundaryShift.to}`}
+                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border ${BOUNDARY_SHIFT_BADGE_CLASS} font-mono text-[10px] font-semibold leading-none max-w-full truncate`}
+                      >
+                        <span className="truncate">
+                          {transition.boundaryShift.from} → {transition.boundaryShift.to}
+                        </span>
+                      </span>
+                    )}
+
+                    {transition.fileChanged && (
+                      <span
+                        title={`Switched file to ${currentFlowEntry.fileLabel}`}
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border border-[var(--cc-border-default)] bg-[var(--cc-bg-elevated)] text-[var(--cc-text-muted)] font-mono text-[10px] font-medium leading-none shrink-0"
+                      >
+                        <FileCode2 className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                        <span>File jump</span>
+                      </span>
+                    )}
+                  </div>
+                );
+              })()}
 
               {currentStep.needsRecheck && (
                 <div
@@ -729,6 +855,75 @@ export function InspectorPane({
                   compact
                   className="text-xs text-[var(--cc-text-secondary)] leading-relaxed"
                 />
+              )}
+
+              {(!showLeftRail || !isDesktop) &&
+                currentFlowEntry &&
+                currentFlowEntry.framesTopDown.length > 0 &&
+                !isAnyPinpointPicking && (
+                <nav
+                  aria-label="Call chain"
+                  data-testid="inspector-compact-call-chain"
+                  className={`rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] flex flex-wrap items-center gap-1 ${
+                    isSkimMode ? 'px-2 py-1' : 'px-2.5 py-1.5'
+                  }`}
+                >
+                  <span
+                    className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider text-[var(--cc-text-muted)] mr-0.5 shrink-0"
+                    title="Execution call chain (entry to active frame)"
+                  >
+                    <Layers className="w-3 h-3 text-[var(--cc-signal)] shrink-0" aria-hidden="true" />
+                    <span>Chain</span>
+                  </span>
+                  {currentFlowEntry.framesTopDown.map((node, idx) => {
+                    const isInspected = inspectedCallerFrame === node;
+                    const methodLabel = formatMethodCall(node.symbol.method);
+                    const frameTitle = `${node.role}: ${node.symbol.full} (${node.frame.fileName}:${node.frame.line})${
+                      node.isExternal ? ' — external to changelist' : ''
+                    }`;
+                    return (
+                      <span
+                        key={`${node.frame.fileId}:${node.frame.line}:${node.fnKey}:${node.originalIndex}`}
+                        className="inline-flex items-center gap-1 min-w-0 max-w-full"
+                      >
+                        {idx > 0 && (
+                          <ChevronRight
+                            className="w-2.5 h-2.5 text-[var(--cc-text-faint)] shrink-0"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <button
+                          type="button"
+                          disabled={!onSelectStackFrame}
+                          onClick={() => onSelectStackFrame?.(node.frame)}
+                          aria-current={
+                            isInspected
+                              ? 'location'
+                              : node.isActiveLeaf && !inspectedCallerFrame
+                                ? 'step'
+                                : undefined
+                          }
+                          title={frameTitle}
+                          className={`cc-touch-pill min-h-[24px] inline-flex items-center gap-1 px-1.5 py-0.5 rounded border font-mono text-[10.5px] leading-none transition-colors max-w-[160px] disabled:cursor-default ${
+                            isInspected
+                              ? 'border-[var(--cc-accent-border)] bg-[var(--cc-accent-soft)] text-[var(--cc-accent)] font-semibold'
+                              : node.isActiveLeaf
+                                ? 'border-[var(--cc-signal-border)] bg-[var(--cc-signal-soft)] text-[var(--cc-text-primary)] font-semibold'
+                                : 'border-[var(--cc-border-subtle)] bg-[var(--cc-bg-elevated)] text-[var(--cc-text-secondary)] hover:text-[var(--cc-text-primary)] hover:border-[var(--cc-border-default)] hover:bg-[var(--cc-bg-hover)]'
+                          } ${node.isExternal ? 'border-dashed opacity-80' : ''}`}
+                        >
+                          {node.isActiveLeaf && (
+                            <span
+                              className="w-1.5 h-1.5 rounded-full bg-[var(--cc-signal)] shrink-0"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span className="truncate">{methodLabel}</span>
+                        </button>
+                      </span>
+                    );
+                  })}
+                </nav>
               )}
 
               {isMasked && !currentStep.checkPrompt ? (
@@ -836,6 +1031,126 @@ export function InspectorPane({
                   onCancelPinpoint={onCancelPinpoint}
                   onResolvedChange={setCheckResolved}
                 />
+              )}
+
+              {/* Clickable Next Step / End of Trace Flow Footer */}
+              {onSelectStep && traceSteps.length > 1 && (
+                nextFlowEntry ? (
+                  isMasked ? (
+                    <button
+                      type="button"
+                      data-testid="inspector-next-step-preview"
+                      data-predict-masked="true"
+                      aria-label={`Advance to Step ${nextFlowEntry.stepIndex + 1} (details hidden in Predict Mode)`}
+                      onClick={() => onSelectStep(nextFlowEntry.stepIndex)}
+                      className={`w-full text-left rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] hover:bg-[var(--cc-bg-elevated)] hover:border-[var(--cc-violet-border)] transition-colors group min-h-[24px] flex items-center justify-between gap-2 ${
+                        isSkimMode ? 'px-2.5 py-1.5' : 'px-3 py-2'
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] leading-snug">
+                          <span className="font-mono font-semibold tabular-nums text-[var(--cc-violet)] shrink-0">
+                            Next · S{nextFlowEntry.stepIndex + 1}
+                          </span>
+                        </div>
+                        <div className="text-xs text-[var(--cc-text-muted)] group-hover:text-[var(--cc-text-secondary)] truncate transition-colors inline-flex items-center gap-1.5 max-w-full">
+                          <EyeOff
+                            className="w-3 h-3 text-[var(--cc-violet)] shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">
+                            Hidden in Predict Mode — click to advance
+                          </span>
+                        </div>
+                      </div>
+                      <ArrowRight
+                        className="w-3.5 h-3.5 text-[var(--cc-text-muted)] group-hover:text-[var(--cc-violet)] group-hover:translate-x-0.5 transition-all shrink-0"
+                        aria-hidden="true"
+                      />
+                    </button>
+                  ) : (
+                    (() => {
+                      const nextTransitionVisual = getFlowTransitionVisual(
+                        nextFlowEntry.transition.kind
+                      );
+                      const nextMethodLabel = formatMethodCall(
+                        nextFlowEntry.activeFrame.symbol.method
+                      );
+                      return (
+                        <button
+                          type="button"
+                          data-testid="inspector-next-step-preview"
+                          onClick={() => onSelectStep(nextFlowEntry.stepIndex)}
+                          className={`w-full text-left rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] hover:bg-[var(--cc-bg-elevated)] hover:border-[var(--cc-accent-border)] transition-colors group min-h-[24px] flex items-center justify-between gap-2 ${
+                            isSkimMode ? 'px-2.5 py-1.5' : 'px-3 py-2'
+                          }`}
+                        >
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] leading-snug">
+                              <span className="font-mono font-semibold tabular-nums text-[var(--cc-accent)] shrink-0">
+                                Next · S{nextFlowEntry.stepIndex + 1}
+                              </span>
+                              <span
+                                className={`inline-flex items-center gap-1 shrink-0 ${nextTransitionVisual.textClassName}`}
+                              >
+                                <FlowTransitionIcon kind={nextFlowEntry.transition.kind} />
+                                <span>{nextFlowEntry.transition.label}</span>
+                              </span>
+                              <span className="font-mono font-medium text-[var(--cc-text-primary)] truncate">
+                                {nextMethodLabel}
+                              </span>
+                            </div>
+                            <div className="text-xs text-[var(--cc-text-secondary)] group-hover:text-[var(--cc-text-primary)] truncate transition-colors">
+                              {nextFlowEntry.step.title}
+                            </div>
+                          </div>
+                          <ArrowRight
+                            className="w-3.5 h-3.5 text-[var(--cc-text-muted)] group-hover:text-[var(--cc-accent)] group-hover:translate-x-0.5 transition-all shrink-0"
+                            aria-hidden="true"
+                          />
+                        </button>
+                      );
+                    })()
+                  )
+                ) : safeStepIdx > 0 ? (
+                  <div
+                    data-testid="inspector-end-of-trace"
+                    className={`rounded-lg border border-[var(--cc-border-subtle)] bg-[var(--cc-bg-surface)] flex flex-wrap items-center justify-between gap-2 ${
+                      isSkimMode ? 'px-2.5 py-1.5' : 'px-3 py-2'
+                    }`}
+                  >
+                    <span className="font-mono text-[11px] font-medium text-[var(--cc-text-muted)] inline-flex items-center gap-1.5">
+                      <CheckCircle2
+                        className="w-3.5 h-3.5 text-[var(--cc-positive)] shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>End of trace</span>
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => onSelectStep(0)}
+                        className="cc-btn-secondary cc-touch-pill min-h-[24px] inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium"
+                      >
+                        <RotateCcw className="w-3 h-3 shrink-0" aria-hidden="true" />
+                        <span>Restart S1</span>
+                      </button>
+                      {onOpenFlowGraph && (
+                        <button
+                          type="button"
+                          onClick={onOpenFlowGraph}
+                          className="cc-btn-secondary cc-touch-pill min-h-[24px] inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium"
+                        >
+                          <Workflow
+                            className="w-3 h-3 text-[var(--cc-accent)] shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span>Open Flow Graph</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ) : null
               )}
 
               <div className="flex items-center gap-1.5">

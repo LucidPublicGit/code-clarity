@@ -1,6 +1,7 @@
 import type { AssumptionItem, CodeFile, CodeLine, QAItem, TraceStep } from '@shared/schema';
 import { shortName } from '@shared/pathUtils';
 import { isRiskPending } from '@shared/riskSemantics';
+import type { FileStepLandmarks } from './executionFlow';
 import {
   buildPrefixOffsets,
   estimateSplitRowHeight,
@@ -1306,6 +1307,7 @@ export function computeViewportPrefixOffsets(params: {
   risksByLine: Map<number, AssumptionItem[]>;
   qasByLine: Map<number, QAItem[]>;
   selectedLineNumber: number | null;
+  fileStepLandmarks?: FileStepLandmarks | null;
 }): PrefixOffsets {
   const {
     isVirtualized,
@@ -1318,6 +1320,7 @@ export function computeViewportPrefixOffsets(params: {
     risksByLine,
     qasByLine,
     selectedLineNumber,
+    fileStepLandmarks,
   } = params;
   if (!isVirtualized) {
     return { offsets: [0], totalHeight: 0 };
@@ -1331,6 +1334,12 @@ export function computeViewportPrefixOffsets(params: {
       const rAnn = r ? inlineAnnotationMap.get(r.lineNumber) : undefined;
       const rRisks = r ? risksByLine.get(r.lineNumber) : undefined;
       const rQas = r ? qasByLine.get(r.lineNumber) : undefined;
+      const rStepLandmarkCount = r
+        ? (fileStepLandmarks?.stepsByLine.get(r.lineNumber)?.length ?? 0)
+        : 0;
+      const rCallerLandmarkCount = r
+        ? (fileStepLandmarks?.callersByLine.get(r.lineNumber)?.length ?? 0)
+        : 0;
       const isSelected = Boolean(r && selectedLineNumber === r.lineNumber);
       heights[i] = estimateSplitRowHeight(
         row.left?.text ?? null,
@@ -1343,6 +1352,8 @@ export function computeViewportPrefixOffsets(params: {
           riskCount: rRisks?.length ?? 0,
           qaCount: rQas?.length ?? 0,
           isSelected,
+          stepLandmarkCount: rStepLandmarkCount,
+          callerLandmarkCount: rCallerLandmarkCount,
         }
       );
     }
@@ -1356,6 +1367,12 @@ export function computeViewportPrefixOffsets(params: {
     const ann = !isRemoved ? inlineAnnotationMap.get(line.lineNumber) : undefined;
     const lineRisks = !isRemoved ? risksByLine.get(line.lineNumber) : undefined;
     const lineQas = !isRemoved ? qasByLine.get(line.lineNumber) : undefined;
+    const stepLandmarkCount = !isRemoved
+      ? (fileStepLandmarks?.stepsByLine.get(line.lineNumber)?.length ?? 0)
+      : 0;
+    const callerLandmarkCount = !isRemoved
+      ? (fileStepLandmarks?.callersByLine.get(line.lineNumber)?.length ?? 0)
+      : 0;
     const isSelected = !isRemoved && selectedLineNumber === line.lineNumber;
     heights[i] = estimateUnifiedRowHeight(line.text, wrapLines, width, {
       hasAnnotation: Boolean(ann),
@@ -1363,6 +1380,8 @@ export function computeViewportPrefixOffsets(params: {
       riskCount: lineRisks?.length ?? 0,
       qaCount: lineQas?.length ?? 0,
       isSelected,
+      stepLandmarkCount,
+      callerLandmarkCount,
     });
   }
   return buildPrefixOffsets(heights);

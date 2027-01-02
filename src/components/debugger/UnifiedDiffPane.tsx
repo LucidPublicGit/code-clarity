@@ -44,6 +44,12 @@ import {
   type OpenInlineQaHandler,
   type PinpointChallengeState,
 } from './types';
+import type {
+  FileLineCallerLandmark,
+  FileLineStepLandmark,
+  FileStepLandmarks,
+} from './executionFlow';
+import { LineStepLandmarks } from './flowVisuals';
 
 export interface UnifiedDiffPaneProps {
   activeFile: CodeFile | null;
@@ -70,6 +76,8 @@ export interface UnifiedDiffPaneProps {
   inlineAnnotationMap: Map<number, { label: string; tone?: string }>;
   risksByLine: Map<number, AssumptionItem[]>;
   qasByLine: Map<number, QAItem[]>;
+  fileStepLandmarks?: FileStepLandmarks | null;
+  onSelectStep?: (stepIndex: number) => void;
   focusedLineRef: MutableRefObject<HTMLElement | null>;
   activeLineRef: MutableRefObject<HTMLElement | null>;
   activeSearchLineRef: MutableRefObject<HTMLElement | null>;
@@ -113,6 +121,8 @@ export function UnifiedDiffPane({
   inlineAnnotationMap,
   risksByLine,
   qasByLine,
+  fileStepLandmarks = null,
+  onSelectStep,
   focusedLineRef,
   activeLineRef,
   activeSearchLineRef,
@@ -289,7 +299,16 @@ export function UnifiedDiffPane({
         const annotation = !isRemoved ? inlineAnnotationMap.get(line.lineNumber) : undefined;
         const lineRisks = !isRemoved ? risksByLine.get(line.lineNumber) : undefined;
         const lineQas = !isRemoved ? qasByLine.get(line.lineNumber) : undefined;
+        const lineSteps: FileLineStepLandmark[] | undefined =
+          !isRemoved && !isPinpointHidingSpoilers && fileStepLandmarks
+            ? fileStepLandmarks.stepsByLine.get(line.lineNumber)
+            : undefined;
+        const lineCallers: FileLineCallerLandmark[] | undefined =
+          !isRemoved && !isPinpointHidingSpoilers && fileStepLandmarks
+            ? fileStepLandmarks.callersByLine.get(line.lineNumber)
+            : undefined;
         const hasLineMeta = Boolean(lineRisks?.length || lineQas?.length);
+        const hasLandmarks = Boolean(lineSteps?.length || lineCallers?.length);
         const rawHighlighted = highlightLine(line.text, activeFile?.language ?? 'plaintext');
         const wordRanges = unifiedWordDiffMap?.get(idx);
         const wordHighlighted =
@@ -720,21 +739,31 @@ export function UnifiedDiffPane({
               )}
             </div>
 
-            {/* Non-overlapping Sticky Sub-Row (risks, notes, and keyboard-accessible selected-line action bar) */}
-            {(hasLineMeta || isAnySelected) && activeFile && (
+            {/* Non-overlapping Sticky Sub-Row (step/caller landmarks, risks, notes, and keyboard-accessible selected-line action bar) */}
+            {(hasLandmarks || hasLineMeta || isAnySelected) && activeFile && (
               <div className="sticky left-0 w-fit max-w-[calc(100vw-1rem)] lg:max-w-[680px] pl-16 sm:pl-24 pr-3 pb-1.5 pt-0.5 flex flex-wrap items-center gap-1.5">
-                <LineMetaBadges
-                  file={activeFile}
-                  line={line}
-                  risks={lineRisks}
-                  qas={lineQas}
-                  isSelectedLine={isAnySelected}
-                  variant="unified"
-                  onPeekRisk={onPeekRisk}
-                  onPeekQa={onPeekQa}
-                  onAskAboutCode={onAskAboutCode ?? (() => {})}
-                  onOpenInlineQa={triggerOpenInlineQa}
-                />
+                {hasLandmarks && (
+                  <LineStepLandmarks
+                    steps={lineSteps}
+                    callers={lineCallers}
+                    variant="unified"
+                    onSelectStep={onSelectStep}
+                  />
+                )}
+                {(hasLineMeta || isAnySelected) && (
+                  <LineMetaBadges
+                    file={activeFile}
+                    line={line}
+                    risks={lineRisks}
+                    qas={lineQas}
+                    isSelectedLine={isAnySelected}
+                    variant="unified"
+                    onPeekRisk={onPeekRisk}
+                    onPeekQa={onPeekQa}
+                    onAskAboutCode={onAskAboutCode ?? (() => {})}
+                    onOpenInlineQa={triggerOpenInlineQa}
+                  />
+                )}
               </div>
             )}
             </div>

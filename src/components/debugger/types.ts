@@ -45,6 +45,7 @@ export interface DebuggerViewProps {
   onJumpToConcept: (conceptId: string) => void;
   onJumpToQa: (qaId: string) => void;
   onOpenAuditRisks?: () => void;
+  onOpenFlowGraph?: () => void;
   onOpenInDiff?: (fileId: string, line?: number) => void;
   onAskAboutCode: (prompt: string, contextLabel: string) => void;
   onAddQaAtLine: (file: CodeFile, lineNumber: number, step?: TraceStep) => void;
@@ -182,13 +183,19 @@ export interface RowMetaEstimateInput {
   riskCount: number;
   qaCount: number;
   isSelected: boolean;
+  stepLandmarkCount?: number;
+  callerLandmarkCount?: number;
 }
 
 function estimateMetaSubRowHeight(meta: RowMetaEstimateInput, availableWidth: number): number {
+  const stepLandmarkCount = meta.stepLandmarkCount ?? 0;
+  const callerLandmarkCount = meta.callerLandmarkCount ?? 0;
   const badgeCount =
     (meta.hasAnnotation ? 1 : 0) +
     meta.riskCount +
     meta.qaCount +
+    stepLandmarkCount +
+    callerLandmarkCount +
     (meta.isSelected ? 2 : 0);
   if (badgeCount === 0) return 0;
 
@@ -196,6 +203,8 @@ function estimateMetaSubRowHeight(meta: RowMetaEstimateInput, availableWidth: nu
     (meta.hasAnnotation ? Math.min(440, 108 + meta.annotationLength * 6.8) : 0) +
     meta.riskCount * 96 +
     meta.qaCount * 76 +
+    stepLandmarkCount * 116 +
+    callerLandmarkCount * 136 +
     (meta.isSelected ? 220 : 0) +
     Math.max(0, badgeCount - 1) * 6;
 

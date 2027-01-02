@@ -110,6 +110,11 @@ function buildShortcutGroups(
         { id: 'dbg-play', label: 'Play / Pause', parts: [k('Space')] },
         { id: 'dbg-restart', label: 'Restart trace', parts: [k('R')] },
         {
+          id: 'dbg-stack',
+          label: 'Inspect caller / active frame',
+          parts: [k('['), sep('/'), k(']')],
+        },
+        {
           id: 'dbg-hunks',
           label: 'Previous / Next hunk',
           parts: [k('Alt+↑'), sep('/'), k('Alt+↓')],

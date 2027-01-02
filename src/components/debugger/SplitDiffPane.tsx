@@ -36,6 +36,12 @@ import {
   type PinpointChallengeState,
   type SplitRow,
 } from './types';
+import type {
+  FileLineCallerLandmark,
+  FileLineStepLandmark,
+  FileStepLandmarks,
+} from './executionFlow';
+import { LineStepLandmarks } from './flowVisuals';
 
 export interface SplitDiffPaneProps {
   activeFile: CodeFile;
@@ -59,6 +65,8 @@ export interface SplitDiffPaneProps {
   inlineAnnotationMap: Map<number, { label: string; tone?: string }>;
   risksByLine: Map<number, AssumptionItem[]>;
   qasByLine: Map<number, QAItem[]>;
+  fileStepLandmarks?: FileStepLandmarks | null;
+  onSelectStep?: (stepIndex: number) => void;
   focusedLineRef: MutableRefObject<HTMLElement | null>;
   activeLineRef: MutableRefObject<HTMLElement | null>;
   activeSearchLineRef: MutableRefObject<HTMLElement | null>;
@@ -88,10 +96,13 @@ interface SplitRowViewModel {
   rAnnotation: { label: string; tone?: string } | undefined;
   rRisks: AssumptionItem[] | undefined;
   rQas: QAItem[] | undefined;
+  rStepLandmarks: FileLineStepLandmark[] | undefined;
+  rCallerLandmarks: FileLineCallerLandmark[] | undefined;
   isSelectedLine: boolean;
   isSelectedRemoved: boolean;
   isSearchMatch: boolean;
   isActiveSearchMatch: boolean;
+  hasRightLineMeta: boolean;
   hasRightMeta: boolean;
   isTabbable: boolean;
   isLeftTabbable: boolean;
@@ -127,6 +138,8 @@ export function SplitDiffPane({
   inlineAnnotationMap,
   risksByLine,
   qasByLine,
+  fileStepLandmarks = null,
+  onSelectStep,
   focusedLineRef,
   activeLineRef,
   activeSearchLineRef,
@@ -241,6 +254,7 @@ export function SplitDiffPane({
     inlineAnnotationMap,
     risksByLine,
     qasByLine,
+    fileStepLandmarks,
     searchQuery,
     pinpointChallenge,
   ]);
@@ -376,11 +390,22 @@ export function SplitDiffPane({
     const rAnnotation = r ? inlineAnnotationMap.get(r.lineNumber) : undefined;
     const rRisks = r ? risksByLine.get(r.lineNumber) : undefined;
     const rQas = r ? qasByLine.get(r.lineNumber) : undefined;
+    const rStepLandmarks: FileLineStepLandmark[] | undefined =
+      r && !isPinpointHidingSpoilers && fileStepLandmarks
+        ? fileStepLandmarks.stepsByLine.get(r.lineNumber)
+        : undefined;
+    const rCallerLandmarks: FileLineCallerLandmark[] | undefined =
+      r && !isPinpointHidingSpoilers && fileStepLandmarks
+        ? fileStepLandmarks.callersByLine.get(r.lineNumber)
+        : undefined;
     const isSelectedLine = Boolean(r && selectedLineNumber === r.lineNumber);
     const isSelectedRemoved = Boolean(isLeftRemoved && selectedRemovedRowIdx === idx);
     const isSearchMatch = searchMatchSet.has(idx);
     const isActiveSearchMatch = idx === activeSearchRowIdx;
-    const hasRightMeta = Boolean(rRisks?.length || rQas?.length || isSelectedLine);
+    const hasRightLineMeta = Boolean(rRisks?.length || rQas?.length || isSelectedLine);
+    const hasRightMeta = Boolean(
+      hasRightLineMeta || rStepLandmarks?.length || rCallerLandmarks?.length
+    );
     const isPureDeletion = Boolean(isLeftRemoved && !r);
     const isTabbable = Boolean(r && idx === activeTabbableRowIdx);
     const isLeftTabbable = Boolean(
@@ -449,10 +474,13 @@ export function SplitDiffPane({
       rAnnotation,
       rRisks,
       rQas,
+      rStepLandmarks,
+      rCallerLandmarks,
       isSelectedLine,
       isSelectedRemoved,
       isSearchMatch,
       isActiveSearchMatch,
+      hasRightLineMeta,
       hasRightMeta,
       isTabbable,
       isLeftTabbable,
@@ -476,6 +504,7 @@ export function SplitDiffPane({
       isLeftRemoved &&
         vm.l &&
         !vm.isSelectedRemoved &&
+        !isPinpointHidingSpoilers &&
         (hoveredLeftRowIdx === vm.idx || isLeftFocused)
     );
     const isLeftQuickActionsTabbable = Boolean(
@@ -901,18 +930,28 @@ export function SplitDiffPane({
                 !wrapLines ? 'sticky left-0 w-fit max-w-[min(460px,calc(50vw-2rem))]' : ''
               }`}
             >
-              <LineMetaBadges
-                file={activeFile}
-                line={vm.r}
-                risks={vm.rRisks}
-                qas={vm.rQas}
-                isSelectedLine={vm.isSelectedLine}
-                variant="split"
-                onPeekRisk={onPeekRisk}
-                onPeekQa={onPeekQa}
-                onAskAboutCode={onAskAboutCode}
-                onOpenInlineQa={onOpenInlineQa}
-              />
+              {(vm.rStepLandmarks?.length || vm.rCallerLandmarks?.length) ? (
+                <LineStepLandmarks
+                  steps={vm.rStepLandmarks}
+                  callers={vm.rCallerLandmarks}
+                  variant="split"
+                  onSelectStep={onSelectStep}
+                />
+              ) : null}
+              {vm.hasRightLineMeta && (
+                <LineMetaBadges
+                  file={activeFile}
+                  line={vm.r}
+                  risks={vm.rRisks}
+                  qas={vm.rQas}
+                  isSelectedLine={vm.isSelectedLine}
+                  variant="split"
+                  onPeekRisk={onPeekRisk}
+                  onPeekQa={onPeekQa}
+                  onAskAboutCode={onAskAboutCode}
+                  onOpenInlineQa={onOpenInlineQa}
+                />
+              )}
             </div>
           )}
         </div>

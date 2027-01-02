@@ -14,7 +14,15 @@ import { FileTreePane } from './debugger/FileTreePane';
 import { CodeViewport, useCodeViewportNavigation } from './debugger/CodeViewport';
 import { InspectorPane } from './debugger/InspectorPane';
 import { DebuggerModals } from './debugger/DebuggerModals';
-import { useCompactRailCollapse } from './shell/useIsDesktop';
+import {
+  buildFileStepLandmarks,
+  computeStepFlowEntries,
+  countStepsByFile,
+  findInspectedCallerFrame,
+  formatMethodCall,
+  parseStackSymbol,
+} from './debugger/executionFlow';
+import { useCompactRailCollapse, useIsDesktop } from './shell/useIsDesktop';
 import {
   buildFileLocalityData,
   fileMatchesAnchor,
@@ -53,6 +61,7 @@ export function DebuggerView({
   onJumpToConcept,
   onJumpToQa,
   onOpenAuditRisks,
+  onOpenFlowGraph,
   onUpdateRiskStatus,
   onUpdateRiskMitigation,
   onOpenInDiff,
@@ -73,6 +82,7 @@ export function DebuggerView({
   const steps = activeTrace?.steps ?? [];
   const safeStepIdx = Math.min(Math.max(0, activeStepIndex), Math.max(0, steps.length - 1));
   const currentStep = steps[safeStepIdx] ?? null;
+  const isDesktop = useIsDesktop();
 
   const [manualFileId, setManualFileId] = useState<string | null>(null);
   const [focusedLine, setFocusedLine] = useState<FocusedLineState | null>(null);
@@ -125,6 +135,80 @@ export function DebuggerView({
     focusNonceRef.current += 1;
     return focusNonceRef.current;
   }, []);
+
+  const activeFile = useMemo(() => {
+    const targetId = manualFileId ?? currentStep?.fileId ?? doc.files[0]?.id;
+    return doc.files.find((f) => f.id === targetId) ?? doc.files[0] ?? null;
+  }, [manualFileId, currentStep?.fileId, doc.files]);
+
+  const stepFlowEntries = useMemo(
+    () => computeStepFlowEntries(activeTrace, doc.files),
+    [activeTrace, doc.files]
+  );
+  const currentFlowEntry = stepFlowEntries[safeStepIdx] ?? null;
+  const fileStepLandmarks = useMemo(
+    () => buildFileStepLandmarks(stepFlowEntries, safeStepIdx, activeFile?.id ?? null),
+    [stepFlowEntries, safeStepIdx, activeFile?.id]
+  );
+  const stepCountByFile = useMemo(() => countStepsByFile(activeTrace), [activeTrace]);
+  const inspectedCallerFrame = useMemo(
+    () => findInspectedCallerFrame(currentFlowEntry, focusedLine),
+    [currentFlowEntry, focusedLine]
+  );
+
+  const handleJumpToActiveStep = useCallback(() => {
+    if (manualFileId && currentStep && manualFileId !== currentStep.fileId) {
+      setPinpointChallenge(null);
+      onClearExternalPinpoint?.();
+    }
+    setManualFileId(null);
+    setFocusedLine(null);
+    setExternalFrameNotice(null);
+    setMobilePane('code');
+    if (currentStep && currentFlowEntry) {
+      const methodLabel = formatMethodCall(currentFlowEntry.activeFrame.symbol.method);
+      setLiveAnnouncement(
+        `Returned to Step ${safeStepIdx + 1}: ${methodLabel} (line ${currentStep.startLine})`
+      );
+    }
+  }, [manualFileId, currentStep, currentFlowEntry, safeStepIdx, onClearExternalPinpoint]);
+
+  const handleSelectStackFrame = useCallback(
+    (frame: StackFrame) => {
+      const activeLeaf = currentFlowEntry?.activeFrame.frame ?? null;
+      if (
+        activeLeaf &&
+        !currentFlowEntry?.activeFrame.isExternal &&
+        activeLeaf.fileId === frame.fileId &&
+        activeLeaf.line === frame.line &&
+        activeLeaf.fn === frame.fn
+      ) {
+        handleJumpToActiveStep();
+        return;
+      }
+      const targetFile = doc.files.find((f) => f.id === frame.fileId);
+      if (!targetFile) {
+        const frameFileLabel = shortName(frame.fileName || frame.fileId) || 'External file';
+        setExternalFrameNotice(
+          `External frame (${frameFileLabel}:${frame.line}) is outside the modified files in this changelist.`
+        );
+        return;
+      }
+      setExternalFrameNotice(null);
+      setManualFileId(targetFile.id);
+      setFocusedLine({
+        fileId: targetFile.id,
+        line: frame.line,
+        nonce: nextFocusNonce(),
+      });
+      setMobilePane('code');
+      const callerMethodLabel = formatMethodCall(parseStackSymbol(frame.fn).method);
+      setLiveAnnouncement(
+        `Inspecting caller frame: ${callerMethodLabel} (${shortName(targetFile.path)}, line ${frame.line})`
+      );
+    },
+    [currentFlowEntry, handleJumpToActiveStep, doc.files, nextFocusNonce]
+  );
 
   const toggleLeftRail = useCallback(() => {
     setShowLeftRail((prev) => {
@@ -259,10 +343,15 @@ export function DebuggerView({
       currentStep.startLine === currentStep.endLine
         ? `line ${currentStep.startLine}`
         : `lines ${currentStep.startLine} to ${currentStep.endLine}`;
+    const activeMethod = currentFlowEntry?.activeFrame.symbol.method;
+    const methodSuffix =
+      activeMethod && activeMethod !== 'anonymous' && activeMethod !== currentStep.title.trim()
+        ? ` — ${formatMethodCall(activeMethod)}`
+        : '';
     setLiveAnnouncement(
-      `Step ${safeStepIdx + 1} of ${steps.length}: ${currentStep.title} (${fileLabel}, ${lineRange})`
+      `Step ${safeStepIdx + 1} of ${steps.length}: ${currentStep.title}${methodSuffix} (${fileLabel}, ${lineRange})`
     );
-  }, [activeTrace?.id, currentStep, safeStepIdx, steps.length, doc.files]);
+  }, [activeTrace?.id, currentStep, currentFlowEntry, safeStepIdx, steps.length, doc.files]);
 
   // Re-mask predictive step state and reset pinpoint challenge whenever advancing/navigating to a different trace or step
   useEffect(() => {
@@ -346,11 +435,6 @@ export function DebuggerView({
     });
   }, []);
 
-  const activeFile = useMemo(() => {
-    const targetId = manualFileId ?? currentStep?.fileId ?? doc.files[0]?.id;
-    return doc.files.find((f) => f.id === targetId) ?? doc.files[0] ?? null;
-  }, [manualFileId, currentStep?.fileId, doc.files]);
-
   // Keyboard shortcuts (cleanly suppressed when modals/overlays/inputs or interactive buttons are focused)
   useEffect(() => {
     if (
@@ -395,6 +479,60 @@ export function DebuggerView({
           target.isContentEditable)
       ) {
         return;
+      }
+      if (
+        e.key === 'Escape' &&
+        inspectedCallerFrame &&
+        !searchOpen &&
+        !pinpointChallenge?.active
+      ) {
+        e.preventDefault();
+        handleJumpToActiveStep();
+        return;
+      }
+      if (
+        (e.key === '[' || e.key === ']') &&
+        !e.altKey &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !searchOpen &&
+        !pinpointChallenge?.active
+      ) {
+        const frames = currentFlowEntry?.framesTopDown ?? [];
+        if (frames.length > 1) {
+          const curIdx = inspectedCallerFrame
+            ? inspectedCallerFrame.depthFromRoot
+            : frames.length - 1;
+          let targetIdx = curIdx;
+          if (e.key === '[') {
+            if (curIdx > 0) {
+              let foundIdx = -1;
+              for (let i = curIdx - 1; i >= 0; i--) {
+                if (!frames[i].isExternal) {
+                  foundIdx = i;
+                  break;
+                }
+              }
+              targetIdx = foundIdx !== -1 ? foundIdx : curIdx - 1;
+            }
+          } else if (curIdx < frames.length - 1) {
+            for (let i = curIdx + 1; i < frames.length; i++) {
+              if (!frames[i].isExternal || i === frames.length - 1) {
+                targetIdx = i;
+                break;
+              }
+            }
+          }
+          if (targetIdx !== curIdx) {
+            e.preventDefault();
+            if (e.key === ']' && targetIdx === frames.length - 1) {
+              handleJumpToActiveStep();
+            } else {
+              handleSelectStackFrame(frames[targetIdx].frame);
+            }
+          }
+          return;
+        }
       }
       if (
         (e.key === 'ArrowRight' || e.key === 'F10') &&
@@ -453,6 +591,10 @@ export function DebuggerView({
     searchOpen,
     pinpointChallenge,
     onClearExternalPinpoint,
+    currentFlowEntry,
+    inspectedCallerFrame,
+    handleJumpToActiveStep,
+    handleSelectStackFrame,
     safeStepIdx,
     steps.length,
     onSelectStep,
@@ -549,16 +691,6 @@ export function DebuggerView({
     },
     [searchOpen]
   );
-
-  const handleJumpToActiveStep = useCallback(() => {
-    if (manualFileId && currentStep && manualFileId !== currentStep.fileId) {
-      setPinpointChallenge(null);
-      onClearExternalPinpoint?.();
-    }
-    setManualFileId(null);
-    setFocusedLine(null);
-    setMobilePane('code');
-  }, [manualFileId, currentStep, onClearExternalPinpoint]);
 
   const isOffActiveStep = Boolean(
     currentStep && ((manualFileId && manualFileId !== currentStep.fileId) || focusedLine)
@@ -835,28 +967,6 @@ export function DebuggerView({
     onClearExternalPinpoint?.();
   }, [onClearExternalPinpoint]);
 
-  const handleSelectStackFrame = useCallback(
-    (frame: StackFrame) => {
-      const targetFile = doc.files.find((f) => f.id === frame.fileId);
-      if (!targetFile) {
-        const frameFileLabel = shortName(frame.fileName || frame.fileId) || 'External file';
-        setExternalFrameNotice(
-          `External frame (${frameFileLabel}:${frame.line}) is outside the modified files in this changelist.`
-        );
-        return;
-      }
-      setExternalFrameNotice(null);
-      setManualFileId(targetFile.id);
-      setFocusedLine({
-        fileId: targetFile.id,
-        line: frame.line,
-        nonce: nextFocusNonce(),
-      });
-      setMobilePane('code');
-    },
-    [doc.files, nextFocusNonce]
-  );
-
   const handleMarkStepVerified = useCallback(() => {
     if (!activeTrace || !onUpdateTrace) return;
     const nextSteps = activeTrace.steps.map((s, idx) =>
@@ -1026,9 +1136,9 @@ export function DebuggerView({
 
   const workbenchGridClass =
     showLeftRail && showRightRail
-      ? 'lg:grid-cols-[216px_minmax(0,1fr)_316px] xl:grid-cols-[224px_minmax(0,1fr)_332px]'
+      ? 'lg:grid-cols-[248px_minmax(0,1fr)_316px] xl:grid-cols-[264px_minmax(0,1fr)_332px]'
       : showLeftRail
-        ? 'lg:grid-cols-[216px_minmax(0,1fr)] xl:grid-cols-[224px_minmax(0,1fr)]'
+        ? 'lg:grid-cols-[248px_minmax(0,1fr)] xl:grid-cols-[264px_minmax(0,1fr)]'
         : showRightRail
           ? 'lg:grid-cols-[minmax(0,1fr)_316px] xl:grid-cols-[minmax(0,1fr)_332px]'
           : 'lg:grid-cols-1';
@@ -1093,6 +1203,7 @@ export function DebuggerView({
         canEditStep={Boolean(activeTrace && currentStep && onUpdateTrace)}
         predictMode={predictMode}
         preferredDiffLine={preferredDiffLine}
+        stepFlowEntries={stepFlowEntries}
         viewportToolbar={{
           activeFileReviewed,
           canToggleFileReviewed: Boolean(onToggleFileReviewed),
@@ -1101,7 +1212,15 @@ export function DebuggerView({
           wrapLines,
           spotlightEnabled,
           isPinpointPicking,
-          isOffActiveStep,
+          isOffActiveStep: Boolean(
+            isOffActiveStep &&
+              !(
+                inspectedCallerFrame &&
+                !searchOpen &&
+                !isPinpointPicking &&
+                (isDesktop || mobilePane === 'code')
+              )
+          ),
           hunkCount: viewportNavigation.activeHunkIndices.length,
           currentHunkIndex: viewportNavigation.currentHunkIndex,
           hunks: viewportNavigation.fileHunks,
@@ -1144,6 +1263,7 @@ export function DebuggerView({
               }
             : undefined
         }
+        onOpenFlowGraph={onOpenFlowGraph}
       />
 
       {/* Missing External Pinpoint File Notice Banner */}
@@ -1183,7 +1303,7 @@ export function DebuggerView({
             type="button"
             onClick={() => setExternalFrameNotice(null)}
             aria-label="Dismiss external stack frame notice"
-            className="cc-btn-ghost p-1 rounded shrink-0 text-[var(--cc-text-secondary)] hover:text-[var(--cc-text-primary)]"
+            className="cc-btn-ghost min-w-6 min-h-6 inline-flex items-center justify-center p-1 rounded shrink-0 text-[var(--cc-text-secondary)] hover:text-[var(--cc-text-primary)]"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -1205,8 +1325,16 @@ export function DebuggerView({
           mobilePane={mobilePane}
           panelId="debugger-pane-files"
           tabId="debugger-pane-tab-files"
+          stepFlowEntries={stepFlowEntries}
+          safeStepIdx={safeStepIdx}
+          stepCountByFile={stepCountByFile}
+          isPinpointPicking={isPinpointPicking}
+          predictMode={predictMode}
           onSelectFile={handleSelectFile}
           onSelectStackFrame={handleSelectStackFrame}
+          onSelectStep={handleSelectStep}
+          onJumpToActiveStep={handleJumpToActiveStep}
+          onOpenFlowGraph={onOpenFlowGraph}
         />
 
         <CodeViewport
@@ -1214,6 +1342,9 @@ export function DebuggerView({
           activeTraceId={activeTraceId}
           currentStep={currentStep}
           safeStepIdx={safeStepIdx}
+          stepFlowEntry={currentFlowEntry}
+          stepCount={steps.length}
+          fileStepLandmarks={fileStepLandmarks}
           manualFileId={manualFileId}
           focusedLine={focusedLine}
           diffMode={diffMode}
@@ -1237,6 +1368,8 @@ export function DebuggerView({
           qasByLine={qasByLine}
           onToggleFileReviewed={onToggleFileReviewed}
           onJumpToActiveStep={handleJumpToActiveStep}
+          onSelectStep={handleSelectStep}
+          onSelectStackFrame={handleSelectStackFrame}
           onSetFocusedLine={setFocusedLine}
           onSetDiffMode={handleSetDiffMode}
           onToggleWrapLines={() => setWrapLines((v) => !v)}
@@ -1267,11 +1400,14 @@ export function DebuggerView({
           isAuthorMode={isAuthorMode}
           canUpdateTrace={Boolean(onUpdateTrace)}
           generatingTraces={generatingTraces}
+          showLeftRail={showLeftRail}
           showRightRail={showRightRail}
           mobilePane={mobilePane}
           predictMode={predictMode}
           stepRevealed={stepRevealed}
           pinpointChallenge={pinpointChallenge}
+          stepFlowEntries={stepFlowEntries}
+          focusedLine={focusedLine}
           panelId="debugger-pane-inspector"
           tabId="debugger-pane-tab-inspector"
           onGenerateTraces={
@@ -1296,6 +1432,8 @@ export function DebuggerView({
           onRetryPinpoint={handleRetryPinpoint}
           onCancelPinpoint={handleCancelPinpoint}
           onSelectStep={handleSelectStep}
+          onSelectStackFrame={handleSelectStackFrame}
+          onOpenFlowGraph={onOpenFlowGraph}
           onMarkStepVerified={handleMarkStepVerified}
           onEditStep={() => {
             setIsPlaying(false);

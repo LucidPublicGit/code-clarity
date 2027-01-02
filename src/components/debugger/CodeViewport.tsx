@@ -8,11 +8,13 @@ import {
   type MouseEvent as ReactMouseEvent,
   type RefObject,
 } from 'react';
-import type { AssumptionItem, CodeFile, CodeLine, QAItem, TraceStep } from '@shared/schema';
+import type { AssumptionItem, CodeFile, CodeLine, QAItem, StackFrame, TraceStep } from '@shared/schema';
 import { shortName } from '@shared/pathUtils';
 import { useIsDesktop } from '../shell/useIsDesktop';
 import { useScrollEdges } from '../ScrollAffordance';
+import { CallChainStrip } from './CallChainStrip';
 import { CodeViewportToolbar } from './CodeViewportToolbar';
+import type { FileStepLandmarks, StepFlowEntry } from './executionFlow';
 import { SplitDiffPane } from './SplitDiffPane';
 import { UnifiedDiffPane } from './UnifiedDiffPane';
 import { useCodeViewportScroll } from './useCodeViewportScroll';
@@ -447,6 +449,9 @@ export interface CodeViewportProps {
   activeTraceId: string;
   currentStep: TraceStep | null;
   safeStepIdx: number;
+  stepFlowEntry?: StepFlowEntry | null;
+  stepCount?: number;
+  fileStepLandmarks?: FileStepLandmarks | null;
   manualFileId: string | null;
   focusedLine: FocusedLineState | null;
   diffMode: DiffDisplayMode;
@@ -475,6 +480,8 @@ export interface CodeViewportProps {
   onToggleFileReviewed?: (fileId: string) => void;
   onToggleNeedsFollowUp?: (fileId: string) => void;
   onJumpToActiveStep: () => void;
+  onSelectStep?: (stepIndex: number) => void;
+  onSelectStackFrame?: (frame: StackFrame) => void;
   onSetFocusedLine: (next: FocusedLineState | null) => void;
   onSetDiffMode: (mode: DiffDisplayMode) => void;
   onToggleWrapLines: () => void;
@@ -529,6 +536,9 @@ function CodeViewportInner({
   activeTraceId,
   currentStep,
   safeStepIdx,
+  stepFlowEntry = null,
+  stepCount = 0,
+  fileStepLandmarks = null,
   manualFileId,
   focusedLine,
   wrapLines,
@@ -554,6 +564,8 @@ function CodeViewportInner({
   onToggleFileReviewed,
   onToggleNeedsFollowUp,
   onJumpToActiveStep,
+  onSelectStep,
+  onSelectStackFrame,
   onSetDiffMode,
   onToggleWrapLines,
   onToggleSpotlight,
@@ -840,6 +852,9 @@ function CodeViewportInner({
     [isPinpointPicking, inlineAnnotationMap]
   );
 
+  const effectiveFileStepLandmarks =
+    !hideDebuggerControls && !isPinpointPicking ? fileStepLandmarks : undefined;
+
   const { virtualWindow, handleCodeRowKeyDown: baseHandleCodeRowKeyDown } = useCodeViewportScroll({
     codeScrollRef,
     activeLineRef,
@@ -862,6 +877,7 @@ function CodeViewportInner({
     risksByLine,
     qasByLine,
     selectedLineNumber,
+    fileStepLandmarks: effectiveFileStepLandmarks,
     searchOpen,
     searchQuery,
     activeSearchRowIdx: displayActiveSearchRowIdx,
@@ -923,6 +939,10 @@ function CodeViewportInner({
   );
   const isSpotlightActive = Boolean(
     !isPinpointPicking && spotlightEnabled && isViewingStepFile && currentStep && !isFocusedInActiveFile
+  );
+  const isOffActiveStep = Boolean(
+    stepFlowEntry &&
+      ((manualFileId && manualFileId !== stepFlowEntry.step.fileId) || Boolean(focusedLine))
   );
 
   const activeTabbableRowIdx = useMemo(
@@ -1058,6 +1078,21 @@ function CodeViewportInner({
         onNextSearchMatch={goToNextSearchMatch}
         onPrevSearchMatch={goToPrevSearchMatch}
       />
+
+      {/* Always-Visible Call-Chain Breadcrumb & Caller Inspection Strip (Debugger mode only) */}
+      {!hideDebuggerControls &&
+        stepFlowEntry &&
+        !isPinpointPicking &&
+        !searchOpen && (
+          <CallChainStrip
+            stepFlowEntry={stepFlowEntry}
+            stepCount={stepCount}
+            focusedLine={focusedLine}
+            isOffActiveStep={isOffActiveStep}
+            onSelectStackFrame={onSelectStackFrame}
+            onJumpToActiveStep={onJumpToActiveStep}
+          />
+        )}
 
       {/* Slim Single-Row Change-Heat Minimap (Diff Browser multi-hunk files only) */}
       {hideDebuggerControls &&
@@ -1207,6 +1242,8 @@ function CodeViewportInner({
               inlineAnnotationMap={effectiveInlineAnnotationMap}
               risksByLine={risksByLine}
               qasByLine={qasByLine}
+              fileStepLandmarks={effectiveFileStepLandmarks}
+              onSelectStep={onSelectStep}
               focusedLineRef={focusedLineRef}
               activeLineRef={activeLineRef}
               activeSearchLineRef={activeSearchLineRef}
@@ -1250,6 +1287,8 @@ function CodeViewportInner({
               inlineAnnotationMap={effectiveInlineAnnotationMap}
               risksByLine={risksByLine}
               qasByLine={qasByLine}
+              fileStepLandmarks={effectiveFileStepLandmarks}
+              onSelectStep={onSelectStep}
               focusedLineRef={focusedLineRef}
               activeLineRef={activeLineRef}
               activeSearchLineRef={activeSearchLineRef}

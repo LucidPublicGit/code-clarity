@@ -14,6 +14,7 @@ import {
   computeVirtualWindow,
   type VirtualWindow,
 } from './codeViewportHelpers';
+import type { FileStepLandmarks } from './executionFlow';
 import type { DiffDisplayMode, FocusedLineState, MobilePane, SplitRow } from './types';
 
 export interface UseCodeViewportScrollParams {
@@ -38,6 +39,7 @@ export interface UseCodeViewportScrollParams {
   risksByLine: Map<number, AssumptionItem[]>;
   qasByLine: Map<number, QAItem[]>;
   selectedLineNumber: number | null;
+  fileStepLandmarks?: FileStepLandmarks | null;
   searchOpen: boolean;
   searchQuery: string;
   activeSearchRowIdx: number;
@@ -79,6 +81,7 @@ export function useCodeViewportScroll({
   risksByLine,
   qasByLine,
   selectedLineNumber,
+  fileStepLandmarks,
   searchOpen,
   searchQuery,
   activeSearchRowIdx,
@@ -153,6 +156,7 @@ export function useCodeViewportScroll({
         risksByLine,
         qasByLine,
         selectedLineNumber,
+        fileStepLandmarks,
       }),
     [
       isVirtualized,
@@ -165,6 +169,7 @@ export function useCodeViewportScroll({
       risksByLine,
       qasByLine,
       selectedLineNumber,
+      fileStepLandmarks,
     ]
   );
 
